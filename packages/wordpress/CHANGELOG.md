@@ -1,5 +1,16 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.9 (29 Nov 2026)
+
+A list from a link reads a first item that is free, and picks one description (found on LearnKasts, whose first plan
+and first course are free):
+- A price written as a word for nothing ("Free", "Gratis", "0") is the item's price, in the symbol the list's other items
+  write; a 0 from the link is shown in that word, in "They will read" and on the published page (the host keeps it as
+  the match's `free`). Before, the price had no part at all, so no field could fill it.
+- Only one line is the item's description (its first sentence after the name); its other words (a badge, a chip,
+  "Includes") start on "Keep my words" instead of all taking the description field, which repeated one sentence on
+  every line of the card.
+
 ## 0.23.8 (16 Nov 2026)
 
 The changes below, released as 0.23.8: the tag v0.23.7 was placed on 0.23.6's code (2ab8ccc4), so that number is not

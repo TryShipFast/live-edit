@@ -11,6 +11,17 @@
 
 const MONEY = /^\s*([₦$€£₵¥₹]|NGN|USD|GHS|KES|ZAR|EUR|GBP)?\s*[\d][\d,.\s]*\s*$|[₦$€£₵¥₹]\s*\d/;
 const SYMBOL = /([₦$€£₵¥₹])/;
+const FREE = /^\s*(free|gratis|free forever|0)\s*$/i;
+
+/** The symbol the other items of a list write their prices in (a "Free" first plan has none of its own). */
+function symbolNear(item) {
+    for (const other of item?.parentElement?.children ?? []) {
+        const found = other === item ? null : (other.textContent ?? '').match(/([₦$€£₵¥₹])\s*\d/);
+        if (found) return found[1];
+    }
+
+    return '';
+}
 const MONTHS = 'Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?';
 
 /** The way a design writes a date, as PHP's date format the host fills it in with ("14 October 2026" is "j F Y"). */
@@ -38,12 +49,13 @@ const plainWords = (value) => {
 };
 
 /** A part as the page will show it, the way the host words it (TheRowsAListShows): what the owner checks before saving. */
-export function shownAs(value, as, { symbol = '', smallest = false, format = null } = {}) {
+export function shownAs(value, as, { symbol = '', smallest = false, format = null, free = '' } = {}) {
     if (as === 'price') {
         const plain = typeof value === 'string' ? value.replace(/[,\s]/g, '') : value;
         if (typeof plain === 'string' && !/^-?\d+(\.\d+)?$/.test(plain)) return plainWords(value);
         const amount = Number(plain) / (smallest ? 100 : 1);
         if (!Number.isFinite(amount)) return '';
+        if (free && Math.abs(amount) < 0.005) return free;
         const whole = Math.abs(amount - Math.round(amount)) < 0.005;
 
         return symbol + amount.toLocaleString('en-US', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 });
@@ -142,6 +154,13 @@ export function partsOf(item) {
             parts.push({ key, as: 'price', role: 'price', words, symbol: (words.match(SYMBOL) ?? [])[1] ?? '' });
             continue;
         }
+        // A price written as a word for nothing ("Free" on a first plan or a free course): still its price, in the
+        // symbol its neighbours write, and a 0 from the link is shown in the design's own word.
+        if (FREE.test(words) && !/^H[1-6]$/.test(el.tagName) && !el.closest('a, button') && !parts.some((p) => p.role === 'price')) {
+            priceAt = el;
+            parts.push({ key, as: 'price', role: 'price', words, symbol: symbolNear(item), free: words });
+            continue;
+        }
         const format = el.tagName === 'TIME' || dateFormatOf(words) ? (dateFormatOf(words) ?? 'j F Y') : null;
         if (format) {
             parts.push({ key, as: 'date', role: 'date', words, format });
@@ -155,10 +174,14 @@ export function partsOf(item) {
         parts.push({ key, as: 'words', role: /^H[1-6]$/.test(el.tagName) ? 'name' : 'words', words, heading: /^H[1-6]$/.test(el.tagName) });
     }
 
-    // Its heading is its name; without one, its first words are. The rest are its description.
+    // Its heading is its name; without one, its first words are. Its description is the first sentence after it
+    // (several words, not a badge or a chip); the other words keep the design's own until the owner picks a field
+    // for them, so one field is never written into every line of the card ("Recommended for you", "Includes").
     const named = parts.find((p) => p.heading) ?? parts.find((p) => p.role === 'words');
+    const told = parts.find((p) => p !== named && (p.role === 'name' || p.role === 'words') && p.words.split(' ').length >= 4)
+        ?? parts.find((p) => p !== named && (p.role === 'name' || p.role === 'words'));
     for (const part of parts) {
-        if (part.role === 'name' || part.role === 'words') part.role = part === named ? 'name' : 'description';
+        if (part.role === 'name' || part.role === 'words') part.role = part === named ? 'name' : (part === told ? 'description' : 'words');
     }
 
     return parts;
@@ -448,7 +471,7 @@ export function renderConnectedList({ list, label = 'This list', notify = () => 
                 smallestField.hidden = priceKind !== 'number';
                 const lines = (answer.rows ?? []).slice(0, 3).map((row) => picks
                     .filter(([part, pick]) => pick.value && part.as !== 'link' && part.as !== 'picture' && part.role !== 'features' && part.role !== 'button')
-                    .map(([part, pick]) => shownAs(valueAt(row, pick.value), part.as, { symbol: part.symbol, smallest: smallest.checked, format: part.format }))
+                    .map(([part, pick]) => shownAs(valueAt(row, pick.value), part.as, { symbol: part.symbol, smallest: smallest.checked, format: part.format, free: part.free }))
                     .map((words) => (words.length > 70 ? `${words.slice(0, 70).replace(/\s+\S*$/, '')}\u2026` : words))
                     .filter(Boolean)
                     .join(', '));
@@ -490,7 +513,7 @@ export function renderConnectedList({ list, label = 'This list', notify = () => 
                         postPage = part.page;
                         continue;
                     }
-                    if (pick.value) matches[part.key] = { field: pick.value, as: part.as, ...(part.symbol ? { symbol: part.symbol } : {}), ...(part.format ? { format: part.format } : {}) };
+                    if (pick.value) matches[part.key] = { field: pick.value, as: part.as, ...(part.symbol ? { symbol: part.symbol } : {}), ...(part.free ? { free: part.free } : {}), ...(part.format ? { format: part.format } : {}) };
                 }
                 if (!Object.keys(matches).length) { said.textContent = 'Choose what fills at least one part, or press Cancel.'; return false; }
                 save.disabled = true;

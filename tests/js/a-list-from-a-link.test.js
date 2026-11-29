@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { partsOf, shownAs } from '../../resources/js/connected-list.js';
+
+/*
+ * The parts of a list's first item, read for "Get these from a link" (LIVE-EDIT-STRUCTURE.md "A list from a link").
+ * Found on LearnKasts (29 Nov 2026): its first plan and its first course are free, written "Free", so no price was
+ * seen; and every other line of a plan ("Recommended for you", "2% platform fee", "Includes") was given the
+ * description, so "They will read" said one sentence eight times.
+ */
+
+let n = 0;
+const key = () => `setting:tpl:${(++n).toString(16).padStart(12, '0')}.text`;
+const plan = (price, period) => `
+  <div data-edit-item="p">
+    <h3 data-edit="${key()}">Free</h3>
+    <span data-edit="${key()}">Recommended for you</span>
+    <p data-edit="${key()}">For testing LearnKasts and running your first programme.</p>
+    <div><span data-edit="${key()}">${price}</span> <span data-edit="${key()}">${period}</span></div>
+    <span data-edit="${key()}">2% platform fee</span>
+    <span data-edit="${key()}">Includes</span>
+    <ul><li data-edit="${key()}">10 total learners</li><li data-edit="${key()}">2 courses</li></ul>
+    <a href="https://app.example/register" data-edit="${key()}">Start free</a>
+  </div>`;
+
+const list = (...items) => {
+    const box = document.createElement('div');
+    box.innerHTML = items.join('');
+    return box;
+};
+
+describe('a list from a link reads its first item', () => {
+    it('sees a price written as "Free", in the symbol its neighbours use', () => {
+        const box = list(plan('Free', 'forever'), plan('₦15,000', 'per month'));
+        const parts = partsOf(box.firstElementChild);
+        const price = parts.find((p) => p.role === 'price');
+        expect(price).toMatchObject({ as: 'price', words: 'Free', symbol: '₦', free: 'Free' });
+        expect(parts.find((p) => p.role === 'period')?.words).toBe('forever');
+        expect(parts.find((p) => p.role === 'name')?.words).toBe('Free');
+    });
+
+    it('gives the description to one sentence, and leaves badges and short lines to the design', () => {
+        const parts = partsOf(list(plan('₦15,000', 'per month')).firstElementChild);
+        const described = parts.filter((p) => p.role === 'description');
+        expect(described.map((p) => p.words)).toEqual(['For testing LearnKasts and running your first programme.']);
+        expect(parts.filter((p) => p.role === 'words').map((p) => p.words)).toEqual(['Recommended for you', '2% platform fee', 'Includes']);
+        expect(parts.find((p) => p.role === 'features')?.words).toBe('10 total learners, 2 courses');
+        expect(parts.find((p) => p.role === 'button')?.words).toBe('Start free');
+    });
+
+    it('a heading that says Free is the name, never the price', () => {
+        const parts = partsOf(list(plan('₦0', 'forever')).firstElementChild);
+        expect(parts.filter((p) => p.role === 'price').map((p) => p.words)).toEqual(['₦0']);
+    });
+
+    it('shows a price of nothing in the design\'s own word, and others in its symbol', () => {
+        expect(shownAs(0, 'price', { symbol: '₦', free: 'Free' })).toBe('Free');
+        expect(shownAs(1500000, 'price', { symbol: '₦', smallest: true, free: 'Free' })).toBe('₦15,000');
+        expect(shownAs(0, 'price', { symbol: '₦' })).toBe('₦0');
+    });
+});
