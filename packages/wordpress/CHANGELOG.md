@@ -10,6 +10,10 @@ and first course are free):
 - Only one line is the item's description (its first sentence after the name); its other words (a badge, a chip,
   "Includes") start on "Keep my words" instead of all taking the description field, which repeated one sentence on
   every line of the card.
+- A card that is one link as a whole (a course card: its photo, level, name and price inside one link) has no button
+  words: its short words were each read as the button's, so its price was never seen.
+- A row whose price is shown in the design's word for nothing keeps the design's period too ("Free forever", never
+  "Free, a month"), in "They will read" and on the published page.
 
 ## 0.23.8 (16 Nov 2026)
 
