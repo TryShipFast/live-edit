@@ -13,6 +13,35 @@ const MONEY = /^\s*([₦$€£₵¥₹]|NGN|USD|GHS|KES|ZAR|EUR|GBP)?\s*[\d][\d,
 const SYMBOL = /([₦$€£₵¥₹])/;
 const FREE = /^\s*(free|gratis|free forever|0)\s*$/i;
 
+/**
+ * The field whose value in the link's first row reads as the design's first item does at this part: the same words,
+ * or the same figure ("1,000" and 1000; "₦8 per participant-minute" and 800 kobo). A template made from the owner's
+ * own website shows their own rows, so its parts find their fields by themselves. Null when none or several match.
+ */
+export function sameAsTheDesign(part, fields, row, smallest = false, preferred = null) {
+    if (!row || part.as === 'picture' || part.as === 'link') return null;
+    const plain = (w) => String(w ?? '').toLowerCase().replace(/&[a-z]+;/g, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    const figure = (w) => { const m = String(w ?? '').match(/\d[\d,]*(?:\.\d+)?/); return m ? Number(m[0].replace(/,/g, '')) : null; };
+    const words = plain(part.words);
+    if (!words) return null;
+    const found = fields.filter((field) => {
+        const value = valueAt(row, field);
+        if (value === undefined || value === null || typeof value === 'object') return false;
+        if (part.as === 'price' || part.as === 'number') {
+            const mine = figure(part.words);
+            if (mine === null || typeof value === 'boolean') return false;
+            const n = Number(String(value).replace(/,/g, ''));
+            if (!Number.isFinite(n)) return false;
+            return [n, smallest || part.as === 'price' ? n / 100 : n].some((x) => Math.abs(x - mine) < 0.005) && (part.as === 'number' ? n === mine : true);
+        }
+        return plain(value) === words || (words.length >= 12 && plain(value).startsWith(words.replace(/\s*…$/, '')));
+    });
+
+    if (preferred && found.includes(preferred)) return preferred;
+
+    return found.length === 1 ? found[0] : (found.length > 1 && part.as !== 'price' ? found[0] : null);
+}
+
 /** The symbol the other items of a list write their prices in (a "Free" first plan has none of its own). */
 function symbolNear(item) {
     for (const other of item?.parentElement?.children ?? []) {
@@ -66,6 +95,11 @@ export function shownAs(value, as, { symbol = '', smallest = false, format = nul
         return PERIODS[words.toLowerCase().replace(/^(?:(?:per|every|a|an)\s+|\/\s*)/, '')] ?? words;
     }
     if (as === 'link') return '';
+    if (as === 'number') {
+        const n = Number(typeof value === 'string' ? value.replace(/[,\s]/g, '') : value);
+
+        return Number.isFinite(n) ? n.toLocaleString('en-US', { maximumFractionDigits: 2 }) : plainWords(value);
+    }
     if (as === 'date') {
         const when = new Date(String(value ?? ''));
         if (Number.isNaN(when.getTime())) return plainWords(value);
@@ -150,6 +184,11 @@ export function partsOf(item) {
         const wholeCard = Boolean(holder && holder !== el && holder.querySelector('h1, h2, h3, h4, h5, h6'));
         if (key.endsWith('.text') && holder && !wholeCard && !/^H[1-6]$/.test(el.tagName) && !el.querySelector('h1, h2, h3, h4, h5, h6') && words.split(' ').length <= 5) {
             parts.push({ key, as: 'words', role: 'button', words });
+            continue;
+        }
+        if (/^\s*\d[\d,.\s]*$/.test(words) && SYMBOL.test(item.textContent ?? '')) {
+            // a bare figure where the card writes its prices with a symbol ("1,000" beside "₦8,000"): a quantity
+            parts.push({ key, as: 'number', role: 'number', words });
             continue;
         }
         if (MONEY.test(words) && /\d/.test(words)) {
@@ -436,7 +475,10 @@ export function renderConnectedList({ list, label = 'This list', notify = () => 
                     pick.append(option);
                 }
                 const opensItsOwn = part.as === 'link' && part.page && postId && (was ? was.matches?.[part.key]?.as === 'post' : true);
-                pick.value = opensItsOwn ? '@post' : (was?.matches?.[part.key]?.field ?? guessFor[part.role] ?? '');
+                // a part already matched keeps its field; else the field whose first row reads as the design does at
+                // that place (its own words, figure or price), else the field the link's names suggest for its role
+                const offered = [...pick.options].map((o) => o.value).filter((v) => v && v !== '@post');
+                pick.value = opensItsOwn ? '@post' : (was?.matches?.[part.key]?.field ?? sameAsTheDesign(part, offered, answer.rows?.[0], answer.smallest, guessFor[part.role]) ?? guessFor[part.role] ?? '');
                 if (pick.selectedIndex < 0) pick.value = '';
                 if (part.as === 'picture') {
                     const wrap = el('label', 'le-field');

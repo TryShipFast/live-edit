@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { partsOf, shownAs } from '../../resources/js/connected-list.js';
+import { partsOf, sameAsTheDesign, shownAs } from '../../resources/js/connected-list.js';
 
 /*
  * The parts of a list's first item, read for "Get these from a link" (LIVE-EDIT-STRUCTURE.md "A list from a link").
@@ -72,5 +72,26 @@ describe('a list from a link reads its first item', () => {
         expect(parts.find((p) => p.role === 'name')?.words).toBe('POP Installation & Decorative Finishing (Level 1)');
         expect(parts.find((p) => p.role === 'description')?.words).toBe('Master the foundations of Plaster of Paris application.');
         expect(parts.filter((p) => p.role === 'words').map((p) => p.words)).toEqual(['Course', 'Beginner', 'AIAEI ACADEMY']);
+    });
+
+    it('reads a credit pack: its minutes a quantity, and each part the field that holds what the design shows', () => {
+        const pack = (minutes, price, each) => `<div data-edit-item="k"><span data-edit="${key()}">${minutes}</span>
+            <span data-edit="${key()}">${price}</span> <span data-edit="${key()}">participant-minutes</span>
+            <span data-edit="${key()}">${each}</span></div>`;
+        const parts = partsOf(list(pack('1,000', '₦8,000', '₦8 per participant-minute'), pack('3,000', '₦23,250', '₦7.75 per participant-minute')).firstElementChild);
+        expect(parts.map((p) => p.as)).toEqual(['number', 'price', 'period', 'price']);
+        const row = { id: 'starter', label: 'Starter', participant_minutes: 1000, price_cents: 800000, price_cents_per_participant_minute: 800 };
+        const fields = Object.keys(row);
+        expect(parts.map((p) => sameAsTheDesign(p, fields, row, true))).toEqual(['participant_minutes', 'price_cents', null, 'price_cents_per_participant_minute']);
+        expect(shownAs(3000, 'number')).toBe('3,000');
+    });
+
+    it('finds a person\'s role and bio by their words, and prefers the named field when several agree', () => {
+        const row = { id: 'free', slug: 'free', name: 'Free', role: 'Chief Executive Officer', bio: 'I am Temitope, a seasoned engineer.' };
+        const fields = Object.keys(row);
+        expect(sameAsTheDesign({ as: 'words', words: 'Chief Executive Officer' }, fields, row)).toBe('role');
+        expect(sameAsTheDesign({ as: 'words', words: 'I am Temitope, a seasoned engineer.' }, fields, row)).toBe('bio');
+        expect(sameAsTheDesign({ as: 'words', words: 'Free' }, fields, row, false, 'name')).toBe('name');
+        expect(sameAsTheDesign({ as: 'words', words: 'Something else' }, fields, row)).toBeNull();
     });
 });

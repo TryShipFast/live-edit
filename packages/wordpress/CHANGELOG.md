@@ -1,5 +1,15 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.12 (29 Nov 2026)
+
+A list from a link fills each part by itself where the design already shows the first row (found on LearnKasts, whose
+template is its own website):
+- Each part starts on the field whose first row reads as the design does there: the same words ("Chief Executive
+  Officer" is `role`), the same figure ("1,000" is `participant_minutes`) or the same price ("₦8 per participant-minute"
+  is 800 kobo in `price_cents_per_participant_minute`). When several agree, the field the link's names suggest wins.
+- A bare figure on a card that writes its prices with a symbol is a quantity, grouped as the design writes it ("3,000"),
+  never a second price (the host shows it as `number`).
+
 ## 0.23.11 (29 Nov 2026)
 
 Released as 0.23.11: the tag v0.23.9 is on 834dc17f (20 Nov) and v0.23.10 on the merge of #25 (276275a2), so neither
