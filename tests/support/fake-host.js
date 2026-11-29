@@ -44,6 +44,9 @@ const product = (slug, name, price, story) => `
     <div class="gallery"><img data-edit="image" src="https://img.test/${slug}.jpg" alt="${name}"></div>
     <div class="buy">
       <h1 data-edit="text" data-field="name">${name}</h1>
+      <a class="self-link" href="../products/${slug}/" data-edit="link">View ${name}</a>
+      <a class="other-page-link" href="../products/blue-hour/" data-edit="link">View Blue Hour</a>
+      <a class="external-link" href="https://shop.example.test/catalog/" data-edit="link">Shop externally</a>
       <p class="price"><span data-edit="text" data-field="price" data-price-out>${price}</span></p>
       <p data-edit="text" data-field="notes">Top notes of ${slug} and cedar.</p>
       <div class="sizes" data-list="sizes" data-label="Sizes" data-max="4">
@@ -529,8 +532,14 @@ export function createHost({ makeDocument, serialise = (doc) => `<!doctype html>
         return doc;
     };
 
+    const pageSlugs = () => JSON.parse(settings['structure:page-slugs'] ?? '{}');
     const pages = (editorBase) => [
-        ...Object.entries(DESIGN_HERE).filter(([id]) => !removed().includes(id)).map(([id, page]) => ({ id, title: page.title, href: `${editorBase}${id}` })),
+        ...Object.entries(DESIGN_HERE).filter(([id]) => !removed().includes(id)).map(([id, page]) => {
+            const renamed = pageSlugs()[id];
+            const pageId = renamed?.to ?? id;
+
+            return { id: pageId, title: renamed?.title ?? page.title, href: `${editorBase}${pageId}` };
+        }),
         ...made().map((entry) => ({ id: entry.id, title: entry.title, href: `${editorBase}${entry.id}`, made: true })),
     ];
 
@@ -538,6 +547,8 @@ export function createHost({ makeDocument, serialise = (doc) => `<!doctype html>
     const builderFor = (id, editorBase) => ({
         page: id,
         pagesKey: 'structure:pages',
+        pageSlugsKey: 'structure:page-slugs',
+        pageSlugs: pageSlugs(),
         made: made(),
         structureKey: `structure:page:${id === '' ? 'home' : id}`,
         added: addedTo(id),

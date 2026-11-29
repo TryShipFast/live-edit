@@ -74,6 +74,27 @@ export function slugFor(title) {
         .replace(/-+$/g, '');
 }
 
+/** Keep a design page's parent path while renaming its final segment from its title. */
+export function renamedPageAddress(page, title, taken = []) {
+    const from = String(page ?? '').replace(/^\/+|\/+$/g, '');
+    const parts = from.split('/');
+    const parent = parts.length > 1 ? `${parts.slice(0, -1).join('/')}/` : '';
+    const base = slugFor(title);
+
+    if (!from || !base) return null;
+
+    const occupied = new Set(taken.map((address) => String(address).replace(/^\/+|\/+$/g, '')));
+    let leaf = base;
+    let to = `${parent}${leaf}`;
+
+    for (let number = 2; occupied.has(to) && to !== from; number += 1) {
+        leaf = `${base}-${number}`;
+        to = `${parent}${leaf}`;
+    }
+
+    return to === from ? null : { from, to };
+}
+
 /** Why an address cannot be used, or null when it can. */
 export function addressProblem(id, taken = []) {
     if (!id) return 'Give the page an address.';
@@ -116,6 +137,18 @@ export function newAddedId(random = Math.random) {
     while (id.length < 8) id += Math.floor(random() * 36).toString(36);
 
     return `add-${id}`;
+}
+
+/** A page copy from an authored legal start, with its sections keyed for the owner's page. */
+export function legalPageCopy(start, title, taken = [], random = Math.random) {
+    const name = String(title ?? '').trim().slice(0, 120);
+    const sections = start?.own ?? start?.sections;
+    if (!name || !Array.isArray(sections) || sections.length === 0) return null;
+
+    const added = {};
+    for (const from of sections) added[newAddedId(random)] = from;
+
+    return { id: freeAddress(name, taken), title: name, added };
 }
 
 /** The saved value for a page's additions, with one more (or one fewer). */
