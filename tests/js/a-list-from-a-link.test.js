@@ -57,4 +57,20 @@ describe('a list from a link reads its first item', () => {
         expect(shownAs(1500000, 'price', { symbol: '₦', smallest: true, free: 'Free' })).toBe('₦15,000');
         expect(shownAs(0, 'price', { symbol: '₦' })).toBe('₦0');
     });
+
+    it('reads a card that is one link as a whole: its level and price are no button', () => {
+        const course = (price) => `
+          <div data-edit-item="c"><a href="https://site.example/courses/1" data-edit-href="setting:tpl:${(++n).toString(16).padStart(12, '0')}.href">
+            <span data-edit="${key()}">Course</span> <span data-edit="${key()}">Beginner</span>
+            <h3 data-edit="${key()}">POP Installation & Decorative Finishing (Level 1)</h3>
+            <p data-edit="${key()}">Master the foundations of Plaster of Paris application.</p>
+            <span data-edit="${key()}">AIAEI ACADEMY</span> <span data-edit="${key()}">${price}</span>
+          </a></div>`;
+        const parts = partsOf(list(course('Free'), course('₦55,000')).firstElementChild);
+        expect(parts.filter((p) => p.role === 'button')).toEqual([]);
+        expect(parts.find((p) => p.role === 'price')).toMatchObject({ words: 'Free', symbol: '₦', free: 'Free' });
+        expect(parts.find((p) => p.role === 'name')?.words).toBe('POP Installation & Decorative Finishing (Level 1)');
+        expect(parts.find((p) => p.role === 'description')?.words).toBe('Master the foundations of Plaster of Paris application.');
+        expect(parts.filter((p) => p.role === 'words').map((p) => p.words)).toEqual(['Course', 'Beginner', 'AIAEI ACADEMY']);
+    });
 });

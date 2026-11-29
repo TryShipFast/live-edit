@@ -144,8 +144,11 @@ export function partsOf(item) {
             parts.push({ key, as: 'list', role: 'features', words: lines.map((line) => line.textContent.trim()).join(', ') });
             continue;
         }
-        // Its button's words: short words in a link or button, never a heading that is also the card's link.
-        if (key.endsWith('.text') && el.closest('a, button') && !/^H[1-6]$/.test(el.tagName) && !el.querySelector('h1, h2, h3, h4, h5, h6') && words.split(' ').length <= 5) {
+        // Its button's words: short words in a link or button, never a heading that is also the card's link, nor
+        // words inside a card that is one link as a whole (its name is in it: a course card's level, its price).
+        const holder = el.closest('a, button');
+        const wholeCard = Boolean(holder && holder !== el && holder.querySelector('h1, h2, h3, h4, h5, h6'));
+        if (key.endsWith('.text') && holder && !wholeCard && !/^H[1-6]$/.test(el.tagName) && !el.querySelector('h1, h2, h3, h4, h5, h6') && words.split(' ').length <= 5) {
             parts.push({ key, as: 'words', role: 'button', words });
             continue;
         }
@@ -156,7 +159,7 @@ export function partsOf(item) {
         }
         // A price written as a word for nothing ("Free" on a first plan or a free course): still its price, in the
         // symbol its neighbours write, and a 0 from the link is shown in the design's own word.
-        if (FREE.test(words) && !/^H[1-6]$/.test(el.tagName) && !el.closest('a, button') && !parts.some((p) => p.role === 'price')) {
+        if (FREE.test(words) && !/^H[1-6]$/.test(el.tagName) && (!holder || wholeCard) && !parts.some((p) => p.role === 'price')) {
             priceAt = el;
             parts.push({ key, as: 'price', role: 'price', words, symbol: symbolNear(item), free: words });
             continue;
@@ -469,8 +472,11 @@ export function renderConnectedList({ list, label = 'This list', notify = () => 
                 const price = picks.find(([p]) => p.role === 'price');
                 const priceKind = answer.fields.find((f) => f.field === price?.[1].value)?.kind;
                 smallestField.hidden = priceKind !== 'number';
+                // a price of nothing shown in the design's word ("Free") keeps the design's period too ("forever")
+                const isFree = (row) => price?.[0].free && price[1].value && shownAs(valueAt(row, price[1].value), 'price', { smallest: smallest.checked, free: price[0].free }) === price[0].free;
                 const lines = (answer.rows ?? []).slice(0, 3).map((row) => picks
                     .filter(([part, pick]) => pick.value && part.as !== 'link' && part.as !== 'picture' && part.role !== 'features' && part.role !== 'button')
+                    .filter(([part]) => !(part.as === 'period' && isFree(row)))
                     .map(([part, pick]) => shownAs(valueAt(row, pick.value), part.as, { symbol: part.symbol, smallest: smallest.checked, format: part.format, free: part.free }))
                     .map((words) => (words.length > 70 ? `${words.slice(0, 70).replace(/\s+\S*$/, '')}\u2026` : words))
                     .filter(Boolean)
