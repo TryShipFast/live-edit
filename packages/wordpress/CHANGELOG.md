@@ -1,6 +1,9 @@
 # ShipFast Live Edit for WordPress
 
-## 0.23.9 (29 Nov 2026)
+## 0.23.11 (29 Nov 2026)
+
+Released as 0.23.11: the tag v0.23.9 is on 834dc17f (20 Nov) and v0.23.10 on the merge of #25 (276275a2), so neither
+number is used for these changes (a version a cache may already hold is never reused). It carries #25 too.
 
 A list from a link reads a first item that is free, and picks one description (found on LearnKasts, whose first plan
 and first course are free):
