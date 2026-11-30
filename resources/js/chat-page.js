@@ -264,6 +264,31 @@ const besides = (placed) => {
  * @param {Document|Element} root
  * @returns {{page: {title: string, path: string}, fields: object[], sections: object[], lists: object[]}}
  */
+/** The page's photos (at most 40): address from the site's root, and its description. */
+function photosOf(doc, root) {
+    const base = doc.baseURI || '';
+    const seen = new Set();
+    const out = [];
+    for (const img of root.querySelectorAll('img[src]')) {
+        if (out.length >= 40) break;
+        if (img.closest('#live-edit-ui, header, footer, [data-logo], svg') || img.hasAttribute('data-logo')) continue;
+        if ((img.naturalWidth || img.width || 0) > 0 && (img.naturalWidth || img.width) < 200) continue;
+        const raw = img.getAttribute('src') || '';
+        if (!raw || raw.startsWith('data:')) continue;
+        let src;
+        try { src = new URL(raw, base).href; } catch { continue; }
+        if (base && src.startsWith(base.replace(/[^/]*$/, ''))) {
+            const root = new URL('./', base).href;
+            if (src.startsWith(root)) src = src.slice(root.length);
+        }
+        if (seen.has(src)) continue;
+        seen.add(src);
+        out.push({ src: cut(src, 300), alt: cut(img.getAttribute('alt') || '', 140) });
+    }
+
+    return out;
+}
+
 export function pageForTheChat(root = document) {
     const doc = root.ownerDocument || root;
     const fields = [];
@@ -432,6 +457,9 @@ export function pageForTheChat(root = document) {
         // the videos from YouTube or Vimeo and the maps to an address, each as its panel shows it (embeds.js)
         videos: videosOf(root),
         maps: mapsOf(root),
+        // the page's own photos, for a section Ask AI builds to use one (the host's build_section): each address as the
+        // page's base reads it (from the site's root), and what it shows; never a logo or an icon
+        photos: photosOf(doc, root),
         forms: formsOf(doc, root),
         brand: brandOf(doc),
         shop_terms: shopTermsOf(doc),

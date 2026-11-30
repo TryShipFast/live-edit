@@ -9830,6 +9830,14 @@ const bootLiveEdit = () => {
                      */
                     const list = document.querySelector('[data-edit-list-kind="sections"]') ?? shownSectionLists(document)[0];
                     if (!list) return { ok: false, error: 'Sections cannot be added on this page.' };
+                    /*
+                     * A section Ask AI built (the host's build_section, kept for the website before this answer): its
+                     * entry joins the add window's list, then it is chosen and added like any section there.
+                     */
+                    const builtEntry = action.built && typeof action.built === 'object' && typeof action.built.from === 'string' ? action.built : null;
+                    if (builtEntry && window.liveEditPages && !(window.liveEditPages.library ?? []).some((entry) => entry.from === builtEntry.from)) {
+                        window.liveEditPages.library = [...(window.liveEditPages.library ?? []), builtEntry];
+                    }
                     let addedSection = null;
                     const handle = openSectionPicker({ list, after: action.after ?? null, only: action.form ? formsGroup() : null, added: (section) => { addedSection = section; } });
                     if (!handle) return { ok: false, error: 'Sections cannot be added on this page.' };
