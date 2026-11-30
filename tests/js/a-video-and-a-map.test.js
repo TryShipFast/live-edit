@@ -314,4 +314,31 @@ describe('the add window', () => {
         container.querySelector('.le-browser-add').click();
         expect(add).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'map', value: '12 Allen Avenue, Ikeja' }), undefined);
     });
+
+    // owner, 30 Nov 2026: "the video isn't previewing after pasting the url"
+    it('shows the pasted video itself, not the sample, and the sample again for a link that is not a video', async () => {
+        const container = document.createElement('div');
+        document.body.append(container);
+        const withSample = [{ ...library[0], preview: '<section class="kit-video">Your video</section>' }];
+        renderSectionBrowser({ container, library: withSample, add: vi.fn(), actionLabel: () => 'Add this video' });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        const box = container.querySelector('.le-embed-value');
+        const sample = container.querySelector('.le-browser-shot');
+        expect(container.querySelector('.le-embed-player')).toBeNull();
+
+        box.value = 'https://youtu.be/dQw4w9WgXcQ';
+        box.dispatchEvent(new Event('input'));
+        const player = container.querySelector('.le-embed-player iframe');
+        expect(player.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+        expect(sample.hidden).toBe(true);
+
+        box.value = 'https://vimeo.com/76979871';
+        box.dispatchEvent(new Event('input'));
+        expect(container.querySelector('.le-embed-player iframe').getAttribute('src')).toBe('https://player.vimeo.com/video/76979871?dnt=1');
+
+        box.value = 'not a video';
+        box.dispatchEvent(new Event('input'));
+        expect(container.querySelector('.le-embed-player')).toBeNull();
+        expect(sample.hidden).toBe(false);
+    });
 });

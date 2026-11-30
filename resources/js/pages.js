@@ -15,6 +15,7 @@
 
 import { KINDS } from './data-kit.js';
 import { anEmbed, askedInTheAddWindow, embedSays, refusalFor } from './embeds.js';
+import { playerFor } from './embed-links.js';
 
 /** What a chart of a kind, or a table, holds and keeps to, for choosing one before it is added. */
 export function kindSays(kind, section = {}) {
@@ -1066,6 +1067,37 @@ export function renderSectionBrowser({ container, library, add, multiple = false
         say(locked ? (looking.locked_reason || 'Your plan has none of these left on this website.') : '');
     };
 
+    /*
+     * The video itself, once its link is pasted (owner, 30 Nov 2026: "the video isn't previewing after pasting the
+     * url"): its player in place of the sample, as Wix and Squarespace show the video the moment its link is in. Not
+     * playing until pressed; a link that is not a video yet keeps the sample.
+     */
+    const seeTheVideo = (section) => {
+        if (section?.kind !== 'video' || looking !== section) return;
+        const sample = view.querySelector('.le-browser-shot');
+        const player = playerFor(asked?.input.value ?? '', { autoplay: false });
+        let shown = view.querySelector('.le-embed-player');
+        if (!player) {
+            shown?.remove();
+            if (sample) sample.hidden = false;
+
+            return;
+        }
+        if (!shown) {
+            shown = el('div', 'le-embed-player');
+            const frame = el('iframe');
+            frame.title = 'The video you pasted';
+            frame.setAttribute('allow', 'encrypted-media; picture-in-picture; fullscreen');
+            frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+            frame.setAttribute('allowfullscreen', '');
+            shown.append(frame);
+            (sample ?? asked?.wrap)?.after(shown);
+        }
+        const frame = shown.querySelector('iframe');
+        if (frame.getAttribute('src') !== player) frame.setAttribute('src', player);
+        if (sample) sample.hidden = true;
+    };
+
     const show = async (section) => {
         looking = section;
         onLook?.(section);
@@ -1085,7 +1117,7 @@ export function renderSectionBrowser({ container, library, add, multiple = false
         asked = null;
         if (anEmbed(section)) {
             asked = askedInTheAddWindow(view.ownerDocument, section, typed[section.kind] ?? '');
-            asked.input.addEventListener('input', () => { typed[section.kind] = asked.input.value; say(''); });
+            asked.input.addEventListener('input', () => { typed[section.kind] = asked.input.value; say(''); seeTheVideo(section); });
             asked.input.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); action.click(); } });
         }
         // A form (TheFormsAnOwnerAdds), a chart or a table: the thing itself as it will be added, then what it holds.
@@ -1117,6 +1149,7 @@ export function renderSectionBrowser({ container, library, add, multiple = false
                 holder.style.height = `${Math.round(tall * scale)}px`;
             });
             view.replaceChildren(...(asked ? [asked.wrap] : []), holder, ...(section.kind ? kindSays(section.kind, section) : []).map((line) => el('p', 'le-hint', line)));
+            seeTheVideo(section);
             asked?.input.focus();
 
             return;

@@ -417,6 +417,8 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-browser-sizes .le-subtab { flex: none; padding: 5px 12px; }
 .le-browser-view { flex: 1; min-height: 0; overflow: auto; padding: 14px; border-radius: 12px; background: var(--le-soft); }
 .le-browser-shot { position: relative; margin: 0 auto; overflow: hidden; border-radius: 8px; background: #fff; box-shadow: 0 1px 3px rgba(11,12,15,.12); }
+.le-embed-player { position: relative; width: 100%; aspect-ratio: 16 / 9; margin: 12px 0; border-radius: 8px; overflow: hidden; background: #0b0c0f; }
+.le-embed-player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .le-browser-shot.is-phone { border: 6px solid var(--le-ink); border-radius: 22px; }
 .le-browser-frame { position: absolute; top: 0; left: 0; height: 600px; border: 0; transform-origin: 0 0; pointer-events: none; background: #fff; }
 /* Under the picture: where it goes, then the button that adds it. */

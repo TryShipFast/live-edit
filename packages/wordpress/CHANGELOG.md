@@ -1,5 +1,11 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.16 (30 Nov 2026)
+
+- Adding a video shows the video itself once its link is pasted (owner: "the video isn't previewing after pasting the
+  url"): its YouTube or Vimeo player takes the sample's place in the add window, not playing until pressed, and the
+  sample comes back for a link that is not a video.
+
 ## 0.23.15 (30 Nov 2026)
 
 Get these from a link, found and seen (owner: "i haven't seen it at all"):
