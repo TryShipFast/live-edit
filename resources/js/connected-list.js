@@ -538,6 +538,26 @@ export function renderConnectedList({ list, label = 'This list', notify = () => 
         both.addEventListener('click', () => { userField.hidden = false; both.hidden = true; keyLabel.textContent = 'Password'; user.focus(); });
         const keyField = el('label', 'le-field');
         keyField.append(keyLabel, keyBox);
+        /*
+         * Headers of its own, written out as the API's docs show them, one a line ("Authorization: Bearer sk_…",
+         * "X-Tenant-Id: 42"; owner, 30 Nov 2026: "and some other headers"): sent as written by the host
+         * (TheLinkTheyGave::HEADERS) and kept encrypted with the key, never shown again.
+         */
+        const headersBox = el('textarea', 'le-input le-textarea');
+        headersBox.rows = 3;
+        headersBox.autocomplete = 'off';
+        headersBox.spellcheck = false;
+        headersBox.placeholder = 'Authorization: Bearer sk_live_…\nX-Tenant-Id: 42';
+        headersBox.dataset.connected = 'headers';
+        const headersField = field('Headers, one a line', headersBox);
+        headersField.hidden = true;
+        headersField.append(el('p', 'le-hint', one?.hasKey ? 'Kept. Write them again to change them.' : 'As your API\'s docs show them: a name, a colon, its value.'));
+        const others = el('button', 'le-link-btn', 'It needs other headers');
+        others.type = 'button';
+        others.addEventListener('click', () => {
+            headersField.hidden = false; keyField.hidden = true; others.hidden = true; both.hidden = true; userField.hidden = true;
+            headersBox.focus();
+        });
         const said = el('p', 'le-hint');
         said.setAttribute('role', 'status');
         const look = el('button', 'le-btn', 'Check the link');
@@ -549,9 +569,9 @@ export function renderConnectedList({ list, label = 'This list', notify = () => 
         cancel.addEventListener('click', () => (one ? showConnected(one) : showStart()));
         const actions = el('div', 'le-row');
         actions.append(look, cancel);
-        block.append(field('Link', url), userField, keyField, both, actions, said, matching);
+        block.append(field('Link', url), userField, keyField, headersField, both, others, actions, said, matching);
 
-        const asked = () => ({ url: url.value.trim(), key: keyBox.value, user: userField.hidden ? '' : user.value.trim(), list: key });
+        const asked = () => ({ url: url.value.trim(), key: headersField.hidden ? keyBox.value : headersBox.value, user: userField.hidden ? '' : user.value.trim(), list: key });
         look.addEventListener('click', look.leRun = async (at = null) => {
             if (!/^https:\/\//i.test(url.value.trim())) { said.textContent = 'Use the full link, starting with https://'; url.focus(); return false; }
             look.disabled = true;

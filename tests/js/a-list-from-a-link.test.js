@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { fromTheLink, fromTheLinkWords, partsOf, said, sameAsTheDesign, showTheLinksRows, shownAs } from '../../resources/js/connected-list.js';
+import { describe, expect, it, vi } from 'vitest';
+import { fromTheLink, fromTheLinkWords, partsOf, renderConnectedList, said, sameAsTheDesign, showTheLinksRows, shownAs } from '../../resources/js/connected-list.js';
 
 /*
  * The parts of a list's first item, read for "Get these from a link" (LIVE-EDIT-STRUCTURE.md "A list from a link").
@@ -135,5 +135,22 @@ describe('a list from a link reads its first item', () => {
         showTheLinksRows(list, null);
         expect([...list.children].map((c) => c.textContent)).toEqual(['FreeFree', 'Pro₦35,000', 'EnterpriseCustom']);
         box.remove();
+    });
+
+    it('takes headers written out, one a line, from "It needs other headers", and sends them as the key', async () => {
+        const box = list(plan('Free', 'forever'), plan('₦15,000', 'per month'));
+        box.firstElementChild.parentElement.setAttribute('data-edit-list', 'setting:tpl:headers00000');
+        const asked = [];
+        globalThis.fetch = vi.fn(async (_url, init) => { asked.push(JSON.parse(init.body)); return { ok: true, json: async () => ({ ok: false, error: 'stop here' }) }; });
+        const panel = renderConnectedList({ list: box, config: { lists: [], check: '/check', look: '/look', save: '/save', stop: '/stop', token: 't' } });
+        panel.querySelector('[data-act="connected-open"]').click();
+        const others = [...panel.querySelectorAll('button')].find((b) => b.textContent === 'It needs other headers');
+        others.click();
+        expect(panel.querySelector('[data-connected="headers"]').closest('.le-field').hidden).toBe(false);
+        expect(panel.querySelector('[data-connected="key"]').closest('.le-field').hidden).toBe(true);
+        panel.querySelector('[data-connected="url"]').value = 'https://api.example.com/plans';
+        panel.querySelector('[data-connected="headers"]').value = 'X-Tenant-Id: 42\nAuthorization: Bearer sk_1';
+        await panel.querySelector('[data-act="connected-look"]').leRun();
+        expect(asked[0].key).toBe('X-Tenant-Id: 42\nAuthorization: Bearer sk_1');
     });
 });

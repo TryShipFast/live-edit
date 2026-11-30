@@ -8,6 +8,9 @@ Get these from a link, found and seen (owner: "i haven't seen it at all"):
   card's own words step aside until the steps close.
 - Once saved, the page in the editor shows what the link says (row 1 in card 1, and so on), as visitors will see it
   once published, instead of the design's words. A word for nothing never covers the design's own ("Custom").
+- An API that needs headers of its own ("and some other headers"): "It needs other headers" opens a box for them,
+  written as the API's docs show them, one a line (`Authorization: Bearer sk_…`, `X-Tenant-Id: 42`). The host sends
+  them as written and keeps them encrypted with the key. A key pasted as `Bearer sk_…` is taken as the key alone.
 
 ## 0.23.14 (30 Nov 2026)
 
