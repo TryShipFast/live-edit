@@ -5290,6 +5290,36 @@ const bootLiveEdit = () => {
                 }
             }
             /*
+             * A section's data source (owner, 30 Nov 2026: "the moat is to make sure i can select a section and select
+             * the data source"; "then you map it to the structure of the component"): the section's own panel offers Get
+             * these from a link for each list of cards it holds, the same steps a card's panel has (the link, then each
+             * part of a card matched to a field of the reply), so an owner who selects the section never has to find a
+             * card first. Not a menu, a form, a table, a chart or a tab row: those are not records a link can fill.
+             */
+            if (sections && item && window.liveEditLists) {
+                const ofTheSection = [...item.querySelectorAll('[data-edit-list]')].filter((inner) => inner.dataset.editListKind !== 'sections'
+                    && !inner.dataset.editListPair
+                    && !inner.closest('nav, header, footer, form, table, select, [data-chart], [data-kit-table], [data-search]')
+                    && [...inner.children].filter((child) => child.dataset.editItem && child.querySelector('[data-edit^="setting:"]')).length >= 1);
+                for (const inner of ofTheSection) {
+                    let source = null;
+                    source = renderConnectedList({
+                        list: inner,
+                        label: inner.dataset.editListLabel || 'This list',
+                        notify,
+                        askTo,
+                        settle: (message) => settle(message, null, null, true),
+                        onForm: (open) => {
+                            ui.drawerFoot.classList.toggle('le-hidden', open);
+                            [...drawerFields.children].forEach((child) => {
+                                if (!(source && child.contains(source)) && !child.classList.contains('le-connected') && !child.querySelector('.le-connected')) child.classList.toggle('le-hidden', open);
+                            });
+                        },
+                    });
+                    if (source) block.append(source);
+                }
+            }
+            /*
              * The card's own page. A product card, a journal card or a project
              * card opens a detail page; the panel opens that page over the list,
              * as itself, to be edited in place (editLinkedPage). A card copied
