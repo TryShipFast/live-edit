@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { partsOf, said, sameAsTheDesign, shownAs } from '../../resources/js/connected-list.js';
+import { fromTheLink, fromTheLinkWords, partsOf, said, sameAsTheDesign, shownAs } from '../../resources/js/connected-list.js';
 
 /*
  * The parts of a list's first item, read for "Get these from a link" (LIVE-EDIT-STRUCTURE.md "A list from a link").
@@ -100,5 +100,23 @@ describe('a list from a link reads its first item', () => {
         expect(shownAs('beginner', 'words')).toBe('Beginner');
         expect(said('UI/UX for teens')).toBe('UI/UX for teens');
         expect(said('iPhone 17 repair')).toBe('iPhone 17 repair');
+    });
+
+    it('knows a part that comes from a link, so it is never offered as words to type over', () => {
+        const box = document.createElement('div');
+        box.innerHTML = `<div data-edit-list="setting:tpl:aaaaaaaaaaaa.list"><div data-edit-item="p">
+            <h3 data-edit="setting:tpl:bbbbbbbbbbbb.text">Creator</h3>
+            <span data-edit="setting:tpl:cccccccccccc.text">₦15,000</span>
+            <span data-edit="setting:tpl:dddddddddddd.text">Recommended for you</span></div></div>`;
+        const lists = { lists: [{ list: 'setting:tpl:aaaaaaaaaaaa.list', from: 'api.example.com', matches: {
+            'tpl:bbbbbbbbbbbb.text': { field: 'name', as: 'words' },
+            'tpl:cccccccccccc': { field: 'pricing.amount_cents', as: 'price' },
+        } }] };
+        const [name, price, badge] = box.querySelectorAll('[data-edit]');
+        expect(fromTheLink(name, lists)).toEqual({ from: 'api.example.com', field: 'name', list: 'setting:tpl:aaaaaaaaaaaa.list' });
+        expect(fromTheLink(price, lists)?.field).toBe('pricing.amount_cents');
+        expect(fromTheLink(badge, lists)).toBeNull();
+        expect(fromTheLink(name, { lists: [] })).toBeNull();
+        expect(fromTheLinkWords(fromTheLink(price, lists))).toContain('api.example.com');
     });
 });

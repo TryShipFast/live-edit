@@ -1,5 +1,15 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.14 (30 Nov 2026)
+
+A list from a link is never edited like the owner's own words ("live edit must recognize dynamic component and not
+attempt to edit it like normal text"):
+- Pressing a connected card shows the parts filled from the link as "From your link: <field>", with no box to type
+  over; the parts the owner kept as their own words stay editable in the same panel.
+- A word, photo or link of a connected card pressed on its own says where it comes from, with one button to open
+  Get these from a link. No "Replace the photo", "Remove image" or address box for a photo or link the link fills.
+- Ask AI, by chat and voice, says the same and changes nothing there.
+
 ## 0.23.13 (30 Nov 2026)
 
 A list from a link says a reply's code word as a person writes it: a course level sent as `all_levels` or `beginner`

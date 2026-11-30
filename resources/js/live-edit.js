@@ -1,5 +1,5 @@
 import { createChrome } from './chrome.js';
-import { renderConnectedList, connectionOf } from './connected-list.js';
+import { renderConnectedList, connectionOf, fromTheLink, fromTheLinkWords } from './connected-list.js';
 import { toolbarIcon } from './toolbar-icons.js';
 import { createTeam, splitChanges, TEAM_CSS } from './team.js';
 import { describeVersion, versionsWorthShowing } from './history.js';
@@ -4140,7 +4140,37 @@ const bootLiveEdit = () => {
             drawerFields.append(group);
         };
 
+        /*
+         * A part of a list from a link (its words, its photo, where it goes) shows what the link says on the published
+         * page, so pressing it says so and opens the list's link settings, never a box to type over or a photo to
+         * replace (owner, 30 Nov 2026: "live edit must recognize dynamic component and not attempt to edit it like
+         * normal text"). True when it was such a part.
+         */
+        const saidFromTheLink = (element) => {
+            const linked = fromTheLink(element);
+            if (!linked) return false;
+            const handle = ui.modal({ title: 'From your link' });
+            const text = document.createElement('p');
+            text.className = 'le-hint';
+            text.textContent = fromTheLinkWords(linked);
+            const open = document.createElement('button');
+            open.type = 'button';
+            open.className = 'le-btn';
+            open.textContent = 'Open Get these from a link';
+            open.addEventListener('click', () => {
+                handle.close();
+                const list = element.closest('[data-edit-list]');
+                if (list) editList(list);
+            });
+            handle.body.append(text);
+            handle.foot.hidden = false;
+            handle.foot.append(open);
+            open.focus();
+
+            return true;
+        };
         const editLink = (element) => {
+            if (saidFromTheLink(element)) return;
             current = { kind: 'link' };
             drawerTitle.textContent = element.dataset.editLabel ?? 'Link';
             drawerFields.replaceChildren();
@@ -4149,6 +4179,8 @@ const bootLiveEdit = () => {
         };
 
         const editText = (element, linkElement = element, { asWords = false } = {}) => {
+            // A part of a list from a link shows the link's value: said, never offered as words to type over
+            if (saidFromTheLink(element)) return;
             // Any word of a product's sale line opens the whole sale, as a grid (editFlashSale).
             if (!asWords && element.closest?.('[data-kit-sale]') && saleLineEditable(element.closest('[data-kit-sale]'))) {
                 void editFlashSale({ pressed: element, here: true });
@@ -5824,7 +5856,27 @@ const bootLiveEdit = () => {
                 ? `Your new ${noun || 'item'} is a copy of the one before it. Type its own words, then Save changes.`
                 : 'Type its words, then Save changes.';
             drawerFields.append(hint);
+            const linkedParts = words.filter((node) => fromTheLink(node));
+            if (linkedParts.length) {
+                hint.textContent = `Parts marked "From your link" show what ${fromTheLink(linkedParts[0]).from} says, on your website and here when you publish: change them there. Type the rest, then Save changes.`;
+            }
             const fields = words.map((node) => {
+                const linked = fromTheLink(node);
+                if (linked) {
+                    // shown, never typed over: the published page fills it from the link (fromTheLink)
+                    const row = document.createElement('div');
+                    row.className = 'le-field le-from-link';
+                    row.dataset.fromLink = linked.field;
+                    const name = document.createElement('span');
+                    name.textContent = node.dataset.editLabel ?? describeElement(node);
+                    const said = document.createElement('p');
+                    said.className = 'le-hint';
+                    said.textContent = `From your link: ${linked.field}`;
+                    row.append(name, said);
+                    drawerFields.append(row);
+
+                    return null;
+                }
                 const key = parseEditKey(node.dataset.edit).key;
                 const was = shownWords(node, displayedValue({ editValue: node.dataset.editValue, ownText: ownTextOf(node), fullText: node.textContent }));
                 const link = node.closest?.('a[href]') ?? null;
@@ -5903,9 +5955,9 @@ const bootLiveEdit = () => {
                 drawerFields.append(wrap);
 
                 return { node, key, was, box, linkPeers, builder };
-            });
+            }).filter(Boolean);
             // Its photos, each replaced from here.
-            const photos = [...item.querySelectorAll('img[data-edit-img]')].filter((img) => img.getBoundingClientRect().width > 0);
+            const photos = [...item.querySelectorAll('img[data-edit-img]')].filter((img) => img.getBoundingClientRect().width > 0 && !fromTheLink(img));
             photos.forEach((img, i) => {
                 const row = document.createElement('div');
                 row.className = 'le-item-photo';
@@ -7583,6 +7635,7 @@ const bootLiveEdit = () => {
         };
 
         const editImage = (element) => {
+            if (saidFromTheLink(element)) return;
             // A background reuses the image endpoint — it's a setting holding a URL,
             // rendered as a CSS background rather than an <img>. It skips the alt/
             // title fields (a background isn't a content image).
@@ -9553,6 +9606,9 @@ const bootLiveEdit = () => {
                 return lock && you !== null && lock.holder !== you ? { label: where.label ?? lock.label ?? 'that part', name: lock.name ?? 'A teammate' } : null;
             };
             const refusedFor = (element) => {
+                // a part of a list from a link shows the link's value: Ask AI says so, as the panel does
+                const linked = fromTheLink(element);
+                if (linked) return { ok: false, error: fromTheLinkWords(linked) };
                 const held = heldBySomeoneElse(element);
 
                 return held ? { ok: false, locked: held, error: `${held.name} is editing ${held.label} right now.` } : null;

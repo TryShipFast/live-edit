@@ -123,6 +123,32 @@ export function said(words) {
         : words;
 }
 
+/**
+ * Where a part of a connected list comes from, or null when it is the owner's own words (owner, 30 Nov 2026: "live edit
+ * must recognize dynamic component and not attempt to edit it like normal text"). A part matched to a field of the link
+ * shows that field on the published page whatever is typed here, so it is never offered as words to type over: the
+ * panel names the link and the field, and Ask AI says the same. Parts the owner kept as their own words stay editable.
+ *
+ * @returns {{ from: string, field: string, list: string } | null}
+ */
+export function fromTheLink(node, lists = window.liveEditLists) {
+    const list = node?.closest?.('[data-edit-list]');
+    const connection = list ? connectionOf(list.dataset.editList, lists) : null;
+    if (!connection?.matches) return null;
+    const raw = node.getAttribute('data-edit') ?? node.getAttribute('data-edit-img') ?? node.getAttribute('data-edit-href');
+    if (!raw) return null;
+    const key = baseKey(raw);
+    const match = connection.matches[key] ?? connection.matches[key.replace(/\.(?:text|href|src|img)$/, '')];
+    if (!match?.field) return null;
+
+    return { from: connection.from ?? 'your link', field: match.field, list: list.dataset.editList };
+}
+
+/** The words a panel and Ask AI say for a part that comes from a link. */
+export function fromTheLinkWords(where) {
+    return `This comes from your link (${where.from}, its "${where.field}"), so your website shows what the link says. Change it there, or pick another field for it in the list's Get these from a link.`;
+}
+
 /** The connection the host knows for a list, or null. */
 export function connectionOf(listKey, lists = window.liveEditLists) {
     return (lists?.lists ?? []).find((one) => one.list === listKey) ?? null;
