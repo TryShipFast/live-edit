@@ -1,5 +1,5 @@
 import { createChrome } from './chrome.js';
-import { renderConnectedList, connectionOf, fromTheLink, fromTheLinkWords } from './connected-list.js';
+import { renderConnectedList, connectionOf, fromTheLink, fromTheLinkWords, showEveryLinksRows } from './connected-list.js';
 import { toolbarIcon } from './toolbar-icons.js';
 import { createTeam, splitChanges, TEAM_CSS } from './team.js';
 import { describeVersion, versionsWorthShowing } from './history.js';
@@ -2652,6 +2652,15 @@ const bootLiveEdit = () => {
         };
         const openDrawer = () => {
             sayHowThePanelStands();
+            // Get these from a link, or where a connected list comes from: first in any panel it is part of (a card's
+            // words, its photo, its link), under the panel's own hint (owner, 30 Nov 2026: "i haven't seen it at all")
+            const fromALink = drawerFields.querySelector('.le-connected');
+            if (fromALink && fromALink.parentElement !== drawerFields) fromALink.parentElement.removeChild(fromALink);
+            if (fromALink) {
+                const topHint = drawerFields.querySelector(':scope > .le-hint');
+                if (topHint && topHint === drawerFields.firstElementChild) topHint.after(fromALink);
+                else drawerFields.prepend(fromALink);
+            }
             // The floating handles point at the page, and the panel is now the
             // subject. On a phone the panel is full width, so a handle left
             // showing sits on top of it and looks like a fault.
@@ -2818,7 +2827,10 @@ const bootLiveEdit = () => {
         };
 
         const svgEditingAccessibility = new WeakMap();
+        let linksRowsShown = false;
         const setEditing = (on) => {
+            // the lists from a link show their rows, as visitors see them, from the first moment of editing
+            if (on && !linksRowsShown && window.liveEditLists) { linksRowsShown = true; try { showEveryLinksRows(); } catch { /* the design's words stay */ } }
             // Before anything counts an element as editable, since this decides
             // which of them are icons at all.
             if (on) markRealIcons();
@@ -5253,12 +5265,21 @@ const bootLiveEdit = () => {
              * so adding, moving and deleting them here would change nothing a visitor sees: those buttons go.
              */
             if (!sections && window.liveEditLists) {
-                const connected = renderConnectedList({
+                let connected = null;
+                connected = renderConnectedList({
                     list,
                     label: list.dataset.editListLabel || 'This list',
                     notify,
                     askTo,
                     settle: (message) => settle(message, null, null, true),
+                    // its own Save is the panel's only one while its steps are open (one obvious way)
+                    // and the card's own words step aside until the steps close: one thing at a time
+                    onForm: (open) => {
+                        ui.drawerFoot.classList.toggle('le-hidden', open);
+                        [...drawerFields.children].forEach((child) => {
+                            if (!(connected && child.contains(connected)) && !child.classList.contains('le-connected') && !child.querySelector('.le-connected')) child.classList.toggle('le-hidden', open);
+                        });
+                    },
                 });
                 if (connected) {
                     if (connectionOf(list.dataset.editList)) {
@@ -6023,6 +6044,9 @@ const bootLiveEdit = () => {
             listControlsFor(item, 'item');
             // Its words first, its move and delete after them.
             drawerFields.append(...[...drawerFields.children].filter((child) => !own.includes(child)));
+            // Get these from a link, or where a connected list comes from: first, under the hint, where the owner
+            // looks (owner, 30 Nov 2026: "i haven't seen it at all" when it sat under every word of the card)
+
             setTrail(item);
             showTab('Edit');
             openDrawer();

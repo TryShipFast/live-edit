@@ -1,5 +1,14 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.15 (30 Nov 2026)
+
+Get these from a link, found and seen (owner: "i haven't seen it at all"):
+- It is the first thing in a card's panel (its words, its photo or its link), not under every word of the card.
+- While its steps are open they are all the panel shows, with one Save: the panel's Save changes and Discard and the
+  card's own words step aside until the steps close.
+- Once saved, the page in the editor shows what the link says (row 1 in card 1, and so on), as visitors will see it
+  once published, instead of the design's words. A word for nothing never covers the design's own ("Custom").
+
 ## 0.23.14 (30 Nov 2026)
 
 A list from a link is never edited like the owner's own words ("live edit must recognize dynamic component and not

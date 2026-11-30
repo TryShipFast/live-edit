@@ -149,6 +149,96 @@ export function fromTheLinkWords(where) {
     return `This comes from your link (${where.from}, its "${where.field}"), so your website shows what the link says. Change it there, or pick another field for it in the list's Get these from a link.`;
 }
 
+/*
+ * The rows a list from a link shows, drawn in the editor too (owner, 30 Nov 2026: after Save the page still showed the
+ * design's words, so nothing seemed to happen): row 1 in item 1, row 2 in item 2, each part a field fills set as the
+ * published page sets it (kit-connected.js), a word for nothing never over the design's own words. Items past the
+ * last row step aside; rows past the last item are drawn from the first, as a picture of the page only (no editing
+ * marks). Nothing here is saved: Stop using the link puts the design's words back.
+ */
+const KEPT = new WeakMap();
+
+function pathTo(item, node) {
+    const path = [];
+    for (let at = node; at && at !== item; at = at.parentElement) path.unshift([...at.parentElement.children].indexOf(at));
+
+    return path;
+}
+
+function atPath(item, path) {
+    let at = item;
+    for (const i of path) at = at?.children?.[i];
+
+    return at ?? null;
+}
+
+function putRow(item, row, slots) {
+    for (const { path, tag, key, as } of slots) {
+        const there = atPath(item, path);
+        if (!there || there.tagName !== tag || !(key in row)) continue;
+        const value = row[key];
+        if (as === 'picture') {
+            if (value && typeof value.src === 'string' && /^https?:\/\//i.test(value.src)) {
+                there.closest('picture')?.querySelectorAll('source').forEach((source) => source.remove());
+                there.removeAttribute('srcset');
+                there.setAttribute('src', value.src);
+                if (value.srcset) there.setAttribute('srcset', value.srcset);
+            }
+        } else if (as === 'list' && Array.isArray(value)) {
+            const parent = there.parentElement;
+            const line = there.cloneNode(true);
+            [...parent.children].filter((child) => child.tagName === there.tagName).forEach((child) => child.remove());
+            value.forEach((words) => { const each = line.cloneNode(true); each.textContent = String(words); parent.append(each); });
+        } else if (as === 'price' && typeof value === 'string' && !/\d/.test(value) && there.textContent.trim() !== '') {
+            continue;
+        } else if (typeof value === 'string' && as !== 'link' && as !== 'post') {
+            there.textContent = value;
+        }
+    }
+}
+
+export function showTheLinksRows(list, connection) {
+    if (!list) return;
+    const kept = KEPT.get(list);
+    // the design as it was, back first: a change of link or fields draws from it again, Stop leaves it
+    if (kept) {
+        list.querySelectorAll(':scope > [data-le-from-link]').forEach((copy) => copy.remove());
+        kept.forEach(({ item, html, shown }) => { item.innerHTML = html; item.style.display = shown; });
+        KEPT.delete(list);
+    }
+    const rows = connection?.rows;
+    const items = [...list.children].filter((child) => child.hasAttribute('data-edit-item'));
+    if (!Array.isArray(rows) || !rows.length || !items.length || !connection.matches) return;
+    KEPT.set(list, items.map((item) => ({ item, html: item.innerHTML, shown: item.style.display })));
+    const first = items[0];
+    const slots = Object.entries(connection.matches).flatMap(([key, match]) => {
+        const node = first.querySelector(`[data-edit="setting:${CSS.escape(key)}"], [data-edit="setting:${CSS.escape(key)}.text"], [data-edit-img="setting:${CSS.escape(key)}"]`);
+
+        return node ? [{ path: pathTo(first, node), tag: node.tagName, key, as: match.as }] : [];
+    });
+    const design = first.cloneNode(true);
+    let last = items[items.length - 1];
+    rows.slice(0, 24).forEach((row, i) => {
+        const own = items[i];
+        const fits = own && slots.every(({ path, tag }) => atPath(own, path)?.tagName === tag);
+        if (own && fits) { putRow(own, row, slots); return; }
+        const copy = design.cloneNode(true);
+        [copy, ...copy.querySelectorAll('*')].forEach((node) => [...node.attributes].forEach(({ name }) => { if (/^data-edit/.test(name) || name === 'id') node.removeAttribute(name); }));
+        copy.setAttribute('data-le-from-link', '');
+        putRow(copy, row, slots);
+        if (own) { own.style.display = 'none'; own.after(copy); } else { last.after(copy); last = copy; }
+    });
+    items.slice(rows.length).forEach((item) => { item.style.display = 'none'; });
+}
+
+/** Every list from a link on the page, drawn from its rows (the editor's first view). */
+export function showEveryLinksRows(config = window.liveEditLists) {
+    for (const one of config?.lists ?? []) {
+        const list = document.querySelector(`[data-edit-list="${CSS.escape(one.list)}"]`);
+        if (list && config.offered !== false) showTheLinksRows(list, one);
+    }
+}
+
 /** The connection the host knows for a list, or null. */
 export function connectionOf(listKey, lists = window.liveEditLists) {
     return (lists?.lists ?? []).find((one) => one.list === listKey) ?? null;
@@ -302,7 +392,7 @@ const field = (label, input) => {
  * The block on a list's panel: "Get these from a link", the steps that connect it, or where a connected list comes
  * from with Check now, Change and Stop using the link. Null where the host offers no such thing.
  */
-export function renderConnectedList({ list, label = 'This list', notify = () => {}, askTo = async () => true, settle = async () => {}, config = window.liveEditLists }) {
+export function renderConnectedList({ list, label = 'This list', notify = () => {}, askTo = async () => true, settle = async () => {}, onForm = () => {}, config = window.liveEditLists }) {
     if (!config || !list?.dataset?.editList || list.dataset.editListKind === 'sections') return null;
     const key = list.dataset.editList;
     const first = list.querySelector(':scope > [data-edit-item]');
@@ -319,6 +409,8 @@ export function renderConnectedList({ list, label = 'This list', notify = () => 
         const lists = (config.lists ?? []).filter((one) => one.list !== key);
         if (described) lists.push(described);
         config.lists = lists;
+        // the page in the editor shows what the link says at once, as visitors will see it once published
+        showTheLinksRows(list, described);
     };
 
     // Pro and Agency only (owner, 14 Nov 2026: "make sure dynamic data is pro only"): the reason said here, with the way to Pro.
@@ -337,6 +429,7 @@ export function renderConnectedList({ list, label = 'This list', notify = () => 
     };
 
     const showConnected = (one) => {
+        onForm(false);
         if (config.offered === false) {
             block.replaceChildren();
             block.append(el('div', 'le-section-heading', `${label} from a link`));
@@ -400,6 +493,7 @@ export function renderConnectedList({ list, label = 'This list', notify = () => 
     };
 
     const showStart = () => {
+        onForm(false);
         block.replaceChildren();
         const open = el('button', 'le-chip-btn', 'Get these from a link');
         open.type = 'button';
@@ -416,6 +510,8 @@ export function renderConnectedList({ list, label = 'This list', notify = () => 
     };
 
     const showSteps = (one) => {
+        // its own Save is the only one while it is open: the panel's Save changes and Discard step aside
+        onForm(true);
         block.replaceChildren();
         block.append(el('div', 'le-section-heading', `Get ${label.toLowerCase()} from a link`));
         block.append(el('p', 'le-hint', 'Paste the link your system gives for this list. Only the link and its key are kept; your list is read from it each time.'));

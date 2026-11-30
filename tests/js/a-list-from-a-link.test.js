@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fromTheLink, fromTheLinkWords, partsOf, said, sameAsTheDesign, shownAs } from '../../resources/js/connected-list.js';
+import { fromTheLink, fromTheLinkWords, partsOf, said, sameAsTheDesign, showTheLinksRows, shownAs } from '../../resources/js/connected-list.js';
 
 /*
  * The parts of a list's first item, read for "Get these from a link" (LIVE-EDIT-STRUCTURE.md "A list from a link").
@@ -118,5 +118,22 @@ describe('a list from a link reads its first item', () => {
         expect(fromTheLink(badge, lists)).toBeNull();
         expect(fromTheLink(name, { lists: [] })).toBeNull();
         expect(fromTheLinkWords(fromTheLink(price, lists))).toContain('api.example.com');
+    });
+
+    it('draws the link\'s rows in the editor at once, keeps the design\'s word where the link has none, and puts the design back', () => {
+        const box = document.createElement('div');
+        const card = (name, price) => `<div data-edit-item="x"><h3 data-edit="setting:tpl:${name === 'Free' ? 'aaaaaaaaaaa1' : name.toLowerCase().padEnd(12, 'b')}">${name}</h3><span data-edit="setting:tpl:${name === 'Free' ? 'aaaaaaaaaaa2' : name.toLowerCase().padEnd(12, 'c')}">${price}</span></div>`;
+        box.innerHTML = `<div data-edit-list="setting:tpl:list00000000">${card('Free', 'Free')}${card('Pro', '₦35,000')}${card('Enterprise', 'Custom')}</div>`;
+        document.body.append(box);
+        const list = box.firstElementChild;
+        const one = { list: 'setting:tpl:list00000000', matches: { 'tpl:aaaaaaaaaaa1': { field: 'name', as: 'words' }, 'tpl:aaaaaaaaaaa2': { field: 'price', as: 'price' } },
+            rows: [{ 'tpl:aaaaaaaaaaa1': 'Starter', 'tpl:aaaaaaaaaaa2': 'Free' }, { 'tpl:aaaaaaaaaaa1': 'Growth', 'tpl:aaaaaaaaaaa2': '₦20,000' }, { 'tpl:aaaaaaaaaaa1': 'Enterprise', 'tpl:aaaaaaaaaaa2': 'Free' }, { 'tpl:aaaaaaaaaaa1': 'Extra', 'tpl:aaaaaaaaaaa2': '₦9' }] };
+        showTheLinksRows(list, one);
+        const shown = [...list.children].filter((c) => c.style.display !== 'none').map((c) => c.textContent);
+        expect(shown).toEqual(['StarterFree', 'Growth₦20,000', 'EnterpriseCustom', 'Extra₦9']);
+        expect(list.lastElementChild.hasAttribute('data-edit-item')).toBe(false);
+        showTheLinksRows(list, null);
+        expect([...list.children].map((c) => c.textContent)).toEqual(['FreeFree', 'Pro₦35,000', 'EnterpriseCustom']);
+        box.remove();
     });
 });
