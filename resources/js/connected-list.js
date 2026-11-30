@@ -110,7 +110,17 @@ export function shownAs(value, as, { symbol = '', smallest = false, format = nul
                 : format === 'Y-m-d' ? when.toISOString().slice(0, 10) : long;
     }
 
-    return plainWords(value);
+    return said(plainWords(value));
+}
+
+/**
+ * A reply's code word said as a person writes it ("all_levels" is "All levels", "beginner" is "Beginner"); words with
+ * a space, a capital or a figure are someone's own and kept as written. The host does the same (TheRowsAListShows::said).
+ */
+export function said(words) {
+    return typeof words === 'string' && /^[a-z]+(?:[_-][a-z]+){0,3}$/.test(words)
+        ? words.charAt(0).toUpperCase() + words.slice(1).replace(/[_-]/g, ' ')
+        : words;
 }
 
 /** The connection the host knows for a list, or null. */

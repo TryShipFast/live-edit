@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { partsOf, sameAsTheDesign, shownAs } from '../../resources/js/connected-list.js';
+import { partsOf, said, sameAsTheDesign, shownAs } from '../../resources/js/connected-list.js';
 
 /*
  * The parts of a list's first item, read for "Get these from a link" (LIVE-EDIT-STRUCTURE.md "A list from a link").
@@ -93,5 +93,12 @@ describe('a list from a link reads its first item', () => {
         expect(sameAsTheDesign({ as: 'words', words: 'I am Temitope, a seasoned engineer.' }, fields, row)).toBe('bio');
         expect(sameAsTheDesign({ as: 'words', words: 'Free' }, fields, row, false, 'name')).toBe('name');
         expect(sameAsTheDesign({ as: 'words', words: 'Something else' }, fields, row)).toBeNull();
+    });
+
+    it('says a reply\'s code word as a person writes it, and keeps people\'s own words', () => {
+        expect(shownAs('all_levels', 'words')).toBe('All levels');
+        expect(shownAs('beginner', 'words')).toBe('Beginner');
+        expect(said('UI/UX for teens')).toBe('UI/UX for teens');
+        expect(said('iPhone 17 repair')).toBe('iPhone 17 repair');
     });
 });

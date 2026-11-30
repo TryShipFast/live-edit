@@ -1,5 +1,11 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.13 (30 Nov 2026)
+
+A list from a link says a reply's code word as a person writes it: a course level sent as `all_levels` or `beginner`
+reads "All levels" and "Beginner" in "They will read", as the host shows it on the published page. Words with a space,
+a capital or a figure are someone's own and kept as written.
+
 ## 0.23.12 (29 Nov 2026)
 
 A list from a link fills each part by itself where the design already shows the first row (found on LearnKasts, whose
