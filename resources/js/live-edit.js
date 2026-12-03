@@ -4780,6 +4780,11 @@ const bootLiveEdit = () => {
             list: { label: 'List', icon: '<path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>' },
             callout: { label: 'Callout', icon: '<path d="M12 17v-5m0-4h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>' },
             'image-caption': { label: 'Image with caption', icon: '<rect x="3" y="3" width="18" height="14" rx="2"/><circle cx="8" cy="8" r="1.5"/><path d="m21 13-5-5-8 9m-5 5h18"/>' },
+            gallery: { label: 'Gallery', icon: '<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/>' },
+            accordion: { label: 'Accordion', icon: '<path d="M4 5h16M4 12h12M4 19h16m-3-9 3 3 3-3"/>' },
+            'icon-text': { label: 'Icon with text', icon: '<path d="m12 3 2.5 5.5 6 .8-4.5 4.2 1.2 6-5.2-3-5.2 3 1.2-6-4.5-4.2 6-.8L12 3Z"/>' },
+            'social-links': { label: 'Social links', icon: '<circle cx="6" cy="12" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="m8.6 10.5 6.8-3m-6.8 6 6.8 3"/>' },
+            stats: { label: 'Stats', icon: '<path d="M4 20V10m5 10V4m5 16v-7m5 7V7M2 20h20"/>' },
         };
         let selectedContainerList = null;
         let draggedContainerBlock = null;
