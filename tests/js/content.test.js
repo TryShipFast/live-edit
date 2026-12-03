@@ -2,6 +2,22 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyContent, applyStyles, applyValue, defendContent, fetchContent, resolve, styleRules } from '../../resources/js/content.js';
 
 describe('structural edits to repeated content', () => {
+    it('adds the selected page-builder block instead of cloning the column starter block', () => {
+        const root = page('<div data-edit-list="blocks">'
+            + '<div data-edit-item="block1"><h2 data-edit="setting:base.heading">Add a heading</h2></div>'
+            + '<template data-kit-block-prototype="card"><div data-item="block-card">'
+            + '<article class="kit-layout__card"><h3 data-edit="setting:card.title">Card title</h3></article>'
+            + '</div></template></div>');
+        const id = 'nabc123_block-card';
+
+        applyContent(root, { blocks: JSON.stringify(['block1', id]), [`card.title@${id}`]: 'A new card' });
+
+        const added = root.querySelector(`[data-edit-item="${id}"]`);
+        expect(added.querySelector('.kit-layout__card h3').textContent).toBe('A new card');
+        expect(added.querySelector('h3').getAttribute('data-edit')).toBe(`setting:card.title@${id}`);
+        expect(added.querySelector('h2')).toBeNull();
+    });
+
     it('duplicates a repeated item with distinct content and element identities', () => {
         const root = page('<ul data-edit-list="cards"><li data-edit-item="one"><h2 id="title" data-edit="setting:cards.title">Original</h2><a href="#title" data-edit-href="cards.link">Read</a></li></ul>');
 

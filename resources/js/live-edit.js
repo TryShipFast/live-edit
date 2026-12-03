@@ -1356,6 +1356,8 @@ const bootLiveEdit = () => {
             else seoPanel?.unpreview();
             if (name === 'Shop') renderShop();
             if (name === 'Search') renderSearch();
+            if (name === 'Page builder') renderPageBuilder();
+            drawerTabs[name]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         };
 
         /*
@@ -4761,6 +4763,250 @@ const bootLiveEdit = () => {
         /** Whether this page can be given sections from the design's library. */
         const canAddSections = () => Boolean(window.liveEditPages?.library?.length) && !detailMode;
 
+        // Page builder: the drawer is the workspace. Layout previews and illustrated block tiles
+        // keep the choices visible and understandable without opening another window.
+        const BUILDER_BLOCKS = {
+            heading: { label: 'Heading', icon: '<path d="M4 6h16M4 12h11M4 18h16M7 6v12M17 6v12"/>' },
+            text: { label: 'Text', icon: '<path d="M5 6h14M5 10h14M5 14h10M5 18h12"/>' },
+            image: { label: 'Image', icon: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/>' },
+            button: { label: 'Button', icon: '<rect x="3" y="7" width="18" height="10" rx="3"/><path d="M8 12h8m-3-3 3 3-3 3"/>' },
+            card: { label: 'Card', icon: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 13h6m-6 3h10"/>' },
+            quote: { label: 'Quote', icon: '<path d="M10 11H5a2 2 0 0 0-2 2v5h7v-7Zm11 0h-5a2 2 0 0 0-2 2v5h7v-7ZM8 11V8a3 3 0 0 1 3-3m8 6V8a3 3 0 0 1 3-3"/>' },
+            divider: { label: 'Divider', icon: '<path d="M4 12h16M8 8v8m8-8v8"/>' },
+        };
+        let selectedContainerList = null;
+        let draggedContainerBlock = null;
+        let draggedPaletteBlock = null;
+        const blockIdsIn = (list) => [...list.children].filter((child) => child.dataset.editItem).map((child) => child.dataset.editItem);
+        const blockIcon = (kind) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${BUILDER_BLOCKS[kind].icon}</svg>`;
+
+        const addContainerBlock = async (list, sourceId, label, beforeId = null) => {
+            if (!list?.isConnected || !list.closest('.kit-layout')) return;
+            const ids = blockIdsIn(list);
+            const id = `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}_${sourceId}`;
+            const before = beforeId ? ids.indexOf(beforeId) : -1;
+            ids.splice(before < 0 ? ids.length : before, 0, id);
+            try {
+                await saveListOrder(list, ids);
+                await settle(`${label} added ✓`, list.dataset.editList, JSON.stringify(ids), true);
+                selectedContainerList = null;
+            } catch (error) {
+                notify(error.message || 'That block could not be added. Try again.');
+            }
+        };
+
+        const renderPageBuilder = () => {
+            drawerTitle.textContent = 'Page builder';
+            drawerFields.replaceChildren();
+            const intro = document.createElement('p');
+            intro.className = 'le-hint le-builder-intro';
+            intro.textContent = selectedContainerList?.isConnected
+                ? `Choose a block for ${selectedContainerList.closest('.kit-layout__column')?.dataset.label ?? 'this column'}, or drag it onto a column.`
+                : 'Choose a layout, then add blocks to its columns. You can rearrange blocks inside the container.';
+            drawerFields.append(intro);
+
+            const containersTitle = document.createElement('div');
+            containersTitle.className = 'le-section-heading';
+            containersTitle.textContent = 'Start with a container';
+            drawerFields.append(containersTitle);
+            const containerChoices = document.createElement('div');
+            containerChoices.className = 'le-builder-layouts';
+            const layouts = (window.liveEditPages?.library ?? []).filter((section) => section.kind === 'layout');
+            layouts.forEach((section) => {
+                const columns = Number(section.from.match(/columns-(\d+)/)?.[1]) || 2;
+                const add = document.createElement('button');
+                add.type = 'button';
+                add.className = 'le-builder-layout';
+                add.setAttribute('aria-label', `Add a ${columns} column container`);
+                const preview = document.createElement('span');
+                preview.className = 'le-builder-layout-preview';
+                preview.setAttribute('aria-hidden', 'true');
+                for (let i = 0; i < columns; i++) {
+                    const cell = document.createElement('span');
+                    cell.className = 'le-builder-layout-cell';
+                    preview.append(cell);
+                }
+                const caption = document.createElement('span');
+                caption.textContent = `${columns} columns`;
+                add.append(preview, caption);
+                add.addEventListener('click', async () => {
+                    const builder = window.liveEditPages;
+                    const list = shownSectionLists()[0];
+                    if (!canAddSections() || !arrangementIsFree() || !list) {
+                        notify('A container cannot be added to this page right now.');
+                        return;
+                    }
+                    add.disabled = true;
+                    const id = newAddedId();
+                    const order = blockIdsIn(list);
+                    try {
+                        await saveSetting(builder.structureKey, addedWith(builder.added, id, section.from, builder.beside, null));
+                        await saveListOrder(list, orderWith(order, `s-${id}`));
+                        reloadWithToast(`${section.label} added ✓`);
+                    } catch (error) {
+                        add.disabled = false;
+                        notify(error.message || 'That container could not be added. Try again.');
+                    }
+                });
+                containerChoices.append(add);
+            });
+            if (!layouts.length) {
+                const note = document.createElement('p');
+                note.className = 'le-hint';
+                note.textContent = 'This template has no containers to add yet.';
+                containerChoices.append(note);
+            }
+            drawerFields.append(containerChoices);
+
+            const blocksTitle = document.createElement('div');
+            blocksTitle.className = 'le-section-heading le-builder-blocks-title';
+            blocksTitle.textContent = 'Add a block';
+            drawerFields.append(blocksTitle);
+            const choices = document.createElement('div');
+            choices.className = 'le-builder-blocks';
+            for (const [kind, block] of Object.entries(BUILDER_BLOCKS)) {
+                const option = document.createElement('button');
+                option.type = 'button';
+                option.className = 'le-builder-block';
+                option.innerHTML = `<span class="le-builder-block-icon">${blockIcon(kind)}</span><span>${block.label}</span>`;
+                option.draggable = true;
+                option.dataset.kitBlockSource = `block-${kind}`;
+                option.title = selectedContainerList?.isConnected ? `Add ${block.label.toLowerCase()} to this column, or drag it onto a column` : `Drag ${block.label.toLowerCase()} onto a column`;
+                option.addEventListener('click', () => {
+                    const target = selectedContainerList?.isConnected ? selectedContainerList : null;
+                    if (!target) {
+                        notify('Choose a column with “+ Add a block”, or drag a block into a container.');
+                        return;
+                    }
+                    option.disabled = true;
+                    void addContainerBlock(target, option.dataset.kitBlockSource, block.label);
+                });
+                option.addEventListener('dragstart', (event) => {
+                    draggedPaletteBlock = { sourceId: option.dataset.kitBlockSource, label: block.label };
+                    event.dataTransfer?.setData('text/plain', option.dataset.kitBlockSource);
+                    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
+                    drawer.style.pointerEvents = 'none';
+                });
+                choices.append(option);
+            }
+            drawerFields.append(choices);
+            refreshContainerBlockControls();
+        };
+
+        const chooseContainerBlock = (list = null) => {
+            selectedContainerList = list?.isConnected ? list : null;
+            if (!document.body.classList.contains('editing')) setEditing(true);
+            showTab('Page builder');
+            if (!drawer.classList.contains('is-open')) openDrawer();
+        };
+        const listUnder = (target) => target?.closest?.('[data-kit-container-blocks]')
+            ?? target?.closest?.('.kit-layout__column')?.querySelector(':scope > [data-kit-container-blocks]')
+            ?? null;
+        const clearContainerDropTargets = () => document.querySelectorAll('.kit-layout__column--drop-target')
+            .forEach((column) => column.classList.remove('kit-layout__column--drop-target'));
+        const refreshContainerBlockControls = () => {
+            const editing = document.body.classList.contains('editing');
+            document.querySelectorAll('[data-kit-container-blocks]').forEach((list) => {
+                const column = list.closest('.kit-layout__column');
+                if (!column) return;
+                let add = column.querySelector(':scope > .kit-layout__column-add');
+                if (editing && !add) {
+                    add = document.createElement('button');
+                    add.type = 'button';
+                    add.className = 'kit-layout__column-add';
+                    add.textContent = '+ Add a block';
+                    add.setAttribute('aria-label', `Add a block to ${column.dataset.label ?? 'this column'}`);
+                    add.setAttribute('data-live-create', '');
+                    add.addEventListener('click', (event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        chooseContainerBlock(list);
+                    });
+                    list.after(add);
+                } else if (!editing && add) add.remove();
+                list.querySelectorAll(':scope > [data-edit-item]').forEach((item) => {
+                    item.draggable = editing;
+                    item.title = editing ? 'Drag to reorder or move within this container' : '';
+                });
+            });
+        };
+        new MutationObserver(refreshContainerBlockControls).observe(document.body, { attributes: true, childList: true, subtree: true, attributeFilter: ['class'] });
+        let containerControlsFrame = 0;
+        const refreshContainerBlockControlsSoon = () => {
+            if (containerControlsFrame) return;
+            containerControlsFrame = requestAnimationFrame(() => { containerControlsFrame = 0; refreshContainerBlockControls(); });
+        };
+        document.addEventListener('dragstart', (event) => {
+            const item = event.target.closest?.('[data-edit-item]');
+            const list = item?.parentElement;
+            const container = item?.closest?.('.kit-layout');
+            if (!document.body.classList.contains('editing') || !list?.hasAttribute('data-kit-container-blocks') || !container || !item.draggable) return;
+            draggedContainerBlock = { item, list, container };
+            event.dataTransfer?.setData('text/plain', item.dataset.editItem);
+            if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+            item.classList.add('kit-layout__block--dragging');
+        });
+        document.addEventListener('dragover', (event) => {
+            const list = listUnder(event.target);
+            const column = list?.closest('.kit-layout__column');
+            if (draggedPaletteBlock && list) {
+                event.preventDefault(); clearContainerDropTargets(); column?.classList.add('kit-layout__column--drop-target');
+                if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+            } else if (draggedContainerBlock && list?.closest('.kit-layout') === draggedContainerBlock.container) {
+                event.preventDefault(); clearContainerDropTargets(); column?.classList.add('kit-layout__column--drop-target');
+                if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+            }
+        });
+        document.addEventListener('drop', async (event) => {
+            const list = listUnder(event.target);
+            clearContainerDropTargets();
+            if (draggedPaletteBlock) {
+                const palette = draggedPaletteBlock;
+                draggedPaletteBlock = null;
+                drawer.style.pointerEvents = '';
+                if (!list) return;
+                event.preventDefault();
+                const target = event.target.closest?.('[data-edit-item]');
+                await addContainerBlock(list, palette.sourceId, palette.label, target?.parentElement === list ? target.dataset.editItem : null);
+                refreshContainerBlockControlsSoon();
+                return;
+            }
+            const drag = draggedContainerBlock;
+            draggedContainerBlock = null;
+            if (!drag) return;
+            drag.item.classList.remove('kit-layout__block--dragging');
+            if (!list || list.closest('.kit-layout') !== drag.container) return;
+            event.preventDefault();
+            const target = event.target.closest?.('[data-edit-item]');
+            const sourceIds = blockIdsIn(drag.list);
+            const from = sourceIds.indexOf(drag.item.dataset.editItem);
+            if (from < 0) return;
+            if (list === drag.list) {
+                const targetIndex = target?.parentElement === list ? sourceIds.indexOf(target.dataset.editItem) : sourceIds.length;
+                if (targetIndex < 0 || target === drag.item) return;
+                sourceIds.splice(from, 1);
+                const insertAt = target ? Math.max(0, sourceIds.indexOf(target.dataset.editItem) + (from < targetIndex ? 1 : 0)) : sourceIds.length;
+                sourceIds.splice(insertAt, 0, drag.item.dataset.editItem);
+                try { await saveListOrder(drag.list, sourceIds); reloadWithToast('Block moved ✓'); }
+                catch (error) { notify(error.message || 'That block could not be moved.'); }
+                return;
+            }
+            const targetIds = blockIdsIn(list);
+            sourceIds.splice(from, 1);
+            const targetIndex = target?.parentElement === list ? targetIds.indexOf(target.dataset.editItem) + 1 : targetIds.length;
+            targetIds.splice(Math.max(0, targetIndex), 0, drag.item.dataset.editItem);
+            try {
+                await saveListOrder(drag.list, sourceIds);
+                await saveListOrder(list, targetIds);
+                reloadWithToast('Block moved ✓');
+            } catch (error) { notify(error.message || 'That block could not be moved.'); }
+        });
+        document.addEventListener('dragend', () => {
+            draggedContainerBlock?.item.classList.remove('kit-layout__block--dragging');
+            draggedContainerBlock = null; draggedPaletteBlock = null; drawer.style.pointerEvents = '';
+            clearContainerDropTargets();
+        });
+
         /*
          * A section from the design's library, added after another one (or
          * last). Two saves: which section it is, under the page's arrangement,
@@ -4996,7 +5242,7 @@ const bootLiveEdit = () => {
 
             // With an item chosen, "Duplicate" below does exactly this (a copy right after it),
             // so offering both asked a novice to choose between two names for one thing.
-            if (!sections && !item) {
+            if (!sections && !item && !list.hasAttribute('data-kit-container-blocks')) {
                 const add = document.createElement('button');
                 add.type = 'button';
                 add.className = 'le-chip-btn';
@@ -5069,7 +5315,7 @@ const bootLiveEdit = () => {
                     row.append(move);
                 }
 
-                const canDuplicate = !sections || item.dataset.editSectionDuplicate === 'true';
+                const canDuplicate = list.hasAttribute('data-kit-container-blocks') ? false : (!sections || item.dataset.editSectionDuplicate === 'true');
                 if (canDuplicate) {
                     const duplicate = document.createElement('button');
                     duplicate.type = 'button';
@@ -8801,6 +9047,7 @@ const bootLiveEdit = () => {
         const refreshSectionsButton = () => {
             if (ui.sectionsButton) ui.sectionsButton.hidden = !(canAddSections() && shownSectionLists().length);
             if (ui.formButton) ui.formButton.hidden = !(canAddSections() && formsGroup() && shownSectionLists().length);
+            refreshContainerBlockControls();
             if (document.body.classList.contains('editing')) drawEndInsert();
             else hideInserts();
         };

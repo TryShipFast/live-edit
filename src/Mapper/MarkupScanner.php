@@ -439,6 +439,17 @@ class MarkupScanner
                 continue;
             }
             $first = reset($items);
+            $prototypes = [];
+            foreach ($container->getElementsByTagName('template') as $prototype) {
+                if (! $prototype instanceof DOMElement) {
+                    continue;
+                }
+                $kind = trim($prototype->getAttribute('data-kit-block-prototype'));
+                $item = $prototype->firstElementChild;
+                if ($kind !== '' && $item instanceof DOMElement) {
+                    $prototypes['block-'.$kind] = $item;
+                }
+            }
 
             foreach ($order as $position => $id) {
                 $id = (string) $id;
@@ -463,11 +474,15 @@ class MarkupScanner
                  * thing, far apart, which is exactly how it goes unnoticed
                  * until a visitor sees it.
                  */
-                $template = $this->itemAddedFrom($items, $order, $position) ?? $first;
+                // Page-builder blocks name their prototype in the generated id. Clone
+                // that design-provided block instead of silently copying the first
+                // item in the column (usually a heading and paragraph).
+                $template = $prototypes[$this->blockPrototypeNamedBy($id)] ?? $this->itemAddedFrom($items, $order, $position) ?? $first;
 
                 $clone = $template->cloneNode(true);
                 if ($clone instanceof DOMElement) {
-                    $this->rekeyItem($clone, $id, $this->partnerIds($xpath, $container), $template->getAttribute('data-edit-item'));
+                    $sourceId = $template->getAttribute('data-edit-item') ?: $template->getAttribute('data-item');
+                    $this->rekeyItem($clone, $id, $this->partnerIds($xpath, $container), $sourceId);
                     $container->appendChild($clone);
                 }
             }
@@ -1171,6 +1186,12 @@ class MarkupScanner
         }
 
         return $nearest;
+    }
+
+    /** The block prototype named by a page-builder list id, if it is one. */
+    protected function blockPrototypeNamedBy(string $id): string
+    {
+        return preg_match('/^n[0-9a-z]+_(block-[A-Za-z0-9-]+)$/', $id, $match) === 1 ? $match[1] : '';
     }
 
     /**

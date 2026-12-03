@@ -248,9 +248,10 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 0 12px 0 24px; border-bottom: 1px solid var(--le-line); background: #fff;
 }
-.le-tabs { display: flex; align-items: center; gap: 18px; }
+.le-tabs { display: flex; align-items: center; gap: 18px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.le-tabs::-webkit-scrollbar { display: none; }
 .le-tab {
-  cursor: pointer; border: 0; background: none; padding: 16px 0 14px;
+  flex: none; white-space: nowrap; cursor: pointer; border: 0; background: none; padding: 16px 0 14px;
   font-size: 13px; font-weight: 400; color: var(--le-muted);
   border-bottom: 2px solid transparent; transition: color .15s ease;
 }
@@ -1147,6 +1148,20 @@ a.le-chip-btn { display: inline-flex; align-items: center; justify-content: cent
 /* A list at the size its design holds: the button stays, greyed, and the hint
    under it says why, rather than the button vanishing without a word. */
 .le-chip-btn:disabled, .le-btn-danger:disabled { opacity: .45; cursor: not-allowed; background: transparent; border-color: var(--le-line); color: inherit; }
+.le-builder-intro { margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--le-line); border-radius: 10px; background: var(--le-soft); line-height: 1.5; }
+.le-builder-layouts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.le-builder-layout { display: grid; gap: 8px; min-width: 0; padding: 10px; cursor: pointer; border: 1px solid var(--le-line); border-radius: 12px; background: #fff; color: var(--le-ink); font-size: 13px; font-weight: 600; text-align: left; transition: border-color .15s ease, background .15s ease, box-shadow .15s ease; }
+.le-builder-layout:hover { border-color: var(--le-ink); background: var(--le-soft); box-shadow: 0 2px 8px rgba(11,12,15,.06); }
+.le-builder-layout-preview { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 5px; height: 48px; padding: 5px; border: 1px solid var(--le-line); border-radius: 7px; background: #fff; }
+.le-builder-layout-cell { border: 1px solid #cfd3da; border-radius: 4px; background: linear-gradient(180deg, #fff 0 27%, #f0f2f5 27% 35%, #fff 35%); }
+.le-builder-blocks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.le-builder-block { display: grid; min-height: 78px; align-content: center; justify-items: center; gap: 7px; padding: 9px 4px; cursor: grab; border: 1px solid var(--le-line); border-radius: 12px; background: #fff; color: var(--le-body); font-size: 12px; font-weight: 600; transition: border-color .15s ease, background .15s ease, color .15s ease, transform .15s ease; }
+.le-builder-block:hover, .le-builder-block:focus-visible { border-color: var(--le-ink); background: var(--le-soft); color: var(--le-ink); }
+.le-builder-block:active { cursor: grabbing; transform: scale(.98); }
+.le-builder-block-icon { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 9px; background: var(--le-soft); color: var(--le-ink); }
+.le-builder-block-icon svg { display: block; width: 22px; height: 22px; }
+.le-builder-blocks-title { margin-top: 16px; }
+.le-builder-layout:focus-visible, .le-builder-block:focus-visible { outline: 2px solid var(--le-blue); outline-offset: 2px; }
 .le-color { width: 56px; height: 38px; cursor: pointer; border: 1px solid var(--le-field); border-radius: 10px; background: #fff; padding: 3px; }
 .le-default { display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px; font-weight: 400; letter-spacing: normal; text-transform: none; color: var(--le-muted); }
 .le-tools { display: flex; align-items: center; gap: 5px; }
@@ -2638,6 +2653,7 @@ export function createChrome() {
     if (window.liveEditShop?.products?.length || window.liveEditShop?.fields?.length) tabNames.push('Shop');
     // The collections visitors search, where the host hands them over (window.liveEditCollections, collections-panel.js).
     if (window.liveEditCollections) tabNames.push('Search');
+    if (window.liveEditPages?.library?.length) tabNames.push('Page builder');
     tabNames.forEach((name) => {
         const tab = el('button', 'le-tab', name);
         tab.type = 'button';

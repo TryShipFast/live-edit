@@ -724,12 +724,15 @@ export const applyOrder = (root, settings) => {
                 continue;
             }
 
-            // Added in the editor: copy the nearest item the design wrote before
-            // this id (never an earlier copy, which the server does not have)
-            // and give the copy its own editing identity.
-            const template = templateFor(items, orderedIds, position);
+            // A Page builder id names its chosen block prototype. Use that
+            // prototype instead of copying the column's starter heading.
+            const block = blockPrototypeFor(container, String(id));
+            // Other repeated items copy the nearest item the design wrote
+            // before this id (never an earlier copy, which the server lacks).
+            const template = block?.item ?? templateFor(items, orderedIds, position);
             const clone = template.cloneNode(true);
-            rekeyRepeatedItem(clone, String(id), partnerIds(root, container), template.getAttribute('data-edit-item'));
+            const from = block?.from ?? template.getAttribute('data-edit-item');
+            rekeyRepeatedItem(clone, String(id), partnerIds(root, container), from);
             container.appendChild(clone);
         }
 
@@ -750,6 +753,21 @@ export const applyOrder = (root, settings) => {
     }
 
     return moved;
+};
+
+/** Find the selected Kit block's inert prototype for a generated list id. */
+const blockPrototypeFor = (container, id) => {
+    const match = id.match(/^n[0-9a-z]+_(block-[A-Za-z0-9-]+)$/);
+    if (!match) return null;
+    const kind = match[1].slice('block-'.length);
+    const prototype = [...container.querySelectorAll(':scope > template[data-kit-block-prototype]')]
+        .find((entry) => entry.getAttribute('data-kit-block-prototype') === kind);
+    const item = prototype?.content?.firstElementChild;
+    if (!item) return null;
+    const clone = item.cloneNode(true);
+    clone.setAttribute('data-edit-item', match[1]);
+
+    return { item: clone, from: match[1] };
 };
 
 /**
