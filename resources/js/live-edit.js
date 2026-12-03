@@ -4773,6 +4773,9 @@ const bootLiveEdit = () => {
             card: { label: 'Card', icon: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 13h6m-6 3h10"/>' },
             quote: { label: 'Quote', icon: '<path d="M10 11H5a2 2 0 0 0-2 2v5h7v-7Zm11 0h-5a2 2 0 0 0-2 2v5h7v-7ZM8 11V8a3 3 0 0 1 3-3m8 6V8a3 3 0 0 1 3-3"/>' },
             divider: { label: 'Divider', icon: '<path d="M4 12h16M8 8v8m8-8v8"/>' },
+            map: { label: 'Map', icon: '<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Z"/><path d="M9 3v15m6-12v15"/><circle cx="15" cy="9" r="2"/>' },
+            video: { label: 'Video', icon: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/>' },
+            form: { label: 'Form', icon: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>' },
         };
         let selectedContainerList = null;
         let draggedContainerBlock = null;
@@ -4788,10 +4791,18 @@ const bootLiveEdit = () => {
             ids.splice(before < 0 ? ids.length : before, 0, id);
             try {
                 await saveListOrder(list, ids);
+                if (sourceId === 'block-form') {
+                    sessionStorage.setItem('le-open-new-form-block', JSON.stringify({ list: list.dataset.editList, item: id }));
+                    reloadWithToast('Form added ✓');
+
+                    return id;
+                }
                 await settle(`${label} added ✓`, list.dataset.editList, JSON.stringify(ids), true);
                 selectedContainerList = null;
+                return id;
             } catch (error) {
                 notify(error.message || 'That block could not be added. Try again.');
+                return null;
             }
         };
 
@@ -4802,7 +4813,7 @@ const bootLiveEdit = () => {
             intro.className = 'le-hint le-builder-intro';
             intro.textContent = selectedContainerList?.isConnected
                 ? `Choose a block for ${selectedContainerList.closest('.kit-layout__column')?.dataset.label ?? 'this column'}, or drag it onto a column.`
-                : 'Choose a layout, then add blocks to its columns. You can rearrange blocks inside the container.';
+                : 'Choose a layout, then add blocks to its columns. Drag text blocks, or click Map, Video or Form to set one up.';
             drawerFields.append(intro);
 
             const containersTitle = document.createElement('div');
@@ -4869,9 +4880,14 @@ const bootLiveEdit = () => {
                 option.type = 'button';
                 option.className = 'le-builder-block';
                 option.innerHTML = `<span class="le-builder-block-icon">${blockIcon(kind)}</span><span>${block.label}</span>`;
-                option.draggable = true;
+                const needsSetup = ['map', 'video', 'form'].includes(kind);
+                const available = kind !== 'form' || (window.liveEditPages?.library ?? []).some((section) => section.kind === 'form');
+                if (!available) continue;
+                option.draggable = !needsSetup;
                 option.dataset.kitBlockSource = `block-${kind}`;
-                option.title = selectedContainerList?.isConnected ? `Add ${block.label.toLowerCase()} to this column, or drag it onto a column` : `Drag ${block.label.toLowerCase()} onto a column`;
+                option.title = needsSetup
+                    ? `Add a ${block.label.toLowerCase()} to this column, then set it up`
+                    : selectedContainerList?.isConnected ? `Add ${block.label.toLowerCase()} to this column, or drag it onto a column` : `Drag ${block.label.toLowerCase()} onto a column`;
                 option.addEventListener('click', () => {
                     const target = selectedContainerList?.isConnected ? selectedContainerList : null;
                     if (!target) {
@@ -4879,9 +4895,16 @@ const bootLiveEdit = () => {
                         return;
                     }
                     option.disabled = true;
-                    void addContainerBlock(target, option.dataset.kitBlockSource, block.label);
+                    void addContainerBlock(target, option.dataset.kitBlockSource, block.label).then((id) => {
+                        if (!id || kind === 'form') return;
+                        const item = [...document.querySelectorAll('[data-edit-item]')].find((entry) => entry.dataset.editItem === id);
+                        const embed = item?.querySelector(kind === 'video' ? '[data-kit-video]' : '[data-kit-map]');
+                        if (kind === 'video' && embed) editVideo(embed);
+                        if (kind === 'map' && embed) editMap(embed);
+                    });
                 });
                 option.addEventListener('dragstart', (event) => {
+                    if (needsSetup) { event.preventDefault(); return; }
                     draggedPaletteBlock = { sourceId: option.dataset.kitBlockSource, label: block.label };
                     event.dataTransfer?.setData('text/plain', option.dataset.kitBlockSource);
                     if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
@@ -11813,6 +11836,22 @@ const bootLiveEdit = () => {
             let thenCollection = null;
             try { thenCollection = sessionStorage.getItem('le-then-new-collection'); sessionStorage.removeItem('le-then-new-collection'); } catch { /* a convenience */ }
             if (thenCollection !== null && window.liveEditPages) openNewCategory(null, { including: thenCollection || null });
+            let newFormBlock = null;
+            try { newFormBlock = JSON.parse(sessionStorage.getItem('le-open-new-form-block') ?? 'null'); sessionStorage.removeItem('le-open-new-form-block'); } catch { /* a convenience */ }
+            if (newFormBlock?.item && window.liveEditPages) {
+                const item = [...document.querySelectorAll('[data-edit-item]')].find((one) => one.dataset.editItem === newFormBlock.item);
+                const form = item?.querySelector('form[data-kit-form]')
+                    ?? [...document.querySelectorAll('form[data-kit-form]')].find((one) => one.closest('[data-edit-item]')?.dataset.editItem === newFormBlock.item);
+                const list = item?.closest('[data-kit-container-blocks]')
+                    ?? [...document.querySelectorAll('[data-edit-list]')].find((one) => one.dataset.editList === newFormBlock.list)
+                    ?? null;
+                if (form && formsAreShaped()) {
+                    selectedContainerList = list;
+                    showTab('Page builder');
+                    openDrawer();
+                    window.setTimeout(() => openFormBuilder(form), 250);
+                }
+            }
         }
         if (!detailMode && !directPanelOpen && document.body.classList.contains('editing')) startWalkthrough();
     }

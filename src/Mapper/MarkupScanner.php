@@ -1283,6 +1283,14 @@ class MarkupScanner
             if ($node->hasAttribute('data-edit-section')) {
                 $node->setAttribute('data-edit-section', $newId);
             }
+            $instance = $node->getAttribute('data-instance');
+            if ($instance !== '') {
+                $sourceSuffix = $from !== '' ? '.'.$from : '';
+                $base = $sourceSuffix !== '' && str_ends_with($instance, $sourceSuffix)
+                    ? substr($instance, 0, -strlen($sourceSuffix))
+                    : $instance;
+                $node->setAttribute('data-instance', $base.'.'.$newId);
+            }
             if ($node->hasAttribute('id')) {
                 $oldId = $node->getAttribute('id');
                 $newHtmlId = $oldId.'--'.$newId;

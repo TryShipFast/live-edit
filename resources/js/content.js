@@ -871,6 +871,12 @@ const rekeyRepeatedItem = (item, id, partner = new Set(), from = null) => {
 
     for (const node of nodes) {
         if (node.hasAttribute('data-edit-section')) node.setAttribute('data-edit-section', id);
+        const instance = node.getAttribute('data-instance') ?? '';
+        if (instance) {
+            const sourceSuffix = from ? `.${from}` : '';
+            const base = sourceSuffix && instance.endsWith(sourceSuffix) ? instance.slice(0, -sourceSuffix.length) : instance;
+            node.setAttribute('data-instance', `${base}.${id}`);
+        }
         for (const attribute of ['data-edit', 'data-edit-img', 'data-edit-bg', 'data-edit-slide-caption', 'data-edit-choice']) {
             const value = node.getAttribute(attribute) ?? '';
             if (value.startsWith('setting:')) {

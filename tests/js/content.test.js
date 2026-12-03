@@ -18,6 +18,19 @@ describe('structural edits to repeated content', () => {
         expect(added.querySelector('h2')).toBeNull();
     });
 
+    it('gives a form block its own component instance when it is added', () => {
+        const root = page('<div data-edit-list="blocks"><div data-edit-item="block1">Text</div>'
+            + '<template data-kit-block-prototype="form"><div data-item="block-form">'
+            + '<section data-component="form.contact" data-instance="form-prototype"><form><input name="email"></form></section>'
+            + '</div></template></div>');
+        const id = 'nabc123_block-form';
+
+        applyContent(root, { blocks: JSON.stringify(['block1', id]) });
+
+        expect(root.querySelector(`[data-edit-item="${id}"] [data-component="form.contact"]`).getAttribute('data-instance'))
+            .toBe(`form-prototype.${id}`);
+    });
+
     it('duplicates a repeated item with distinct content and element identities', () => {
         const root = page('<ul data-edit-list="cards"><li data-edit-item="one"><h2 id="title" data-edit="setting:cards.title">Original</h2><a href="#title" data-edit-href="cards.link">Read</a></li></ul>');
 
