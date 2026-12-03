@@ -4776,6 +4776,8 @@ const bootLiveEdit = () => {
             map: { label: 'Map', icon: '<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Z"/><path d="M9 3v15m6-12v15"/><circle cx="15" cy="9" r="2"/>' },
             video: { label: 'Video', icon: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/>' },
             form: { label: 'Form', icon: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>' },
+            spacer: { label: 'Spacer', icon: '<path d="M4 6h16M4 18h16M12 8v8m-3-3 3 3 3-3"/>' },
+            list: { label: 'List', icon: '<path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>' },
         };
         let selectedContainerList = null;
         let draggedContainerBlock = null;
