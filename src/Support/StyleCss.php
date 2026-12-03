@@ -62,7 +62,10 @@ class StyleCss
                     'radius' => "border-radius:{$value}px !important;",
                     'paddingX' => "padding-left:{$value}px !important;padding-right:{$value}px !important;",
                     'paddingY' => "padding-top:{$value}px !important;padding-bottom:{$value}px !important;",
+                    'marginX' => "margin-left:{$value}px !important;margin-right:{$value}px !important;",
+                    'marginY' => "margin-top:{$value}px !important;margin-bottom:{$value}px !important;",
                     'columnGap' => "column-gap:{$value}px !important;",
+                    'pinColor' => "fill:{$value} !important;",
                     default => '',
                 };
             }

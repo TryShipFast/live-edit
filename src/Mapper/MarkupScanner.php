@@ -1818,7 +1818,7 @@ class MarkupScanner
         'data-count', 'data-counter', 'data-number', 'data-num', 'data-stop', 'data-purecounter-end',
     ];
 
-    protected const STYLE_PROPS = 'background,backgroundImage,textColor,fontSize,paddingY,paddingX,columnGap,radius,hidden';
+    protected const STYLE_PROPS = 'background,backgroundImage,textColor,fontSize,paddingY,paddingX,marginY,marginX,columnGap,pinColor,radius,hidden';
 
     /**
      * Auto mode: make EVERY element styleable. Each gets a stable `data-style`
@@ -1871,6 +1871,26 @@ class MarkupScanner
                 $el->setAttribute('data-style', 's'.$this->autoKey($el));
                 $el->setAttribute('data-style-props', self::STYLE_PROPS);
                 $tagged++;
+            }
+
+            // An SVG map marker is a single editable colour choice. The map
+            // renderer adds it after the first scan, so this pass can be the
+            // first to see it and must not offer the generic spacing controls.
+            if (in_array('kit-map__pin', preg_split('/\s+/', trim($el->getAttribute('class'))) ?: [], true)) {
+                // The map's renderer creates this SVG after the first scan.
+                // Use the key already reserved on its map so a later scan or
+                // reload continues to read the same saved marker colour.
+                for ($owner = $el->parentNode; $owner instanceof DOMElement; $owner = $owner->parentNode) {
+                    if ($owner->hasAttribute('data-kit-map-pin-style')) {
+                        $key = trim($owner->getAttribute('data-kit-map-pin-style'));
+                        if ($key !== '') {
+                            $el->setAttribute('data-style', $key);
+                        }
+                        break;
+                    }
+                }
+                $el->setAttribute('data-style-props', 'pinColor');
+                $el->setAttribute('data-edit-label', 'Map marker');
             }
 
             // An icon in a bought theme is a class on an empty element, not

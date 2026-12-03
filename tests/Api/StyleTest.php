@@ -52,6 +52,9 @@ class StyleTest extends TestCase
             'backgroundImage' => 'url',
             'paddingY' => 'px',
             'columnGap' => 'px',
+            'marginY' => 'px',
+            'marginX' => 'px',
+            'pinColor' => 'color',
             'hidden' => 'toggle',
         ]);
     }
@@ -131,10 +134,13 @@ class StyleTest extends TestCase
 
     public function test_column_gap_is_saved_and_rendered_for_a_container(): void
     {
-        $response = $this->postJson($this->url(), ['key' => 'layout-columns', 'props' => ['columnGap' => '24']], $this->as($this->session));
+        $response = $this->postJson($this->url(), ['key' => 'layout-columns', 'props' => ['columnGap' => '24', 'marginY' => '16', 'pinColor' => '#123456']], $this->as($this->session));
 
         $response->assertOk();
-        $this->assertStringContainsString('column-gap:24px !important;', StyleCss::render([], ['layout-columns' => ['columnGap' => '24']]));
+        $css = StyleCss::render([], ['layout-columns' => ['columnGap' => '24', 'marginY' => '16', 'pinColor' => '#123456']]);
+        $this->assertStringContainsString('column-gap:24px !important;', $css);
+        $this->assertStringContainsString('margin-top:16px !important;margin-bottom:16px !important;', $css);
+        $this->assertStringContainsString('fill:#123456 !important;', $css);
     }
 
     public function test_a_deleted_part_is_gone_while_editing_but_a_hidden_section_stays_in_sight(): void

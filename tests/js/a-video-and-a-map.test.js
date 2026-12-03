@@ -27,7 +27,7 @@ const video = (link = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', title = 'Ou
 
 const map = (address = '12 Allen Avenue, Ikeja') => `
 <section data-edit-item="s-add-m1">
-  <div class="kit-map__figure" data-kit-map>
+  <div class="kit-map__figure" data-kit-map data-kit-map-pin-style="map-pin-test">
     <div class="kit-map__frame" data-kit-map-frame></div>
     <div class="kit-map__bar">
       <p class="kit-map__address" data-kit-map-address data-edit="setting:added:home/add-m1:address">${address}</p>
@@ -237,19 +237,36 @@ describe('in the editor', () => {
         expect(figure.querySelector('[data-kit-video-cover]').getAttribute('src')).toBe('');
     });
 
-    it('the map’s panel: Address and Button words; the button goes where the address is', async () => {
+    it('the map drawer offers marker and button styling, and saves in its themed footer', async () => {
         document.body.innerHTML = map();
         const box = document.querySelector('[data-kit-map]');
+        drawMap(box);
         const saved = [];
-        const panel = renderMapPanel({ map: box, save: (chosen) => saveMap(box, chosen, { saveSetting: async (key, value) => saved.push([key, value]) }) });
-        expect([...panel.querySelectorAll('label')].map((l) => l.firstChild.textContent)).toEqual(['Address', 'Button words']);
+        const chosen = [];
+        const panel = renderMapPanel({ map: box, save: async (data) => { chosen.push(data); await saveMap(box, data, { saveSetting: async (key, value) => saved.push([key, value]) }); } });
+        expect([...panel.querySelectorAll('.le-field')].map((l) => l.firstChild.textContent)).toEqual(['Address', 'Button words', 'Marker colour', 'Directions button colour']);
+        expect(panel.querySelector('.le-embed-actions button').textContent).toBe('Save changes');
+        for (const prop of ['pinColor', 'directionsColor']) {
+            const input = panel.querySelector(`[data-embed-field="${prop}"]`);
+            input.value = '#123456';
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+        }
         expect(await panel.leSave({ address: '' })).toEqual(['Type the address or the name of the place.']);
         expect(await panel.leSave({ address: '  Lekki   Phase 1, Lagos ', words: 'Find us' })).toEqual([]);
+        expect(chosen[0]).toMatchObject({ markerColor: '#123456', directionsColor: '#123456' });
         expect(saved).toEqual([
             ['added:home/add-m1:address', 'Lekki Phase 1, Lagos'],
             ['added:home/add-m1:go', 'https://www.google.com/maps/dir/?api=1&destination=Lekki%20Phase%201%2C%20Lagos'],
             ['added:home/add-m1:go.text', 'Find us'],
         ]);
+    });
+
+    it('gives the drawn pin its per-map style key', () => {
+        document.body.innerHTML = map();
+        drawMap(document.querySelector('[data-kit-map]'));
+        const pin = document.querySelector('.kit-map__pin');
+        expect(pin.getAttribute('data-style')).toBe('map-pin-test');
+        expect(pin.getAttribute('data-style-props')).toBe('pinColor');
     });
 
     it('Ask AI is told each video and map as its panel shows it, and never their parts one at a time', () => {

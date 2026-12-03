@@ -112,6 +112,14 @@ export function drawMap(map) {
     if (!map.hasAttribute('data-kit-map-shown')) {
         room.querySelector('iframe')?.remove();
         if (!room.querySelector('.kit-map__picture')) room.insertAdjacentHTML('afterbegin', MAP_PICTURE);
+        // The marker belongs to our lightweight preview; the Google iframe
+        // is cross-origin and cannot be styled.
+        const pin = room.querySelector('.kit-map__pin');
+        if (pin && map.dataset.kitMapPinStyle) {
+            pin.setAttribute('data-style', map.dataset.kitMapPinStyle);
+            pin.setAttribute('data-style-props', 'pinColor');
+            pin.setAttribute('data-edit-label', 'Map marker');
+        }
         let show = room.querySelector('[data-kit-map-show]');
         if (!show) {
             show = doc.createElement('button');
@@ -122,7 +130,6 @@ export function drawMap(map) {
             room.append(show);
         }
         if (show.getAttribute('aria-label') !== showMapName(address)) show.setAttribute('aria-label', showMapName(address));
-
         return;
     }
 

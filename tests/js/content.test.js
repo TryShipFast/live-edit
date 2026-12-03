@@ -332,6 +332,7 @@ describe('rendering saved styles on a page nobody server-renders', () => {
             background: '#fff', textColor: '#000', fontSize: '18',
             radius: '6', paddingX: '20', paddingY: '12',
             columnGap: '24',
+            marginX: '8', marginY: '16', pinColor: '#123456',
         });
 
         expect(css).toContain('background:#fff !important');
@@ -341,6 +342,9 @@ describe('rendering saved styles on a page nobody server-renders', () => {
         expect(css).toContain('padding-left:20px !important');
         expect(css).toContain('padding-top:12px !important');
         expect(css).toContain('column-gap:24px !important');
+        expect(css).toContain('margin-left:8px !important');
+        expect(css).toContain('margin-top:16px !important');
+        expect(css).toContain('fill:#123456 !important');
     });
 
     it('hides from visitors while leaving it visible, dimmed, to an editor', () => {

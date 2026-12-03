@@ -549,6 +549,9 @@ const bootLiveEdit = () => {
             paddingY: 'Space above and below',
             paddingX: 'Space left and right',
             columnGap: 'Space between columns',
+            pinColor: 'Map marker colour',
+            marginY: 'Space above and below',
+            marginX: 'Space left and right',
             radius: 'Corner rounding',
         };
 
@@ -595,7 +598,7 @@ const bootLiveEdit = () => {
                 input.type = 'color';
                 // With no override stored, show the colour the element is actually
                 // painted, rather than a white swatch that tells the editor nothing.
-                const painted = element ? rgbToHex(getComputedStyle(element)[name === 'textColor' ? 'color' : 'backgroundColor']) : '';
+                const painted = element ? rgbToHex(getComputedStyle(element)[name === 'pinColor' ? 'fill' : name === 'textColor' ? 'color' : 'backgroundColor']) : '';
                 input.value = value || painted || '#ffffff';
                 input.dataset.styleProp = name;
                 input.className = 'le-color';
@@ -755,7 +758,7 @@ const bootLiveEdit = () => {
                 });
                 input.value = value ?? '';
                 wrap.append(input);
-            } else if (name === 'fontSize' || type === 'lineHeight' || ['paddingX', 'paddingY', 'columnGap', 'radius'].includes(name)) {
+            } else if (name === 'fontSize' || type === 'lineHeight' || ['paddingX', 'paddingY', 'marginX', 'marginY', 'columnGap', 'radius'].includes(name)) {
                 /*
                  * Steps of a scale, not any number: a size typed freely ("17", "23") drifts a site
                  * off its own design, and "default" in an empty number box says nothing about what
@@ -817,6 +820,9 @@ const bootLiveEdit = () => {
             paddingX: 'px',
             paddingY: 'px',
             columnGap: 'px',
+            pinColor: 'color',
+            marginX: 'px',
+            marginY: 'px',
             radius: 'px',
             hidden: 'toggle',
         };
@@ -957,7 +963,10 @@ const bootLiveEdit = () => {
                         radius: `border-radius:${value}px !important;`,
                         paddingX: `padding-left:${value}px !important;padding-right:${value}px !important;`,
                         paddingY: `padding-top:${value}px !important;padding-bottom:${value}px !important;`,
+                        marginX: `margin-left:${value}px !important;margin-right:${value}px !important;`,
+                        marginY: `margin-top:${value}px !important;margin-bottom:${value}px !important;`,
                         columnGap: `column-gap:${value}px !important;`,
+                        pinColor: `fill:${value} !important;`,
                     }[prop] ?? '';
                 if (prop === 'paddingY') css += `section${selector}>div{padding-top:0 !important;padding-bottom:0 !important}`;
             }
@@ -1002,7 +1011,10 @@ const bootLiveEdit = () => {
                 if (reverts[prop]) css += `[data-style="${key}"]{${reverts[prop]}:revert-layer !important}`;
                 if (prop === 'paddingY') css += `[data-style="${key}"]{padding-top:revert-layer !important;padding-bottom:revert-layer !important}section[data-style="${key}"]>div{padding-top:revert-layer !important;padding-bottom:revert-layer !important}`;
                 if (prop === 'paddingX') css += `[data-style="${key}"]{padding-left:revert-layer !important;padding-right:revert-layer !important}`;
+                if (prop === 'marginX') css += `[data-style="${key}"]{margin-left:revert-layer !important;margin-right:revert-layer !important}`;
+                if (prop === 'marginY') css += `[data-style="${key}"]{margin-top:revert-layer !important;margin-bottom:revert-layer !important}`;
                 if (prop === 'columnGap') css += `[data-style="${key}"]{column-gap:revert-layer !important}`;
+                if (prop === 'pinColor') css += `[data-style="${key}"]{fill:revert-layer !important}`;
             }
             previewStyleTag.textContent = css;
         };
@@ -4847,7 +4859,13 @@ const bootLiveEdit = () => {
                 inside.dataset.kitLayoutSpacing = 'inside';
                 inside.textContent = 'Set space inside this column';
                 inside.addEventListener('click', () => column && editStyle(column));
-                spacing.append(gap, inside);
+                const outside = document.createElement('button');
+                outside.type = 'button';
+                outside.className = 'le-btn-outline le-wide';
+                outside.dataset.kitLayoutSpacing = 'outside';
+                outside.textContent = 'Set space around this container';
+                outside.addEventListener('click', () => layout && editStyle(layout));
+                spacing.append(gap, inside, outside);
                 drawerFields.append(spacing);
             }
 
@@ -6521,7 +6539,24 @@ const bootLiveEdit = () => {
             drawerDelete.classList.add('le-hidden');
             const panel = renderMapPanel({
                 map,
-                save: (chosen) => saveMap(map, chosen, { saveSetting }),
+                save: async (chosen) => {
+                    await saveMap(map, chosen, { saveSetting });
+                    for (const [key, prop, value] of [
+                        [chosen.markerStyleKey, 'pinColor', chosen.markerColor],
+                        [chosen.directionsStyleKey, 'background', chosen.directionsColor],
+                    ]) {
+                        if (!value || !/^#[0-9a-f]{6}$/i.test(value)) continue;
+                        if (!key) throw new Error('This map style cannot be changed here.');
+                        await request('/live-edit/style', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ key, props: { [prop]: value } }),
+                        });
+                        const element = [...document.querySelectorAll('[data-style]')].find((node) => node.dataset.style === key);
+                        if (!element) throw new Error('The map changed, but its style could not be shown. Reload the page to see it.');
+                        element.style.setProperty(prop === 'pinColor' ? 'fill' : 'background-color', value, 'important');
+                    }
+                },
                 done: (message) => { closeDrawer(true); void settle(message, null, null, true); },
             });
             drawerFields.replaceChildren(panel);

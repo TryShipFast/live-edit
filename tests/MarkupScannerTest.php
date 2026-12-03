@@ -322,7 +322,14 @@ class MarkupScannerTest extends TestCase
         $this->assertMatchesRegularExpression('/<h1[^>]*data-style="s[a-f0-9]{12}"/', $html);
         // No chips — clicking the element in edit mode opens the editor.
         $this->assertStringNotContainsString('data-le-chip', $html);
-        $this->assertStringContainsString('data-style-props="background,backgroundImage,textColor,fontSize,paddingY,paddingX,columnGap,radius,hidden"', $html);
+        $this->assertStringContainsString('data-style-props="background,backgroundImage,textColor,fontSize,paddingY,paddingX,marginY,marginX,columnGap,pinColor,radius,hidden"', $html);
+    }
+
+    public function test_auto_apply_limits_map_marker_to_its_colour_control(): void
+    {
+        $html = (new MarkupScanner)->apply('<div data-kit-map data-kit-map-pin-style="map-pin-stable"><svg><g class="kit-map__pin"><path d="M0 0"/></g></svg></div>', [], true)['html'];
+
+        $this->assertMatchesRegularExpression('/<g[^>]*class="kit-map__pin"[^>]*data-style="map-pin-stable"[^>]*data-style-props="pinColor"[^>]*data-edit-label="Map marker"/', $html);
     }
 
     public function test_auto_apply_makes_a_links_text_and_href_editable(): void

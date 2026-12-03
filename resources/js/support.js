@@ -581,6 +581,7 @@ export const PUTS_BACK = {
     fontSize: 'font-size',
     radius: 'border-radius',
     columnGap: 'column-gap',
+    pinColor: 'fill',
     backgroundImage: 'background-image',
 };
 
@@ -730,6 +731,8 @@ export const stylePropsFor = (element, declared) => {
     } else {
         allowed = ['background', 'backgroundImage', 'paddingY', 'paddingX', 'radius', 'hidden'];
         if (element.matches('.kit-layout__columns')) allowed.push('columnGap');
+        if (element.matches('.kit-map__pin')) allowed.push('pinColor');
+        if (element.matches('.kit-layout, .kit-layout__column')) allowed.push('marginX', 'marginY');
     }
 
     /*

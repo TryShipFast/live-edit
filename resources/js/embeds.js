@@ -267,7 +267,7 @@ export function renderVideoPanel({ figure, lookUp, save, done = () => {} }) {
 /**
  * The map's panel: Address and Button words, and Save. `leSave({address, words})` is the same Save, for Ask AI.
  *
- * @param {{map: Element, save: (chosen: {address: string, words: string}) => Promise<void>, done?: (message: string) => void}} deps
+ * @param {{map: Element, save: (chosen: {address: string, words: string}) => Promise<void>, style?: (element: Element) => void, done?: (message: string) => void}} deps
  */
 export function renderMapPanel({ map, save, done = () => {} }) {
     const doc = map.ownerDocument;
@@ -275,12 +275,55 @@ export function renderMapPanel({ map, save, done = () => {} }) {
     const wrap = make(doc, 'div', 'le-embed-panel');
     const address = field(doc, 'Address', now.address, { name: 'address', placeholder: '12 Allen Avenue, Ikeja, Lagos', hint: 'A street address or the name of a place, as you would search for it in Google Maps.' });
     const words = field(doc, 'Button words', now.words, { name: 'words', hint: 'The button opens Google Maps with directions to this address.' });
+    const appearance = make(doc, 'div', 'le-embed-appearance');
+    appearance.append(make(doc, 'strong', 'le-section-heading', 'Map appearance'));
+    appearance.append(make(doc, 'p', 'le-hint', 'Choose the marker colour and style the directions button to match your site.'));
+    const marker = map.querySelector('.kit-map__pin');
+    const markerStyleKey = marker?.dataset.style || map.dataset.kitMapPinStyle || '';
+    if (marker) {
+        if (markerStyleKey) {
+            marker.setAttribute('data-style', markerStyleKey);
+            marker.setAttribute('data-style-props', 'pinColor');
+            marker.setAttribute('data-edit-label', 'Map marker');
+        }
+        const markerColor = make(doc, 'label', 'le-field');
+        markerColor.append('Marker colour');
+        const markerInput = make(doc, 'input', 'le-color');
+        markerInput.type = 'color';
+        const stored = window.liveEditStyles?.[marker.dataset.style]?.pinColor;
+        const fill = getComputedStyle(marker).fill;
+        const rgb = fill.match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/);
+        markerInput.value = stored || (rgb ? `#${rgb.slice(1).map((part) => Number(part).toString(16).padStart(2, '0')).join('')}` : '#ffffff');
+        markerInput.setAttribute('data-embed-field', 'pinColor');
+        markerInput.setAttribute('data-style-key', marker.dataset.style ?? '');
+        markerInput.addEventListener('input', () => marker.style.setProperty('fill', markerInput.value, 'important'));
+        markerColor.append(markerInput);
+        appearance.append(markerColor);
+    }
+    const directions = map.querySelector('[data-kit-map-directions]');
+    if (directions) {
+        const buttonColor = make(doc, 'label', 'le-field');
+        buttonColor.append('Directions button colour');
+        const buttonInput = make(doc, 'input', 'le-color');
+        buttonInput.type = 'color';
+        const fill = getComputedStyle(directions).backgroundColor;
+        const rgb = fill.match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/);
+        buttonInput.value = window.liveEditStyles?.[directions.dataset.style]?.background
+            || (rgb ? `#${rgb.slice(1).map((part) => Number(part).toString(16).padStart(2, '0')).join('')}` : '#2e6b9f');
+        buttonInput.setAttribute('data-embed-field', 'directionsColor');
+        buttonInput.setAttribute('data-style-key', directions.dataset.style ?? '');
+        buttonInput.addEventListener('input', () => directions.style.setProperty('background-color', buttonInput.value, 'important'));
+        buttonColor.append(buttonInput);
+        appearance.append(buttonColor);
+    }
     const said = make(doc, 'p', 'le-hint le-hint--warn');
     said.setAttribute('role', 'alert');
     said.hidden = true;
-    const button = make(doc, 'button', 'le-btn-publish le-embed-save', 'Save');
+    const actions = make(doc, 'div', 'le-embed-actions');
+    const button = make(doc, 'button', 'le-btn le-embed-save', 'Save changes');
     button.type = 'button';
-    wrap.append(address.wrap, words.wrap, said, button);
+    actions.append(button);
+    wrap.append(address.wrap, words.wrap, appearance, said, actions);
 
     const say = (message) => {
         said.textContent = message ?? '';
@@ -298,7 +341,14 @@ export function renderMapPanel({ map, save, done = () => {} }) {
         button.disabled = true;
         button.textContent = 'Saving…';
         try {
-            await save({ address: typed, words: on });
+            await save({
+                address: typed,
+                words: on,
+                markerColor: appearance.querySelector('[data-embed-field="pinColor"]')?.value ?? null,
+                directionsColor: appearance.querySelector('[data-embed-field="directionsColor"]')?.value ?? null,
+                markerStyleKey: markerStyleKey || null,
+                directionsStyleKey: directions?.dataset.style ?? null,
+            });
             done('Map saved ✓');
 
             return [];
@@ -308,7 +358,7 @@ export function renderMapPanel({ map, save, done = () => {} }) {
             return [error?.message || 'That map could not be saved.'];
         } finally {
             button.disabled = false;
-            button.textContent = 'Save';
+            button.textContent = 'Save changes';
         }
     };
     button.addEventListener('click', () => { void run(); });
