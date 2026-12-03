@@ -4778,6 +4778,8 @@ const bootLiveEdit = () => {
             form: { label: 'Form', icon: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>' },
             spacer: { label: 'Spacer', icon: '<path d="M4 6h16M4 18h16M12 8v8m-3-3 3 3 3-3"/>' },
             list: { label: 'List', icon: '<path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>' },
+            callout: { label: 'Callout', icon: '<path d="M12 17v-5m0-4h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>' },
+            'image-caption': { label: 'Image with caption', icon: '<rect x="3" y="3" width="18" height="14" rx="2"/><circle cx="8" cy="8" r="1.5"/><path d="m21 13-5-5-8 9m-5 5h18"/>' },
         };
         let selectedContainerList = null;
         let draggedContainerBlock = null;
