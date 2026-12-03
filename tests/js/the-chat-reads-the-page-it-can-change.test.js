@@ -82,6 +82,30 @@ describe('the page the chat sends', () => {
         expect(fields.find((field) => field.key === 'tpl:over').value).toBe('₦50,000');
     });
 
+    it('tells Ask AI which visible columns and blocks belong to each container', () => {
+        document.body.insertAdjacentHTML('beforeend', `
+            <section class="kit-layout" data-instance="layout-1" data-edit-section="layout-1" data-edit-section-label="Two columns">
+                <div class="kit-layout__column" data-label="Left column">
+                    <div data-kit-container-blocks data-edit-list="layout-1:left">
+                        <div data-edit-item="heading-1" data-label="Heading">Heading</div>
+                    </div>
+                </div>
+                <div class="kit-layout__column" data-label="Right column">
+                    <div data-kit-container-blocks data-edit-list="layout-1:right">
+                        <div data-edit-item="text-1" data-label="Text">Text</div>
+                    </div>
+                </div>
+            </section>`);
+
+        const { container_blocks } = pageForTheChat(document);
+        expect(container_blocks).toEqual([{
+            id: 'layout-1', name: 'Two columns', columns: [
+                { side: 'left', label: 'Left column', list: 'layout-1:left', blocks: [{ id: 'heading-1', label: 'Heading' }] },
+                { side: 'right', label: 'Right column', list: 'layout-1:right', blocks: [{ id: 'text-1', label: 'Text' }] },
+            ],
+        }]);
+    });
+
     it('calls the brand’s mark the logo, so the main photo is not mistaken for it', () => {
         const { fields } = pageForTheChat(document);
         expect(fields.find((field) => field.key === 'tpl:logo').label).toBe('Logo');

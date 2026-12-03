@@ -5612,6 +5612,36 @@ const bootLiveEdit = () => {
                 }
             }
             /*
+             * A section's data source (owner, 30 Nov 2026: "the moat is to make sure i can select a section and select
+             * the data source"; "then you map it to the structure of the component"): the section's own panel offers Get
+             * these from a link for each list of cards it holds, the same steps a card's panel has (the link, then each
+             * part of a card matched to a field of the reply), so an owner who selects the section never has to find a
+             * card first. Not a menu, a form, a table, a chart or a tab row: those are not records a link can fill.
+             */
+            if (sections && item && window.liveEditLists) {
+                const ofTheSection = [...item.querySelectorAll('[data-edit-list]')].filter((inner) => inner.dataset.editListKind !== 'sections'
+                    && !inner.dataset.editListPair
+                    && !inner.closest('nav, header, footer, form, table, select, [data-chart], [data-kit-table], [data-search]')
+                    && [...inner.children].filter((child) => child.dataset.editItem && child.querySelector('[data-edit^="setting:"]')).length >= 1);
+                for (const inner of ofTheSection) {
+                    let source = null;
+                    source = renderConnectedList({
+                        list: inner,
+                        label: inner.dataset.editListLabel || 'This list',
+                        notify,
+                        askTo,
+                        settle: (message) => settle(message, null, null, true),
+                        onForm: (open) => {
+                            ui.drawerFoot.classList.toggle('le-hidden', open);
+                            [...drawerFields.children].forEach((child) => {
+                                if (!(source && child.contains(source)) && !child.classList.contains('le-connected') && !child.querySelector('.le-connected')) child.classList.toggle('le-hidden', open);
+                            });
+                        },
+                    });
+                    if (source) block.append(source);
+                }
+            }
+            /*
              * The card's own page. A product card, a journal card or a project
              * card opens a detail page; the panel opens that page over the list,
              * as itself, to be edited in place (editLinkedPage). A card copied
@@ -10204,6 +10234,35 @@ const bootLiveEdit = () => {
 
                     return { ok: true, reload: true };
                 }
+                if (action.type === 'container_block_add' || action.type === 'container_block_move') {
+                    const layouts = [...document.querySelectorAll('.kit-layout')];
+                    const layout = layouts.find((candidate) => (candidate.getAttribute('data-instance') || candidate.getAttribute('data-edit-section')) === action.container);
+                    const lists = layout ? [...layout.querySelectorAll('.kit-layout__column [data-kit-container-blocks][data-edit-list]')] : [];
+                    const destination = lists.find((list) => list.dataset.editList === action.column);
+                    if (!layout || !destination || !layout.contains(destination)) return { ok: false, error: 'That column is not in this container any more.' };
+                    if (action.type === 'container_block_add') {
+                        const supported = ['heading', 'text', 'image', 'button', 'card', 'quote', 'divider', 'spacer', 'list', 'callout', 'image-caption', 'gallery', 'accordion', 'icon-text', 'social-links', 'stats'];
+                        if (!supported.includes(action.block)) return { ok: false, error: 'That block cannot be added here.' };
+                        const before = action.after && [...destination.children].some((item) => item.dataset.editItem === action.after) ? action.after : null;
+                        const id = await addContainerBlock(destination, `block-${action.block}`, action.label || BUILDER_BLOCKS[action.block].label, before);
+                        return id ? { ok: true, reload: true } : { ok: false, error: 'That block could not be added. Try again.' };
+                    }
+                    const source = lists.find((list) => list.dataset.editList === action.from_column);
+                    const item = source && [...source.children].find((child) => child.dataset.editItem === action.item);
+                    if (!source || source === destination || !item || item.closest('.kit-layout') !== layout) return { ok: false, error: 'That block is no longer in this container.' };
+                    const sourceIds = blockIdsIn(source).filter((id) => id !== action.item);
+                    const destinationIds = blockIdsIn(destination);
+                    const beforeIndex = action.after ? destinationIds.indexOf(action.after) + 1 : destinationIds.length;
+                    destinationIds.splice(beforeIndex < 0 ? destinationIds.length : beforeIndex, 0, action.item);
+                    try {
+                        await saveListOrder(source, sourceIds);
+                        await saveListOrder(destination, destinationIds);
+                        await settle('Block moved ✓', destination.dataset.editList, JSON.stringify(destinationIds), true);
+                        return { ok: true, reload: true };
+                    } catch (error) {
+                        return { ok: false, error: error.message || 'That block could not be moved. Try again.' };
+                    }
+                }
                 if (action.type === 'add_section') {
                     /*
                      * A section (or a form) from the design's own library added where it is asked for, by the picker
@@ -10212,6 +10271,14 @@ const bootLiveEdit = () => {
                      */
                     const list = document.querySelector('[data-edit-list-kind="sections"]') ?? shownSectionLists(document)[0];
                     if (!list) return { ok: false, error: 'Sections cannot be added on this page.' };
+                    /*
+                     * A section Ask AI built (the host's build_section, kept for the website before this answer): its
+                     * entry joins the add window's list, then it is chosen and added like any section there.
+                     */
+                    const builtEntry = action.built && typeof action.built === 'object' && typeof action.built.from === 'string' ? action.built : null;
+                    if (builtEntry && window.liveEditPages && !(window.liveEditPages.library ?? []).some((entry) => entry.from === builtEntry.from)) {
+                        window.liveEditPages.library = [...(window.liveEditPages.library ?? []), builtEntry];
+                    }
                     let addedSection = null;
                     const handle = openSectionPicker({ list, after: action.after ?? null, only: action.form ? formsGroup() : null, added: (section) => { addedSection = section; } });
                     if (!handle) return { ok: false, error: 'Sections cannot be added on this page.' };

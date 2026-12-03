@@ -32,6 +32,13 @@ export function kindSays(kind, section = {}) {
     }
     // A video from YouTube or Vimeo, a map to an address (embeds.js).
     if (kind === 'video' || kind === 'map') return embedSays(kind);
+    // A section Ask AI built for this website (the host's TheSectionsAskAiBuilds).
+    if (kind === 'built') {
+        return [
+            'Built with Ask AI for this website, drawn in your website’s own colours and fonts.',
+            'Every word, photo and button can be changed once it is on the page, and you can add, move or remove its cards or steps.',
+        ];
+    }
     if (kind === 'search') {
         return [
             'A search over one of your collections: a box for words or a part number (found with or without dashes and spaces), and filters made from the collection\'s fields.',

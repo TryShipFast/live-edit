@@ -264,6 +264,31 @@ const besides = (placed) => {
  * @param {Document|Element} root
  * @returns {{page: {title: string, path: string}, fields: object[], sections: object[], lists: object[]}}
  */
+/** The page's photos (at most 40): address from the site's root, and its description. */
+function photosOf(doc, root) {
+    const base = doc.baseURI || '';
+    const seen = new Set();
+    const out = [];
+    for (const img of root.querySelectorAll('img[src]')) {
+        if (out.length >= 40) break;
+        if (img.closest('#live-edit-ui, header, footer, [data-logo], svg') || img.hasAttribute('data-logo')) continue;
+        if ((img.naturalWidth || img.width || 0) > 0 && (img.naturalWidth || img.width) < 200) continue;
+        const raw = img.getAttribute('src') || '';
+        if (!raw || raw.startsWith('data:')) continue;
+        let src;
+        try { src = new URL(raw, base).href; } catch { continue; }
+        if (base && src.startsWith(base.replace(/[^/]*$/, ''))) {
+            const root = new URL('./', base).href;
+            if (src.startsWith(root)) src = src.slice(root.length);
+        }
+        if (seen.has(src)) continue;
+        seen.add(src);
+        out.push({ src: cut(src, 300), alt: cut(img.getAttribute('alt') || '', 140) });
+    }
+
+    return out;
+}
+
 export function pageForTheChat(root = document) {
     const doc = root.ownerDocument || root;
     const fields = [];
@@ -339,6 +364,31 @@ export function pageForTheChat(root = document) {
         if (!id || sections.length >= 80) continue;
         // named, so the owner's words ("the reviews") find it; taken away with the sections list's Delete, as a press does
         sections.push({ id, label: cut(sectionName(element, 80), 80) });
+    }
+
+    const containerBlocks = [];
+    const visibleLayouts = [...root.querySelectorAll('.kit-layout')].filter((layout) => !locked(layout)
+        && !inAHiddenLayout(layout, shownLayouts) && layout.getClientRects().length > 0);
+    for (const [layoutIndex, layout] of visibleLayouts.entries()) {
+        const id = layout.getAttribute('data-instance') || layout.getAttribute('data-edit-section');
+        if (!id) continue;
+        const columns = [...layout.querySelectorAll('.kit-layout__column')].slice(0, 3).map((column, index, all) => {
+            const list = column.querySelector('[data-kit-container-blocks][data-edit-list]');
+            if (!list) return null;
+            const side = all.length === 2 ? (index === 0 ? 'left' : 'right') : (index === 0 ? 'left' : index === 1 ? 'middle' : 'right');
+            return {
+                side,
+                label: cut(column.dataset.label || `${side} column`, 40),
+                list: list.dataset.editList,
+                blocks: [...list.children].filter((item) => item.matches('[data-edit-item]')).slice(0, 12).map((item) => ({
+                    id: item.dataset.editItem,
+                    label: cut(item.getAttribute('data-label') || item.textContent || 'Block', 80),
+                })),
+            };
+        }).filter(Boolean);
+        if (!columns.length) continue;
+        const name = clean(sectionName(layout)) || `${columns.length} column container ${layoutIndex + 1}`;
+        containerBlocks.push({ id, name: cut(name, 80), columns });
     }
 
     const lists = [];
@@ -424,6 +474,7 @@ export function pageForTheChat(root = document) {
         fields,
         sections,
         lists,
+        container_blocks: containerBlocks,
         carousels,
         sectionsList,
         business: businessOf(doc, root),
@@ -432,6 +483,9 @@ export function pageForTheChat(root = document) {
         // the videos from YouTube or Vimeo and the maps to an address, each as its panel shows it (embeds.js)
         videos: videosOf(root),
         maps: mapsOf(root),
+        // the page's own photos, for a section Ask AI builds to use one (the host's build_section): each address as the
+        // page's base reads it (from the site's root), and what it shows; never a logo or an icon
+        photos: photosOf(doc, root),
         forms: formsOf(doc, root),
         brand: brandOf(doc),
         shop_terms: shopTermsOf(doc),
