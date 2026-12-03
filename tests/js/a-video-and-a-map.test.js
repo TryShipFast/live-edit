@@ -26,12 +26,12 @@ const video = (link = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', title = 'Ou
 </section>`;
 
 const map = (address = '12 Allen Avenue, Ikeja') => `
-<section data-edit-item="s-add-m1">
+<section class="kit-embed kit-map" data-style="map-section-test" data-edit-item="s-add-m1">
   <div class="kit-map__figure" data-kit-map data-kit-map-pin-style="map-pin-test">
     <div class="kit-map__frame" data-kit-map-frame></div>
     <div class="kit-map__bar">
       <p class="kit-map__address" data-kit-map-address data-edit="setting:added:home/add-m1:address">${address}</p>
-      <a class="kit-map__directions" href="${directionsFor(address)}" data-kit-map-directions data-edit-href="added:home/add-m1:go" data-edit="setting:added:home/add-m1:go.text">Get directions</a>
+      <a class="kit-map__directions" href="${directionsFor(address)}" data-style="map-directions-test" data-kit-map-directions data-edit-href="added:home/add-m1:go" data-edit="setting:added:home/add-m1:go.text">Get directions</a>
     </div>
   </div>
 </section>`;
@@ -244,21 +244,46 @@ describe('in the editor', () => {
         const saved = [];
         const chosen = [];
         const panel = renderMapPanel({ map: box, save: async (data) => { chosen.push(data); await saveMap(box, data, { saveSetting: async (key, value) => saved.push([key, value]) }); } });
-        expect([...panel.querySelectorAll('.le-field')].map((l) => l.firstChild.textContent)).toEqual(['Address', 'Button words', 'Marker colour', 'Directions button colour']);
+        expect([...panel.querySelectorAll('.le-field')].map((l) => l.firstChild.textContent)).toEqual([
+            'Address', 'Button words', 'Marker colour', 'Directions button background colour', 'Button text colour',
+            'Button corner radius', 'Button horizontal padding', 'Button vertical padding', 'Button text size',
+            'Section vertical padding', 'Section horizontal padding', 'Section vertical margin', 'Section horizontal margin',
+        ]);
         expect(panel.querySelector('.le-embed-actions button').textContent).toBe('Save changes');
-        for (const prop of ['pinColor', 'directionsColor']) {
+        for (const prop of ['pinColor', 'directionsColor', 'directionsTextColor']) {
             const input = panel.querySelector(`[data-embed-field="${prop}"]`);
             input.value = '#123456';
             input.dispatchEvent(new Event('input', { bubbles: true }));
         }
+        for (const [prop, value] of [['radius', '8'], ['paddingX', '20'], ['paddingY', '12'], ['fontSize', '18'],
+            ['section-paddingY', '0'], ['section-paddingX', '16'], ['section-marginY', '0'], ['section-marginX', '0']]) {
+            const input = panel.querySelector(`[data-embed-field="${prop}"]`);
+            input.value = value;
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+        }
         expect(await panel.leSave({ address: '' })).toEqual(['Type the address or the name of the place.']);
         expect(await panel.leSave({ address: '  Lekki   Phase 1, Lagos ', words: 'Find us' })).toEqual([]);
-        expect(chosen[0]).toMatchObject({ markerColor: '#123456', directionsColor: '#123456' });
+        expect(chosen[0]).toMatchObject({
+            markerColor: '#123456', directionsColor: '#123456', directionsTextColor: '#123456', directionsRadius: '8',
+            directionsPaddingX: '20', directionsPaddingY: '12', directionsFontSize: '18', sectionPaddingY: '0',
+            sectionPaddingX: '16', sectionMarginY: '0', sectionMarginX: '0', sectionStyleKey: 'map-section-test',
+        });
         expect(saved).toEqual([
             ['added:home/add-m1:address', 'Lekki Phase 1, Lagos'],
             ['added:home/add-m1:go', 'https://www.google.com/maps/dir/?api=1&destination=Lekki%20Phase%201%2C%20Lagos'],
             ['added:home/add-m1:go.text', 'Find us'],
         ]);
+    });
+
+    it('keeps marker colour available after the map has been shown', () => {
+        document.body.innerHTML = map();
+        const box = document.querySelector('[data-kit-map]');
+        box.setAttribute('data-kit-map-shown', '');
+        drawMap(box);
+        expect(box.querySelector('.kit-map__pin')).toBeNull();
+        const panel = renderMapPanel({ map: box, save: async () => {} });
+        expect(panel.querySelector('[data-embed-field="pinColor"]')).not.toBeNull();
+        expect(panel.querySelector('[data-embed-field="pinColor"]').dataset.styleKey).toBe('map-pin-test');
     });
 
     it('gives the drawn pin its per-map style key', () => {

@@ -6541,21 +6541,63 @@ const bootLiveEdit = () => {
                 map,
                 save: async (chosen) => {
                     await saveMap(map, chosen, { saveSetting });
-                    for (const [key, prop, value] of [
-                        [chosen.markerStyleKey, 'pinColor', chosen.markerColor],
-                        [chosen.directionsStyleKey, 'background', chosen.directionsColor],
-                    ]) {
-                        if (!value || !/^#[0-9a-f]{6}$/i.test(value)) continue;
-                        if (!key) throw new Error('This map style cannot be changed here.');
+                    const markerProps = {};
+                    if (chosen.markerColor && /^#[0-9a-f]{6}$/i.test(chosen.markerColor)) markerProps.pinColor = chosen.markerColor;
+                    const buttonProps = {};
+                    const sectionProps = {};
+                    for (const [prop, value] of Object.entries({
+                        background: chosen.directionsColor,
+                        textColor: chosen.directionsTextColor,
+                        radius: chosen.directionsRadius,
+                        paddingX: chosen.directionsPaddingX,
+                        paddingY: chosen.directionsPaddingY,
+                        fontSize: chosen.directionsFontSize,
+                    })) {
+                        if (value === null || value === undefined || value === '') continue;
+                        if (['background', 'textColor'].includes(prop) && !/^#[0-9a-f]{6}$/i.test(value)) continue;
+                        buttonProps[prop] = value;
+                    }
+                    for (const [prop, value] of Object.entries({
+                        paddingY: chosen.sectionPaddingY,
+                        paddingX: chosen.sectionPaddingX,
+                        marginY: chosen.sectionMarginY,
+                        marginX: chosen.sectionMarginX,
+                    })) {
+                        if (value !== null && value !== undefined && value !== '') sectionProps[prop] = value;
+                    }
+                    const saveStyle = async (styleKey, styleProps) => {
+                        if (!Object.keys(styleProps).length) return;
+                        if (!styleKey) throw new Error('This map style cannot be changed here.');
+                        const completeProps = { ...(window.liveEditStyles?.[styleKey] || {}), ...styleProps };
+                        // Persist the button's settings together. The style endpoint replaces a style's
+                        // prop set, so retain its other existing styles and send all controls together.
                         await request('/live-edit/style', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ key, props: { [prop]: value } }),
+                            body: JSON.stringify({ key: styleKey, props: completeProps }),
                         });
-                        const element = [...document.querySelectorAll('[data-style]')].find((node) => node.dataset.style === key);
-                        if (!element) throw new Error('The map changed, but its style could not be shown. Reload the page to see it.');
-                        element.style.setProperty(prop === 'pinColor' ? 'fill' : 'background-color', value, 'important');
-                    }
+                        window.liveEditStyles = { ...(window.liveEditStyles || {}), [styleKey]: completeProps };
+                        const element = [...document.querySelectorAll('[data-style]')].find((node) => node.dataset.style === styleKey);
+                        // A shown Google map has no editable SVG pin in the page; the saved pin colour
+                        // is applied when its preview is shown again.
+                        if (!element) return;
+                        for (const [prop, value] of Object.entries(styleProps)) {
+                            const cssProperty = {
+                                pinColor: 'fill', background: 'background-color', textColor: 'color', radius: 'border-radius',
+                                paddingX: 'padding-left', paddingY: 'padding-top', fontSize: 'font-size',
+                                marginX: 'margin-left', marginY: 'margin-top',
+                            }[prop];
+                            const styledValue = ['radius', 'paddingX', 'paddingY', 'fontSize'].includes(prop) ? `${value}px` : value;
+                            element.style.setProperty(cssProperty, ['marginX', 'marginY'].includes(prop) ? `${value}px` : styledValue, 'important');
+                            if (prop === 'paddingX') element.style.setProperty('padding-right', styledValue, 'important');
+                            if (prop === 'paddingY') element.style.setProperty('padding-bottom', styledValue, 'important');
+                            if (prop === 'marginX') element.style.setProperty('margin-right', `${value}px`, 'important');
+                            if (prop === 'marginY') element.style.setProperty('margin-bottom', `${value}px`, 'important');
+                        }
+                    };
+                    await saveStyle(chosen.markerStyleKey, markerProps);
+                    await saveStyle(chosen.directionsStyleKey, buttonProps);
+                    await saveStyle(chosen.sectionStyleKey, sectionProps);
                 },
                 done: (message) => { closeDrawer(true); void settle(message, null, null, true); },
             });

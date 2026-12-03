@@ -20,8 +20,8 @@
 import { MAP_PICTURE, aFrameWeAllow, cleanAddress, directionsFor, mapSrc, playerFor, showMapName } from './embed-links.js';
 
 /* kit-embeds:base */
-export const KIT_EMBEDS_CSS = ':where(.kit-embed){display:block;padding-block:var(--kit-section-space,clamp(48px,7vw,96px));color:var(--brand-body,inherit)}'
-    + ':where(.kit-embed__in){width:min(100% - 2*var(--kit-gutter,clamp(16px,4vw,48px)),var(--kit-measure,1200px));margin-inline:auto}'
+export const KIT_EMBEDS_CSS = ':where(.kit-embed){display:block;padding:0;margin:0;color:var(--brand-body,inherit)}'
+    + ':where(.kit-embed__in){width:min(100%,var(--kit-measure,1200px));margin:0 auto;padding:0}'
     + ':where(.kit-video__figure){margin:0}'
     + ':where(.kit-video__frame){position:relative;display:block;aspect-ratio:16/9;width:100%;overflow:hidden;border-radius:var(--kit-embed-radius,12px);'
     + 'background:linear-gradient(135deg,var(--brand-ink,#0f2447),color-mix(in srgb,var(--brand-ink,#0f2447) 70%,var(--brand-accent,#2e6b9f)));color:#fff;text-decoration:none;cursor:pointer}'

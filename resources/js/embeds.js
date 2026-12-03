@@ -188,6 +188,14 @@ const make = (doc, tag, className, text) => {
     return node;
 };
 
+const hexColor = (value, fallback = '#2e6b9f') => {
+    const said = String(value ?? '').trim();
+    if (/^#[0-9a-f]{6}$/i.test(said)) return said;
+    const rgb = said.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
+
+    return rgb ? `#${rgb.slice(1).map((part) => Number(part).toString(16).padStart(2, '0')).join('')}` : fallback;
+};
+
 const field = (doc, label, value, { placeholder = '', hint = '', name }) => {
     const wrap = make(doc, 'label', 'le-field');
     wrap.append(label);
@@ -277,44 +285,106 @@ export function renderMapPanel({ map, save, done = () => {} }) {
     const words = field(doc, 'Button words', now.words, { name: 'words', hint: 'The button opens Google Maps with directions to this address.' });
     const appearance = make(doc, 'div', 'le-embed-appearance');
     appearance.append(make(doc, 'strong', 'le-section-heading', 'Map appearance'));
-    appearance.append(make(doc, 'p', 'le-hint', 'Choose the marker colour and style the directions button to match your site.'));
+    appearance.append(make(doc, 'p', 'le-hint', 'Style the map section and directions button to match your site.'));
     const marker = map.querySelector('.kit-map__pin');
     const markerStyleKey = marker?.dataset.style || map.dataset.kitMapPinStyle || '';
-    if (marker) {
-        if (markerStyleKey) {
-            marker.setAttribute('data-style', markerStyleKey);
-            marker.setAttribute('data-style-props', 'pinColor');
-            marker.setAttribute('data-edit-label', 'Map marker');
-        }
+    const section = map.closest('.kit-map') || map;
+    const sectionStyleKey = section.dataset.style || '';
+    if (markerStyleKey) {
+        marker?.setAttribute('data-style', markerStyleKey);
+        marker?.setAttribute('data-style-props', 'pinColor');
+        marker?.setAttribute('data-edit-label', 'Map marker');
         const markerColor = make(doc, 'label', 'le-field');
         markerColor.append('Marker colour');
         const markerInput = make(doc, 'input', 'le-color');
         markerInput.type = 'color';
-        const stored = window.liveEditStyles?.[marker.dataset.style]?.pinColor;
-        const fill = getComputedStyle(marker).fill;
-        const rgb = fill.match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/);
-        markerInput.value = stored || (rgb ? `#${rgb.slice(1).map((part) => Number(part).toString(16).padStart(2, '0')).join('')}` : '#ffffff');
+        const stored = window.liveEditStyles?.[markerStyleKey]?.pinColor;
+        const fill = marker ? getComputedStyle(marker).fill : getComputedStyle(map).getPropertyValue('--brand-accent');
+        markerInput.value = stored || hexColor(fill);
         markerInput.setAttribute('data-embed-field', 'pinColor');
-        markerInput.setAttribute('data-style-key', marker.dataset.style ?? '');
-        markerInput.addEventListener('input', () => marker.style.setProperty('fill', markerInput.value, 'important'));
+        markerInput.setAttribute('data-style-key', markerStyleKey);
+        markerInput.addEventListener('input', () => marker?.style.setProperty('fill', markerInput.value, 'important'));
         markerColor.append(markerInput);
         appearance.append(markerColor);
     }
     const directions = map.querySelector('[data-kit-map-directions]');
     if (directions) {
         const buttonColor = make(doc, 'label', 'le-field');
-        buttonColor.append('Directions button colour');
+        buttonColor.append('Directions button background colour');
         const buttonInput = make(doc, 'input', 'le-color');
         buttonInput.type = 'color';
         const fill = getComputedStyle(directions).backgroundColor;
-        const rgb = fill.match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/);
         buttonInput.value = window.liveEditStyles?.[directions.dataset.style]?.background
-            || (rgb ? `#${rgb.slice(1).map((part) => Number(part).toString(16).padStart(2, '0')).join('')}` : '#2e6b9f');
+            || hexColor(fill);
         buttonInput.setAttribute('data-embed-field', 'directionsColor');
         buttonInput.setAttribute('data-style-key', directions.dataset.style ?? '');
         buttonInput.addEventListener('input', () => directions.style.setProperty('background-color', buttonInput.value, 'important'));
         buttonColor.append(buttonInput);
         appearance.append(buttonColor);
+
+        const textColor = make(doc, 'label', 'le-field');
+        textColor.append('Button text colour');
+        const textInput = make(doc, 'input', 'le-color');
+        textInput.type = 'color';
+        textInput.value = window.liveEditStyles?.[directions.dataset.style]?.textColor || hexColor(getComputedStyle(directions).color, '#ffffff');
+        textInput.setAttribute('data-embed-field', 'directionsTextColor');
+        textInput.setAttribute('data-style-key', directions.dataset.style ?? '');
+        textInput.addEventListener('input', () => directions.style.setProperty('color', textInput.value, 'important'));
+        textColor.append(textInput);
+        appearance.append(textColor);
+
+        const addButtonRange = (label, prop, min, max, fallback, cssProperty) => {
+            const fieldWrap = make(doc, 'label', 'le-field');
+            fieldWrap.append(label);
+            const input = make(doc, 'input', 'le-range');
+            input.type = 'range';
+            input.min = String(min);
+            input.max = String(max);
+            input.step = '1';
+            input.value = String(window.liveEditStyles?.[directions.dataset.style]?.[prop] ?? fallback);
+            input.setAttribute('data-embed-field', prop);
+            input.setAttribute('data-style-key', directions.dataset.style ?? '');
+            const output = make(doc, 'span', 'le-range-value', `${input.value}px`);
+            input.addEventListener('input', () => {
+                output.textContent = `${input.value}px`;
+                directions.style.setProperty(cssProperty, `${input.value}px`, 'important');
+            });
+            fieldWrap.append(input, output);
+            appearance.append(fieldWrap);
+        };
+        const computed = getComputedStyle(directions);
+        addButtonRange('Button corner radius', 'radius', 0, 400, Math.min(parseInt(computed.borderRadius, 10) || 0, 400), 'border-radius');
+        addButtonRange('Button horizontal padding', 'paddingX', 0, 400, parseInt(computed.paddingLeft, 10) || 0, 'padding-left');
+        addButtonRange('Button vertical padding', 'paddingY', 0, 400, parseInt(computed.paddingTop, 10) || 0, 'padding-top');
+        addButtonRange('Button text size', 'fontSize', 10, 32, parseInt(computed.fontSize, 10) || 16, 'font-size');
+    }
+    if (sectionStyleKey) {
+        const sectionStyles = window.liveEditStyles?.[sectionStyleKey] || {};
+        const sectionComputed = getComputedStyle(section);
+        for (const [label, prop, min, max, cssProperty, computedValue] of [
+            ['Section vertical padding', 'paddingY', 0, 400, 'padding-block', sectionComputed.paddingTop],
+            ['Section horizontal padding', 'paddingX', 0, 400, 'padding-inline', sectionComputed.paddingLeft],
+            ['Section vertical margin', 'marginY', 0, 400, 'margin-block', sectionComputed.marginTop],
+            ['Section horizontal margin', 'marginX', 0, 400, 'margin-inline', sectionComputed.marginLeft],
+        ]) {
+            const fieldWrap = make(doc, 'label', 'le-field');
+            fieldWrap.append(label);
+            const input = make(doc, 'input', 'le-range');
+            input.type = 'range';
+            input.min = String(min);
+            input.max = String(max);
+            input.step = '1';
+            input.value = String(sectionStyles[prop] ?? (parseInt(computedValue, 10) || 0));
+            input.setAttribute('data-embed-field', `section-${prop}`);
+            input.setAttribute('data-style-key', sectionStyleKey);
+            const output = make(doc, 'span', 'le-range-value', `${input.value}px`);
+            input.addEventListener('input', () => {
+                output.textContent = `${input.value}px`;
+                section.style.setProperty(cssProperty, `${input.value}px`, 'important');
+            });
+            fieldWrap.append(input, output);
+            appearance.append(fieldWrap);
+        }
     }
     const said = make(doc, 'p', 'le-hint le-hint--warn');
     said.setAttribute('role', 'alert');
@@ -348,6 +418,16 @@ export function renderMapPanel({ map, save, done = () => {} }) {
                 directionsColor: appearance.querySelector('[data-embed-field="directionsColor"]')?.value ?? null,
                 markerStyleKey: markerStyleKey || null,
                 directionsStyleKey: directions?.dataset.style ?? null,
+                directionsTextColor: appearance.querySelector('[data-embed-field="directionsTextColor"]')?.value ?? null,
+                directionsRadius: appearance.querySelector('[data-embed-field="radius"]')?.value ?? null,
+                directionsPaddingX: appearance.querySelector('[data-embed-field="paddingX"]')?.value ?? null,
+                directionsPaddingY: appearance.querySelector('[data-embed-field="paddingY"]')?.value ?? null,
+                directionsFontSize: appearance.querySelector('[data-embed-field="fontSize"]')?.value ?? null,
+                sectionStyleKey,
+                sectionPaddingY: appearance.querySelector('[data-embed-field="section-paddingY"]')?.value ?? null,
+                sectionPaddingX: appearance.querySelector('[data-embed-field="section-paddingX"]')?.value ?? null,
+                sectionMarginY: appearance.querySelector('[data-embed-field="section-marginY"]')?.value ?? null,
+                sectionMarginX: appearance.querySelector('[data-embed-field="section-marginX"]')?.value ?? null,
             });
             done('Map saved ✓');
 

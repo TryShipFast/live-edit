@@ -1168,6 +1168,8 @@ a.le-chip-btn { display: inline-flex; align-items: center; justify-content: cent
 .le-builder-blocks-title { margin-top: 16px; }
 .le-builder-layout:focus-visible, .le-builder-block:focus-visible { outline: 2px solid var(--le-blue); outline-offset: 2px; }
 .le-color { width: 56px; height: 38px; cursor: pointer; border: 1px solid var(--le-field); border-radius: 10px; background: #fff; padding: 3px; }
+.le-range { display: block; width: 100%; accent-color: var(--le-accent, #2563eb); cursor: pointer; }
+.le-range-value { align-self: flex-end; color: var(--le-muted); font-size: 12px; font-weight: 400; }
 .le-default { display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px; font-weight: 400; letter-spacing: normal; text-transform: none; color: var(--le-muted); }
 .le-tools { display: flex; align-items: center; gap: 5px; }
 .le-tool { height: 28px; min-width: 28px; cursor: pointer; border: 1px solid var(--le-field); border-radius: 8px; background: #fff; color: var(--le-body); padding: 0 7px; font-size: 12px; transition: background .15s ease; }
