@@ -18,6 +18,29 @@ describe('structural edits to repeated content', () => {
         expect(added.querySelector('h2')).toBeNull();
     });
 
+    it('rebuilds editable items nested inside a page-builder block after adding the block', () => {
+        const root = page('<div data-edit-list="blocks"><div data-edit-item="block1">Text</div>'
+            + '<template data-kit-block-prototype="gallery"><div data-item="block-gallery">'
+            + '<div class="gallery" data-edit-list="tpl:61c7f1208b4d" data-edit-list-label="Photos">'
+            + '<figure data-edit-item="photo-1"><img data-edit-img="setting:photo.one" src="one.jpg"></figure>'
+            + '<figure data-edit-item="photo-2"><img data-edit-img="setting:photo.two" src="two.jpg"></figure>'
+            + '</div></div></template></div>');
+        const blockId = 'nabc123_block-gallery';
+        const photosKey = `tpl:61c7f1208b4d@${blockId}`;
+        const addedPhoto = 'nxyz789';
+
+        applyContent(root, {
+            blocks: JSON.stringify(['block1', blockId]),
+            [photosKey]: JSON.stringify(['photo-1', 'photo-2', addedPhoto]),
+        });
+
+        const added = root.querySelector(`[data-edit-item="${blockId}"] .gallery`);
+        expect(added.getAttribute('data-edit-list')).toBe(photosKey);
+        expect([...added.children].map((photo) => photo.dataset.editItem)).toEqual(['photo-1', 'photo-2', addedPhoto]);
+        expect(added.querySelector(`[data-edit-item="${addedPhoto}"] img`).getAttribute('data-edit-img'))
+            .toBe(`setting:photo.two@${blockId}@${addedPhoto}`);
+    });
+
     it('gives a form block its own component instance when it is added', () => {
         const root = page('<div data-edit-list="blocks"><div data-edit-item="block1">Text</div>'
             + '<template data-kit-block-prototype="form"><div data-item="block-form">'
@@ -308,6 +331,7 @@ describe('rendering saved styles on a page nobody server-renders', () => {
         const css = styleRules('s1', {
             background: '#fff', textColor: '#000', fontSize: '18',
             radius: '6', paddingX: '20', paddingY: '12',
+            columnGap: '24',
         });
 
         expect(css).toContain('background:#fff !important');
@@ -316,6 +340,7 @@ describe('rendering saved styles on a page nobody server-renders', () => {
         expect(css).toContain('border-radius:6px !important');
         expect(css).toContain('padding-left:20px !important');
         expect(css).toContain('padding-top:12px !important');
+        expect(css).toContain('column-gap:24px !important');
     });
 
     it('hides from visitors while leaving it visible, dimmed, to an editor', () => {

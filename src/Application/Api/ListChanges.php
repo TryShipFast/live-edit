@@ -208,6 +208,7 @@ class ListChanges
             'fontSize' => 'Text size',
             'paddingY' => 'Space above and below',
             'paddingX' => 'Space left and right',
+            'columnGap' => 'Space between columns',
             'radius' => 'Corner rounding',
             'hidden' => 'Taken off the page',
         ];

@@ -679,7 +679,14 @@ export const applyOrder = (root, settings) => {
     let moved = 0;
     let carouselOrderChanged = false;
 
-    for (const container of innermostFirst(root.querySelectorAll('[data-edit-list]'))) {
+    const processed = new WeakSet();
+    while (true) {
+        const pending = innermostFirst(root.querySelectorAll('[data-edit-list]'))
+            .filter((container) => !processed.has(container));
+        if (!pending.length) break;
+
+        for (const container of pending) {
+        processed.add(container);
         const key = container.getAttribute('data-edit-list');
 
         if (!Object.hasOwn(settings, key)) {
@@ -738,6 +745,7 @@ export const applyOrder = (root, settings) => {
 
         moved++;
         carouselOrderChanged ||= Boolean(container.querySelector('[data-slide]'));
+        }
     }
 
     if (carouselOrderChanged) {
@@ -871,6 +879,8 @@ const rekeyRepeatedItem = (item, id, partner = new Set(), from = null) => {
 
     for (const node of nodes) {
         if (node.hasAttribute('data-edit-section')) node.setAttribute('data-edit-section', id);
+        const listKey = node.getAttribute('data-edit-list') ?? '';
+        if (listKey) node.setAttribute('data-edit-list', derivedKey(listKey, id, from));
         const instance = node.getAttribute('data-instance') ?? '';
         if (instance) {
             const sourceSuffix = from ? `.${from}` : '';
@@ -1298,6 +1308,7 @@ export const styleRules = (key, props) => {
             radius: `border-radius:${value}px !important;`,
             paddingX: `padding-left:${value}px !important;padding-right:${value}px !important;`,
             paddingY: `padding-top:${value}px !important;padding-bottom:${value}px !important;`,
+            columnGap: `column-gap:${value}px !important;`,
         }[prop] ?? '';
     }
 

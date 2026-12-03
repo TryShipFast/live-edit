@@ -62,6 +62,7 @@ class StyleCss
                     'radius' => "border-radius:{$value}px !important;",
                     'paddingX' => "padding-left:{$value}px !important;padding-right:{$value}px !important;",
                     'paddingY' => "padding-top:{$value}px !important;padding-bottom:{$value}px !important;",
+                    'columnGap' => "column-gap:{$value}px !important;",
                     default => '',
                 };
             }

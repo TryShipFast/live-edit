@@ -418,7 +418,18 @@ class MarkupScanner
 
         // Lists first — an item added or removed changes what the content
         // loops below have to fill in.
-        foreach ($this->innermostFirst($xpath) as $container) {
+        $processedListAttribute = 'data-le-internal-order-processed';
+        while (true) {
+            $pending = array_values(array_filter(
+                $this->innermostFirst($xpath),
+                static fn (DOMElement $container): bool => ! $container->hasAttribute($processedListAttribute),
+            ));
+            if ($pending === []) {
+                break;
+            }
+
+            foreach ($pending as $container) {
+            $container->setAttribute($processedListAttribute, '1');
             $listKey = $container->getAttribute('data-edit-list');
             if (! array_key_exists($listKey, $overrides)) {
                 continue;
@@ -485,6 +496,12 @@ class MarkupScanner
                     $this->rekeyItem($clone, $id, $this->partnerIds($xpath, $container), $sourceId);
                     $container->appendChild($clone);
                 }
+            }
+            }
+        }
+        foreach ($xpath->query('//*[@'.$processedListAttribute.']') ?: [] as $container) {
+            if ($container instanceof DOMElement) {
+                $container->removeAttribute($processedListAttribute);
             }
         }
 
@@ -1283,6 +1300,11 @@ class MarkupScanner
             if ($node->hasAttribute('data-edit-section')) {
                 $node->setAttribute('data-edit-section', $newId);
             }
+            $listKey = $node->getAttribute('data-edit-list');
+            if ($listKey !== '') {
+                $node->setAttribute('data-edit-list', $this->derivedKey($listKey, $newId, $from));
+            }
+            $node->removeAttribute('data-le-internal-order-processed');
             $instance = $node->getAttribute('data-instance');
             if ($instance !== '') {
                 $sourceSuffix = $from !== '' ? '.'.$from : '';
@@ -1796,7 +1818,7 @@ class MarkupScanner
         'data-count', 'data-counter', 'data-number', 'data-num', 'data-stop', 'data-purecounter-end',
     ];
 
-    protected const STYLE_PROPS = 'background,backgroundImage,textColor,fontSize,paddingY,paddingX,radius,hidden';
+    protected const STYLE_PROPS = 'background,backgroundImage,textColor,fontSize,paddingY,paddingX,columnGap,radius,hidden';
 
     /**
      * Auto mode: make EVERY element styleable. Each gets a stable `data-style`

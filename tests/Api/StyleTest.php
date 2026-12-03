@@ -51,6 +51,7 @@ class StyleTest extends TestCase
             'background' => 'color',
             'backgroundImage' => 'url',
             'paddingY' => 'px',
+            'columnGap' => 'px',
             'hidden' => 'toggle',
         ]);
     }
@@ -126,6 +127,14 @@ class StyleTest extends TestCase
 
         $this->assertStringContainsString('#112233', $css);
         $this->assertStringNotContainsString('Jeremy', $css);
+    }
+
+    public function test_column_gap_is_saved_and_rendered_for_a_container(): void
+    {
+        $response = $this->postJson($this->url(), ['key' => 'layout-columns', 'props' => ['columnGap' => '24']], $this->as($this->session));
+
+        $response->assertOk();
+        $this->assertStringContainsString('column-gap:24px !important;', StyleCss::render([], ['layout-columns' => ['columnGap' => '24']]));
     }
 
     public function test_a_deleted_part_is_gone_while_editing_but_a_hidden_section_stays_in_sight(): void

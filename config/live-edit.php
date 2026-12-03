@@ -185,6 +185,7 @@ return [
         'textColor' => 'color',
         'paddingY' => 'px',
         'paddingX' => 'px',
+        'columnGap' => 'px',
         'fontSize' => 'px',
         'fontWeight' => 'weight',
         'lineHeight' => 'lineHeight',

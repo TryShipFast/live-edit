@@ -548,6 +548,7 @@ const bootLiveEdit = () => {
             textAlign: 'Text alignment',
             paddingY: 'Space above and below',
             paddingX: 'Space left and right',
+            columnGap: 'Space between columns',
             radius: 'Corner rounding',
         };
 
@@ -754,7 +755,7 @@ const bootLiveEdit = () => {
                 });
                 input.value = value ?? '';
                 wrap.append(input);
-            } else if (name === 'fontSize' || type === 'lineHeight' || ['paddingX', 'paddingY', 'radius'].includes(name)) {
+            } else if (name === 'fontSize' || type === 'lineHeight' || ['paddingX', 'paddingY', 'columnGap', 'radius'].includes(name)) {
                 /*
                  * Steps of a scale, not any number: a size typed freely ("17", "23") drifts a site
                  * off its own design, and "default" in an empty number box says nothing about what
@@ -815,6 +816,7 @@ const bootLiveEdit = () => {
             textAlign: 'align',
             paddingX: 'px',
             paddingY: 'px',
+            columnGap: 'px',
             radius: 'px',
             hidden: 'toggle',
         };
@@ -955,6 +957,7 @@ const bootLiveEdit = () => {
                         radius: `border-radius:${value}px !important;`,
                         paddingX: `padding-left:${value}px !important;padding-right:${value}px !important;`,
                         paddingY: `padding-top:${value}px !important;padding-bottom:${value}px !important;`,
+                        columnGap: `column-gap:${value}px !important;`,
                     }[prop] ?? '';
                 if (prop === 'paddingY') css += `section${selector}>div{padding-top:0 !important;padding-bottom:0 !important}`;
             }
@@ -999,6 +1002,7 @@ const bootLiveEdit = () => {
                 if (reverts[prop]) css += `[data-style="${key}"]{${reverts[prop]}:revert-layer !important}`;
                 if (prop === 'paddingY') css += `[data-style="${key}"]{padding-top:revert-layer !important;padding-bottom:revert-layer !important}section[data-style="${key}"]>div{padding-top:revert-layer !important;padding-bottom:revert-layer !important}`;
                 if (prop === 'paddingX') css += `[data-style="${key}"]{padding-left:revert-layer !important;padding-right:revert-layer !important}`;
+                if (prop === 'columnGap') css += `[data-style="${key}"]{column-gap:revert-layer !important}`;
             }
             previewStyleTag.textContent = css;
         };
@@ -4824,6 +4828,28 @@ const bootLiveEdit = () => {
                 ? `Choose a block for ${selectedContainerList.closest('.kit-layout__column')?.dataset.label ?? 'this column'}, or drag it onto a column.`
                 : 'Choose a layout, then add blocks to its columns. Drag text blocks, or click Map, Video or Form to set one up.';
             drawerFields.append(intro);
+
+            if (selectedContainerList?.isConnected) {
+                const layout = selectedContainerList.closest('.kit-layout');
+                const grid = layout?.querySelector('.kit-layout__columns');
+                const column = selectedContainerList.closest('.kit-layout__column');
+                const spacing = document.createElement('div');
+                spacing.className = 'le-builder-spacing';
+                const gap = document.createElement('button');
+                gap.type = 'button';
+                gap.className = 'le-btn-outline le-wide';
+                gap.dataset.kitLayoutSpacing = 'gap';
+                gap.textContent = 'Set space between columns';
+                gap.addEventListener('click', () => grid && editStyle(grid));
+                const inside = document.createElement('button');
+                inside.type = 'button';
+                inside.className = 'le-btn-outline le-wide';
+                inside.dataset.kitLayoutSpacing = 'inside';
+                inside.textContent = 'Set space inside this column';
+                inside.addEventListener('click', () => column && editStyle(column));
+                spacing.append(gap, inside);
+                drawerFields.append(spacing);
+            }
 
             const containersTitle = document.createElement('div');
             containersTitle.className = 'le-section-heading';

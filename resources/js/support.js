@@ -580,6 +580,7 @@ export const PUTS_BACK = {
     textColor: 'color',
     fontSize: 'font-size',
     radius: 'border-radius',
+    columnGap: 'column-gap',
     backgroundImage: 'background-image',
 };
 
@@ -728,6 +729,7 @@ export const stylePropsFor = (element, declared) => {
         allowed = ['textColor', 'fontSize', 'fontWeight', 'lineHeight', 'textAlign', 'hidden'];
     } else {
         allowed = ['background', 'backgroundImage', 'paddingY', 'paddingX', 'radius', 'hidden'];
+        if (element.matches('.kit-layout__columns')) allowed.push('columnGap');
     }
 
     /*

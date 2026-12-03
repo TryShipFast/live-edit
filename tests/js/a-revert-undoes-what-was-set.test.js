@@ -45,7 +45,7 @@ describe('a revert undoes what was set', () => {
          * background would each have discarded the host's own utility classes
          * the moment somebody typed into a drawer.
          */
-        for (const prop of ['background', 'fontSize', 'radius', 'backgroundImage', 'paddingX', 'paddingY']) {
+        for (const prop of ['background', 'fontSize', 'radius', 'backgroundImage', 'paddingX', 'paddingY', 'columnGap']) {
             expect(worthReverting(prop, '', {})).toBe(false);
         }
     });
@@ -60,5 +60,6 @@ describe('a revert undoes what was set', () => {
         expect(PUTS_BACK.background).toBe('background');
         expect(PUTS_BACK.fontSize).toBe('font-size');
         expect(PUTS_BACK.radius).toBe('border-radius');
+        expect(PUTS_BACK.columnGap).toBe('column-gap');
     });
 });

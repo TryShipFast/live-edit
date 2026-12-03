@@ -1149,6 +1149,7 @@ a.le-chip-btn { display: inline-flex; align-items: center; justify-content: cent
    under it says why, rather than the button vanishing without a word. */
 .le-chip-btn:disabled, .le-btn-danger:disabled { opacity: .45; cursor: not-allowed; background: transparent; border-color: var(--le-line); color: inherit; }
 .le-builder-intro { margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--le-line); border-radius: 10px; background: var(--le-soft); line-height: 1.5; }
+.le-builder-spacing { display: grid; gap: 8px; margin: 0 0 16px; }
 .le-builder-layouts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .le-builder-layout { display: grid; gap: 8px; min-width: 0; padding: 10px; cursor: pointer; border: 1px solid var(--le-line); border-radius: 12px; background: #fff; color: var(--le-ink); font-size: 13px; font-weight: 600; text-align: left; transition: border-color .15s ease, background .15s ease, box-shadow .15s ease; }
 .le-builder-layout:hover { border-color: var(--le-ink); background: var(--le-soft); box-shadow: 0 2px 8px rgba(11,12,15,.06); }
