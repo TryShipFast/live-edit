@@ -569,6 +569,15 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-products-columns .le-check { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 13px; color: var(--le-body); }
 .le-products-columns .le-check.is-off { color: var(--le-muted); }
 .le-products-columns .le-check .le-hint { flex-basis: 100%; margin: 0 0 0 24px; }
+.le-products-collection-manager { margin: 0 0 12px; }
+.le-products-collections-scroll { max-height: 280px; min-height: 0; }
+.le-products-collections-table { width: 100%; table-layout: fixed; }
+.le-products-collections-table th:first-child, .le-products-collections-table td:first-child { width: 28%; }
+.le-products-collections-table th:last-child, .le-products-collections-table td:last-child { width: 156px; }
+.le-products-collection-address { overflow-wrap: anywhere; color: var(--le-muted); font-size: 12px; }
+.le-products-collection-edit { width: 100%; min-width: 0; box-sizing: border-box; }
+.le-products-collections-table .le-table-actions { text-align: right; }
+.le-products-collections-table .le-table-actions button { margin-left: 6px; }
 /* a spreadsheet's width: the product's name whole, the grid scrolling sideways in its own box where the drawer is narrower */
 .le-products-grid .le-figures { table-layout: fixed; min-width: 920px; }
 .le-products-grid .le-figures thead th { min-width: 0; }

@@ -7322,6 +7322,113 @@ const bootLiveEdit = () => {
             openNewCategory(null, { including });
         };
 
+        // Collection names and removal belong beside product management, in a compact table in the drawer.
+        const renderCollectionManager = (grid, manager) => {
+            const builder = window.liveEditPages;
+            const categories = builder?.categories ?? [];
+            const scroll = el('div', 'le-table-scroll le-products-collections-scroll');
+            const table = el('table', 'le-table le-products-collections-table');
+            const head = el('tr');
+            for (const title of ['Collection', 'Address', '']) {
+                const th = el('th', null, title);
+                th.scope = 'col';
+                head.append(th);
+            }
+            const thead = el('thead');
+            thead.append(head);
+            const tbody = el('tbody');
+            table.append(thead, tbody);
+            scroll.append(table);
+            manager.replaceChildren(scroll);
+            if (!categories.length) {
+                manager.append(el('p', 'le-hint', 'There are no collections to manage yet.'));
+                return;
+            }
+            for (const category of categories) {
+                const row = el('tr');
+                const name = el('td', 'le-products-collection-name', category.title);
+                let publicPath = category.id;
+                try {
+                    const pathname = category.href ? new URL(category.href, window.location.href).pathname : '';
+                    const shopPath = pathname.match(/\/shop(?:\/|$).*/)?.[0];
+                    if (shopPath) publicPath = shopPath.replace(/^\/+|\/+$/g, '');
+                } catch { /* the stable collection address is still available below */ }
+                const address = el('td', 'le-products-collection-address', `/${String(publicPath).replace(/^\/+|\/+$/g, '')}/`);
+                const actions = el('td', 'le-table-actions');
+                const rename = el('button', 'le-link-btn', 'Rename');
+                rename.type = 'button';
+                rename.setAttribute('aria-label', `Rename ${category.title}`);
+                rename.addEventListener('click', () => {
+                    if (grid?.isChanged?.()) {
+                        void askTo({ title: 'Save your changes first?', subtitle: 'Save the product changes in this grid before renaming a collection.', yes: 'Save changes', no: 'Keep editing', danger: false }).then((yes) => { if (yes) void grid.saveNow(); });
+                        return;
+                    }
+                    const input = el('input', 'le-input le-products-collection-edit');
+                    input.value = category.title;
+                    input.maxLength = 120;
+                    input.setAttribute('aria-label', `New name for ${category.title}`);
+                    name.replaceChildren(input);
+                    const save = el('button', 'le-link-btn', 'Save');
+                    save.type = 'button';
+                    save.addEventListener('click', async () => {
+                        const title = input.value.trim();
+                        if (!title) { notify('Enter a collection name.'); input.focus(); return; }
+                        if (title === category.title) { renderCollectionManager(grid, manager); return; }
+                        try {
+                            if (category.made) {
+                                const next = (builder.made ?? []).map((page) => page.id === category.id ? { ...page, title } : page);
+                                await saveSetting(builder.pagesKey, JSON.stringify(next), `the ${title} collection name`);
+                                builder.made = next;
+                            } else {
+                                if (!builder.pageSlugsKey) throw new Error('Collection addresses cannot be updated on this page.');
+                                const previous = builder.pageSlugs?.[category.id];
+                                const currentId = previous?.to ?? category.id;
+                                const occupied = (builder.taken ?? []).filter((id) => id !== category.id && id !== currentId);
+                                const address = renamedPageAddress(category.id, title, occupied)
+                                    ?? (currentId !== category.id ? { to: currentId } : renamedPageAddress(category.id, `${title} collection`, occupied));
+                                if (!address) throw new Error('That collection name cannot be used as an address.');
+                                const nextId = address.to;
+                                const changes = { ...(builder.pageSlugs ?? {}), [category.id]: { to: nextId, title } };
+                                await saveSetting(builder.pageSlugsKey, JSON.stringify(changes), `the ${title} collection name and address`);
+                                builder.pageSlugs = changes;
+                            }
+                            savedTogether([category.made ? builder.pagesKey : builder.pageSlugsKey], 'Collection');
+                            sessionStorage.setItem('tb_editing', '1');
+                            reloadWithToast(`Collection renamed to ${title}. Its old address will keep working.`);
+                        } catch (error) { notify(error?.message || 'The collection name could not be saved.'); }
+                    });
+                    const cancel = el('button', 'le-link-btn', 'Cancel');
+                    cancel.type = 'button';
+                    cancel.addEventListener('click', () => renderCollectionManager(grid, manager));
+                    actions.replaceChildren(save, cancel);
+                    input.addEventListener('keydown', (event) => { if (event.key === 'Enter') save.click(); if (event.key === 'Escape') cancel.click(); });
+                    input.focus(); input.select();
+                });
+                const remove = el('button', 'le-btn-danger', 'Delete');
+                remove.type = 'button';
+                remove.setAttribute('aria-label', `Delete ${category.title}`);
+                remove.addEventListener('click', async () => {
+                    if (!await askTo({ title: `Delete “${category.title}”?`, subtitle: 'Products stay in your shop, but leave this collection. The collection page and its links will be removed when you publish.', yes: 'Delete collection', no: 'Keep collection' })) return;
+                    try {
+                        await deletePage({ page: { id: category.id, title: category.title }, builder, save: saveSetting });
+                        if (category.productsKey) await saveSetting(category.productsKey, '[]', `products in ${category.title}`);
+                        if (!category.made && builder.pageSlugs?.[category.id] && builder.pageSlugsKey) {
+                            const changes = { ...builder.pageSlugs };
+                            delete changes[category.id];
+                            await saveSetting(builder.pageSlugsKey, Object.keys(changes).length ? JSON.stringify(changes) : '', `the address for ${category.title}`);
+                            builder.pageSlugs = changes;
+                        }
+                        savedTogether([category.made ? builder.pagesKey : builder.removedKey, category.productsKey, (!category.made && builder.pageSlugsKey) ? builder.pageSlugsKey : null].filter(Boolean), 'Collection');
+                        sessionStorage.setItem('tb_editing', '1');
+                        reloadWithToast(`“${category.title}” deleted. Its products are still in your shop.`);
+                    } catch (error) { notify(error?.message || 'The collection could not be deleted.'); }
+                });
+                actions.append(rename, remove);
+                row.append(name, address, actions);
+                tbody.append(row);
+            }
+        };
+
         const editProducts = async ({ pressed = null, productId = null } = {}) => {
             current = { kind: 'products' };
             const opened = current;
@@ -7379,6 +7486,8 @@ const bootLiveEdit = () => {
 
             const hint = el('p', 'le-hint', 'Edit products and sizes below. Save changes to update your shop, cards and checkout.');
             const tools = el('div', 'le-row le-products-tools');
+            const collectionsManager = el('div', 'le-products-collection-manager');
+            collectionsManager.hidden = true;
             const columnsButton = el('button', 'le-chip-btn le-products-columns-btn', 'Columns');
             columnsButton.type = 'button';
             columnsButton.setAttribute('aria-expanded', 'false');
@@ -7411,6 +7520,20 @@ const bootLiveEdit = () => {
                 columnsButton.setAttribute('aria-expanded', String(!columnsMenu.hidden));
             });
             tools.append(columnsButton);
+            const manage = el('button', 'le-chip-btn le-products-manage-collections', 'Manage collections');
+            manage.type = 'button';
+            manage.setAttribute('aria-expanded', 'false');
+            manage.addEventListener('click', () => {
+                if (grid.isChanged()) {
+                    void askTo({ title: 'Save your changes first?', subtitle: 'Save the product changes in this grid before managing collections.', yes: 'Save changes', no: 'Keep editing', danger: false }).then((yes) => { if (yes) void grid.saveNow(); });
+                    return;
+                }
+                collectionsManager.hidden = !collectionsManager.hidden;
+                manage.setAttribute('aria-expanded', String(!collectionsManager.hidden));
+                manage.textContent = collectionsManager.hidden ? 'Manage collections' : 'Hide collections';
+                if (!collectionsManager.hidden) renderCollectionManager(grid, collectionsManager);
+            });
+            tools.append(manage);
             if (canMake) {
                 const make = el('button', 'le-chip-btn le-products-new-collection', '+ New collection');
                 make.type = 'button';
@@ -7715,7 +7838,7 @@ const bootLiveEdit = () => {
             const after = el('p', 'le-hint le-sale-after', stock
                 ? 'Changes are a draft until you press Publish, and Undo takes them all back. Stock is saved as soon as you press Save changes: it is not a draft, so Publish and Undo do not change it. Leave Stock empty if you do not count it.'
                 : 'Changes are a draft until you press Publish, and Undo takes them all back.');
-            drawerFields.replaceChildren(hint, tools, columnsMenu, grid, after);
+            drawerFields.replaceChildren(hint, tools, columnsMenu, collectionsManager, grid, after);
             if (picked >= 0) grid.querySelector('tr.is-picked')?.scrollIntoView?.({ block: 'nearest' });
         };
 
