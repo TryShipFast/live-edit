@@ -44,6 +44,7 @@ describe('a product page, read for the grid', () => {
         expect(read.price).toMatchObject({ words: '₦74,950', key: 'setting:tpl:kemi.price' });
         expect(read.sku).toMatchObject({ words: 'OYK-1003', key: 'setting:tpl:kemi.sku' });
         expect(read.photo).toBe('https://shop.test/edit/assets/kemi.jpg');
+        expect(read.sizes[0].labelPart).toMatchObject({ words: '4–5 years', key: 'setting:tpl:kemi.n1' });
         expect(read.sizes.map((size) => [size.label, size.price.words, size.sku.words])).toEqual([
             ['4–5 years', '₦74,950', 'OYK-1003-4-5Y'],
             ['5–6 years', '₦79,950', 'OYK-1003-5-6Y'],
@@ -102,6 +103,7 @@ describe('the grid', () => {
         cells[0][COL.price] = '69950';
         cells[0][COL.sku] = 'OYK-2000';
         cells[1][COL.sku] = 'OYK-2000-4-5Y';
+        cells[1][COL.name] = '4–6 years';
         cells[0][COL.collections] = 'shop/girls|shop/party';
         cells[0][COL.featured] = '1';
         const plan = productsPlan(list, rows, cells, { collections: choosable, featured });
@@ -109,6 +111,7 @@ describe('the grid', () => {
         expect(plan.writes.map(({ key, value }) => [key, value])).toEqual([
             ['setting:tpl:kemi.price', '₦69,950'],
             ['setting:tpl:kemi.sku', 'OYK-2000'],
+            ['setting:tpl:kemi.n1', '4–6 years'],
             ['setting:tpl:kemi.s1', 'OYK-2000-4-5Y'],
         ]);
         expect(plan.lists).toEqual([

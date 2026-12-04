@@ -761,6 +761,28 @@ export const renderShopPanel = ({
         return wrap;
     }
 
+    /* Shared by the Shop form and Ask AI, so both use import validation and the same catalogue/category writes. */
+    async function addProduct({ name, price, sku = '', collections = [], photo = null } = {}) {
+        if (!catalogue?.key) throw new Error('This website has no product catalogue.');
+        let known = [];
+        try { known = await knownSkus(); } catch { known = []; }
+        const chosen = (collections ?? []).map((value) => categories.find((category) => category.id === value || category.title === value)?.title).filter(Boolean);
+        if (chosen.length !== (collections ?? []).length) throw new Error('Choose a collection from this shop.');
+        const checked = readRows([['name', 'price', 'sku', 'categories'], [String(name ?? ''), String(price ?? ''), String(sku ?? '').trim(), chosen.join('|')]], {
+            categories, likes: catalogue.likes, catalogue: own, taken, products: designed, known,
+        });
+        if (checked.problems.length) throw new Error(checked.problems[0].says.replace(/^Row 2(?: \([^)]*\))?: /, '').replace(/^./, (c) => c.toUpperCase()));
+        const product = checked.ready[0];
+        if (photo) product.photo = await upload(photo);
+        await save(catalogue.key, JSON.stringify([...own, product]));
+        for (const category of categories) {
+            const parent = categories.some((other) => other !== category && String(other.id).startsWith(`${category.id}/`));
+            if (!category.productsKey || !Array.isArray(category.has) || category.has.includes(product.id)) continue;
+            if (product.categories.includes(category.id) || parent) await save(category.productsKey, JSON.stringify([...category.has, product.id]));
+        }
+        return product;
+    }
+
     /* Add a product: a name, a price, a photo and its categories. Checked and saved as one row of an import. */
     function addProductForm() {
         const form = el('form', 'le-shop-new-product');
@@ -822,27 +844,10 @@ export const renderShopPanel = ({
         form.addEventListener('submit', async (event) => {
             event.preventDefault();
             const chosen = ticks.filter((t) => t.checked).map((t) => t.value);
-            let known = [];
-            try { known = await knownSkus(); } catch { known = []; }
-            const checked = readRows([['name', 'price', 'sku', 'categories'], [name.value, price.value, sku.value.trim(), chosen.join('|')]], {
-                categories, likes: catalogue.likes, catalogue: own, taken, products: designed, known,
-            });
-            if (checked.problems.length) {
-                notify(checked.problems[0].says.replace(/^Row 2(?: \([^)]*\))?: /, '').replace(/^./, (c) => c.toUpperCase()));
-                return;
-            }
             go.disabled = true;
             go.textContent = 'Adding…';
             try {
-                const product = checked.ready[0];
-                const file = photo;
-                if (file) product.photo = await upload(file);
-                await save(catalogue.key, JSON.stringify([...own, product]));
-                for (const category of categories) {
-                    const parent = categories.some((other) => other !== category && String(other.id).startsWith(`${category.id}/`));
-                    if (!category.productsKey || !Array.isArray(category.has) || category.has.includes(product.id)) continue;
-                    if (product.categories.includes(category.id) || parent) await save(category.productsKey, JSON.stringify([...category.has, product.id]));
-                }
+                const product = await addProduct({ name: name.value, price: price.value, sku: sku.value.trim(), collections: chosen, photo });
                 done?.(`${product.name} is added. Press Edit beside it to add its description and more photos.`);
             } catch (error) {
                 notify(error.message);
@@ -871,5 +876,5 @@ export const renderShopPanel = ({
         }
     }
 
-    return { inputs };
+    return { inputs, addProduct };
 };

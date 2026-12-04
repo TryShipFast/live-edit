@@ -570,7 +570,7 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-products-columns .le-check.is-off { color: var(--le-muted); }
 .le-products-columns .le-check .le-hint { flex-basis: 100%; margin: 0 0 0 24px; }
 /* a spreadsheet's width: the product's name whole, the grid scrolling sideways in its own box where the drawer is narrower */
-.le-products-grid .le-figures { table-layout: fixed; min-width: 840px; }
+.le-products-grid .le-figures { table-layout: fixed; min-width: 920px; }
 .le-products-grid .le-figures thead th { min-width: 0; }
 .le-products-grid .le-figures .le-col-tick { position: static; }
 .le-products-grid .le-figures tr > .le-col-read:nth-child(2) { position: static; }
@@ -581,6 +581,7 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-products-grid .le-figures tr > :nth-child(5) { width: 160px; }
 .le-products-grid .le-figures tr > :nth-child(6) { width: 76px; }
 .le-products-grid .le-figures tr > :nth-child(7) { width: 80px; }
+.le-products-grid .le-figures tr > :nth-child(8) { width: 128px; }
 .le-products-grid .le-figures-cell { min-width: 0; padding: 9px 8px; }
 .le-products-grid .le-figures-head { white-space: normal; padding: 9px 8px; }
 /* never greyed as an unticked sale's row is: Featured is not the sale's tick */
@@ -589,6 +590,7 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-products-grid tr.is-size > td:nth-child(2) .le-figures-read { padding-left: 22px; color: var(--le-body); font-size: 13px; }
 .le-products-grid tr.is-size > td { background: var(--le-tint); }
 .le-product-photo { display: block; padding: 6px; }
+.le-product-option-action { min-height: 36px; white-space: nowrap; }
 .le-product-photo img { display: block; width: 44px; height: 44px; object-fit: cover; border-radius: 6px; }
 .le-product-collections-toggle { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; min-height: 44px; border: 0; background: transparent; padding: 6px 8px; font: inherit; font-size: 13px; color: var(--le-ink); text-align: left; cursor: pointer; }
 .le-product-collections-toggle:hover { background: #f2f6ff; }

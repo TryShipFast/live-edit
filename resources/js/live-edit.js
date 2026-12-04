@@ -7287,7 +7287,10 @@ const bootLiveEdit = () => {
                 name: put(product.read.name),
                 price: put(product.read.price),
                 sku: put(product.read.sku),
-                sizes: product.read.sizes.map((size) => ({ ...size, price: put(size.price), sku: put(size.sku) })),
+                sizes: product.read.sizes.map((size) => {
+                    const labelPart = put(size.labelPart);
+                    return { ...size, label: labelPart?.words ?? size.label, labelPart, price: put(size.price), sku: put(size.sku) };
+                }),
             } }])));
         };
         /** A new collection, made like the shop's own (pages.js renderNewCategory), asked first if the grid holds changes. */
@@ -7404,9 +7407,12 @@ const bootLiveEdit = () => {
 
             const wordOf = (row, column) => {
                 const read = products[row.p].read;
-                const owner = row.kind === 'size' ? read.sizes[row.s] : read;
+                if (row.kind === 'size') {
+                    const size = read.sizes[row.s];
+                    return column === 'name' ? size.labelPart : size[column] ?? null;
+                }
 
-                return owner?.[column] ?? null;
+                return read?.[column] ?? null;
             };
             // An SKU another row has: red, said in the cell, never refused (Shopify lets one repeat).
             const markShared = (table) => {
@@ -7451,7 +7457,7 @@ const bootLiveEdit = () => {
                     const product = products[row.p];
                     if (row.kind === 'size') {
                         if ([COL.photo, COL.collections, COL.featured].includes(c)) return 'blank';
-                        if (c === COL.name) return 'read';
+                        if (c === COL.name && !product.read.sizes[row.s].labelPart?.key) return 'read';
                         if (c === COL.stock) return stock && stockOfSize(product, product.read.sizes[row.s], stock) ? null : 'blank';
                     } else if (c === COL.stock) {
                         return stock && stockFor(product, stock).own && !product.read.sizes.length ? null : 'blank';
@@ -7467,8 +7473,45 @@ const bootLiveEdit = () => {
                 },
                 renderCell: (r, c, value) => {
                     const row = rows[r];
-                    if (row.kind !== 'product') return null;
                     const product = products[row.p];
+                    if (c === COL.options) {
+                        const control = el('button', 'le-chip-btn le-product-option-action');
+                        control.type = 'button';
+                        const size = row.kind === 'size' ? product.read.sizes[row.s] : null;
+                        const listKey = size?.listKey || product.read.sizes.find((one) => one.listKey)?.listKey;
+                        const itemId = size?.itemId || null;
+                        control.textContent = row.kind === 'product' ? 'Add option' : 'Remove';
+                        control.disabled = !listKey || (row.kind === 'size' && !itemId);
+                        control.setAttribute('aria-label', row.kind === 'product' ? `Add an option to ${product.name}` : `Remove ${size?.label ?? 'option'} from ${product.name}`);
+                        control.title = control.disabled ? 'This product page has no editable options list.' : control.getAttribute('aria-label');
+                        control.addEventListener('click', async () => {
+                            if (grid.isChanged()) {
+                                const leave = await askTo({ title: 'Leave without saving?', subtitle: 'Your changes in this grid are not saved yet.', yes: 'Leave', no: 'Keep editing' });
+                                if (!leave) return;
+                            }
+                            // The grid reads each product from its own page. The list editor acts on the page in the
+                            // browser, so visit that product first when this row belongs to another page.
+                            const productUrl = new URL(product.href, window.location.href);
+                            if (productUrl.pathname !== window.location.pathname) {
+                                try {
+                                    sessionStorage.setItem('le-product-option-action', JSON.stringify({
+                                        phase: 'edit', key: listKey,
+                                        action: row.kind === 'product' ? 'add' : 'remove',
+                                        ...(itemId ? { item_id: itemId } : {}), returnHref: window.location.href,
+                                    }));
+                                    sessionStorage.setItem('tb_editing', '1');
+                                } catch { /* this browser keeps the current page */ }
+                                window.location.href = product.href;
+                                return;
+                            }
+                            const result = await chatAct({ type: 'list', key: listKey, action: row.kind === 'product' ? 'add' : 'remove', ...(itemId ? { item_id: itemId } : {}) });
+                            if (!result?.ok) { ui.toast(result?.error || 'That option could not be changed.'); return; }
+                            reloadWithToast(row.kind === 'product' ? `An option was added to ${product.name}. Edit its name, price and SKU in this grid.` : `An option was removed from ${product.name}.`);
+                        });
+
+                        return control;
+                    }
+                    if (row.kind !== 'product') return null;
                     if (c === COL.photo) {
                         if (!value) return null;
                         // its photos are changed on its page, where they are: the photo opens it
@@ -10255,6 +10298,18 @@ const bootLiveEdit = () => {
 
                     return pressSave();
                 }
+                if (action.type === 'product_add') {
+                    if (!window.liveEditPages?.catalogue) return { ok: false, error: 'This website has no product catalogue.' };
+                    try {
+                        const shopPanel = renderShop();
+                        if (typeof shopPanel?.addProduct !== 'function') return { ok: false, error: 'Products cannot be added on this website.' };
+                        const product = await shopPanel.addProduct(action);
+                        reloadWithToast(`${product.name} is added. Its photo can be uploaded later.`);
+                        return { ok: true, reload: true };
+                    } catch (error) {
+                        return { ok: false, error: error.message || 'That product could not be added.' };
+                    }
+                }
                 if (action.type === 'shop_term') {
                     /*
                      * A shop's term (a delivery price, free delivery over, the code on offer, WhatsApp for orders) saved
@@ -10831,6 +10886,24 @@ const bootLiveEdit = () => {
                         const way = action.action.slice(5);
                         button = buttons.find((b) => b.dataset.act === 'move' && b.dataset.direction === way);
                     }
+                    // Product pages can draw their options list inside a custom buy box whose panel does not expose
+                    // the generic list buttons. Keep the same saved order format and confirmation as the regular list.
+                    const productOptions = Boolean(list.closest('[data-kit-product]') && list.querySelector('[data-kit-variant]'));
+                    const optionIds = () => [...list.children].filter((child) => child.dataset.editItem).map((child) => child.dataset.editItem);
+                    if (!button && productOptions && action.action === 'add') {
+                        const ids = optionIds();
+                        const maximum = parseInt(list.dataset.editListMax ?? '', 10);
+                        if (Number.isFinite(maximum) && maximum > 0 && ids.length >= maximum) return { ok: false, error: 'This product already has the maximum number of options.' };
+                        ids.push(`n${Date.now().toString(36)}`);
+                        try { await saveListOrder(list, ids); } catch (error) { return { ok: false, error: error.message || 'That option could not be added.' }; }
+                        return { ok: true };
+                    }
+                    if (!button && productOptions && action.action === 'remove' && item) {
+                        if (optionIds().length <= 1) return { ok: false, error: 'A product needs at least one option.' };
+                        if (!await askTo({ title: 'Remove this option?', subtitle: 'Undo brings it back.', yes: 'Remove option', no: 'Keep it' })) return { ok: false, kept: true, error: 'Kept as it was.' };
+                        try { await saveListOrder(list, optionIds().filter((id) => id !== item.dataset.editItem)); } catch (error) { return { ok: false, error: error.message || 'That option could not be removed.' }; }
+                        return { ok: true };
+                    }
                     if (!button && (action.action === 'move_up' || action.action === 'move_down')) {
                         const order = [...list.children].filter((child) => child.dataset.editItem).map((child) => child.dataset.editItem);
                         const want = order[order.indexOf(action.item_id) + (action.action === 'move_up' ? -1 : 1)];
@@ -10857,13 +10930,22 @@ const bootLiveEdit = () => {
                      * (one turn, so the chat's one Undo takes back the new item and its words together; new-item-words.js).
                      */
                     const words = Array.isArray(action.words) ? action.words : [];
-                    if (done !== false && done !== 'kept' && done !== 'held' && ['add', 'duplicate'].includes(action.action) && words.some((one) => typeof one === 'string' && one.trim() !== '')) {
+                    if (done !== false && done !== 'kept' && done !== 'held' && ['add', 'duplicate'].includes(action.action)
+                        && (words.some((one) => typeof one === 'string' && one.trim() !== '') || (action.clear ?? []).length)) {
                         await settled();
                         const made = newItemIn(document.querySelector(`[data-edit-list="${CSS.escape(action.key)}"]`), had);
                         if (!made) return { ok: false, error: 'The new item was added, but its words could not be filled in. Tell me what it should say.' };
                         for (const { key, value } of wordsForNewItem(made, words)) {
                             const filled = await chatAct({ type: 'field', kind: 'text', key, value });
                             if (!filled?.ok) return filled ?? { ok: false, error: 'That could not be saved.' };
+                        }
+                        const editableParts = [...made.querySelectorAll('[data-edit^="setting:"]')]
+                            .filter((part) => part.closest('[data-edit-item]') === made && !part.querySelector('[data-edit^="setting:"]'));
+                        for (const index of (action.clear ?? [])) {
+                            const key = editableParts[index]?.getAttribute('data-edit')?.slice('setting:'.length);
+                            if (!key) continue;
+                            const cleared = await chatAct({ type: 'field', kind: 'text', key, value: '' });
+                            if (!cleared?.ok) return cleared ?? { ok: false, error: 'That could not be saved.' };
                         }
                     }
                     if (done === false && listRefusal?.sectionLocked) return { ok: false, locked: heldBySomeoneElse(target) ?? { label: 'that part', name: 'A teammate' } };
@@ -12073,6 +12155,37 @@ const bootLiveEdit = () => {
                     window.setTimeout(() => openFormBuilder(form), 250);
                 }
             }
+        }
+        let productOptionAction = null;
+        try { productOptionAction = JSON.parse(sessionStorage.getItem('le-product-option-action') ?? 'null'); } catch { /* ignore an incomplete handoff */ }
+        if (productOptionAction?.phase === 'edit') {
+            sessionStorage.removeItem('le-product-option-action');
+            window.setTimeout(async () => {
+                for (let attempt = 0; attempt < 100 && typeof window.__liveEditChat?.act !== 'function'; attempt++) {
+                    await new Promise((resolve) => window.setTimeout(resolve, 100));
+                }
+                const act = window.__liveEditChat?.act;
+                if (typeof act !== 'function') {
+                    ui.toast('The editor is still loading. Open Edit products and try again.');
+                    return;
+                }
+                const result = await act({
+                    type: 'list', key: productOptionAction.key, action: productOptionAction.action,
+                    ...(productOptionAction.item_id ? { item_id: productOptionAction.item_id } : {}),
+                }).catch(() => null);
+                if (!result?.ok) { ui.toast(result?.error || 'That option could not be changed.'); return; }
+                try { sessionStorage.setItem('le-product-option-action', JSON.stringify({ phase: 'return', returnHref: productOptionAction.returnHref })); } catch { /* keep the saved option */ }
+                window.location.href = productOptionAction.returnHref;
+            }, 700);
+        } else if (productOptionAction?.phase === 'return') {
+            sessionStorage.removeItem('le-product-option-action');
+            setEditing(true);
+            showTab('Shop');
+            openDrawer();
+            window.setTimeout(() => {
+                const button = [...drawerFields.querySelectorAll('button')].find((one) => one.textContent.trim() === 'Edit products');
+                button?.click();
+            }, 400);
         }
         if (!detailMode && !directPanelOpen && document.body.classList.contains('editing')) startWalkthrough();
     }

@@ -85,6 +85,9 @@ export const readProduct = (doc, href = '') => {
     };
     const sizes = rows.map(({ row, variant }) => ({
         label: labelOf(row, variant),
+        labelPart: part(variant),
+        itemId: row.getAttribute('data-edit-item') || row.getAttribute('data-item') || null,
+        listKey: row.closest('[data-edit-list]')?.getAttribute('data-edit-list') || null,
         price: part(row.querySelector('[data-kit-price]')),
         sku: part(row.querySelector('[data-kit-sku]')),
     }));
@@ -111,7 +114,7 @@ export const readProduct = (doc, href = '') => {
 export const watchedBy = (doc, read, settings = {}) => {
     if (!read) return {};
     const bare = (key) => String(key ?? '').replace(/^setting:/, '');
-    const keys = [read.name?.key, read.price?.key, read.sku?.key, ...(read.sizes ?? []).flatMap((size) => [size.price?.key, size.sku?.key])];
+    const keys = [read.name?.key, read.price?.key, read.sku?.key, ...(read.sizes ?? []).flatMap((size) => [size.labelPart?.key, size.price?.key, size.sku?.key])];
     const box = doc ? buyBoxIn(doc) : null;
     if (box) {
         const main = doc.querySelector('main') ?? doc.body;
@@ -134,7 +137,7 @@ export const keptRead = (read) => {
     if (!read) return read;
     const bare = ({ words, key }) => ({ node: null, words, key });
 
-    return { ...read, name: bare(read.name), price: bare(read.price), sku: bare(read.sku), sizes: read.sizes.map((size) => ({ label: size.label, price: bare(size.price), sku: bare(size.sku) })) };
+    return { ...read, name: bare(read.name), price: bare(read.price), sku: bare(read.sku), sizes: read.sizes.map((size) => ({ ...size, labelPart: bare(size.labelPart), price: bare(size.price), sku: bare(size.sku) })) };
 };
 
 /* ---------------------------------------------------------------- the grid ----------------------------------------- */
@@ -147,6 +150,7 @@ export const COLUMNS = [
     { id: 'collections', head: 'Collections', kind: 'read' },
     { id: 'featured', head: 'Featured', kind: 'tick' },
     { id: 'stock', head: 'Stock', kind: 'count' },
+    { id: 'options', head: 'Options', kind: 'read', always: true },
 ];
 export const COL = Object.fromEntries(COLUMNS.map((column, i) => [column.id, i]));
 
@@ -287,6 +291,9 @@ export const productsPlan = (products, rows, cells, { collections = [], featured
         if (row.kind === 'size') {
             const size = read.sizes[row.s];
             const label = `${product.name}, ${size.label}`;
+            const variantName = String(typed[COL.name] ?? '').trim();
+            if (!variantName && size.labelPart?.key) refused.push(`A size of ${product.name} needs a name.`);
+            else put(size.labelPart, variantName, product.name, `the name of ${size.label}`);
             const price = String(typed[COL.price] ?? '').trim();
             if (price !== size.price.words) {
                 const written = priceAsWritten(price, size.price.words || read.price.words);
