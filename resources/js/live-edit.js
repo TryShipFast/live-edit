@@ -57,7 +57,7 @@ import { addressFromTheRoot } from './site-address.js';
 import { biggestThatFits, howMuchSurvives, inSourcePixels, movedWithin, whatIsThereNow } from './fitting.js';
 import { attrsWorthSending, creditWorthSending } from './only-what-changed.js';
 import { confirm as confirmChange, expectChange, takeExpected } from './verify.js';
-import { apiRequestFor, attributeOf, backgroundImageOf, classListWith, declaredStyleProps, displayedValue, iconNamesIn, isJsonResponse, looksLikeAPicture, orderedIcons, ownTextOf, parseEditKey, requestInit, stylePropsFor, interactiveTarget, nameOfControl, givesUpAfter, ranOutOfTime, WAITS_AT_MOST, wordsEditedElsewhere, PUTS_BACK, worthReverting, shownWords, heardNotSeen } from './support.js';
+import { apiRequestFor, attributeOf, backgroundImageOf, classListWith, declaredStyleProps, displayedValue, iconNamesIn, isJsonResponse, looksLikeAPicture, orderedIcons, ownTextOf, parseEditKey, requestInit, stylePropsFor, interactiveTarget, nameOfControl, givesUpAfter, ranOutOfTime, WAITS_AT_MOST, wordsEditedElsewhere, PUTS_BACK, worthReverting, shownWords, heardNotSeen, styledWordsIn } from './support.js';
 
 /**
  * "Keep all of it", as distinct from "no choice was made".
@@ -3337,6 +3337,16 @@ const bootLiveEdit = () => {
                             }),
                         });
                     }
+                } else if (current.kind === 'headline') {
+                    // a heading's parts, each written under its own key (editHeadline); its style, when changed, below
+                    const wrote = await current.saveWords();
+                    if (!wrote && !current.dirty) {
+                        restoreButton();
+                        closeDrawer(true);
+
+                        return { ok: true, unchanged: true };
+                    }
+                    current.dirty = false;
                 } else if (current.kind === 'item-words') {
                     // a card's words, all typed in one panel, saved by its one Save
                     if (!await current.saveWords()) {
@@ -4259,6 +4269,14 @@ const bootLiveEdit = () => {
 
                 return;
             }
+            // A heading with styled words in it opens whole, every part in one panel (editHeadline). Ask AI changes
+            // each part by its own key, so it still asks for the words alone (asWords).
+            const headline = asWords ? null : headlineOf(element);
+            if (headline) {
+                editHeadline(headline, element);
+
+                return;
+            }
             const { kind, key, parts: rest } = parseEditKey(element.dataset.edit);
             drawerFields.replaceChildren();
             drawerDelete.classList.add('le-hidden');
@@ -4475,6 +4493,121 @@ const bootLiveEdit = () => {
                 drawerFields.prepend(moveRow);
             }
             finishPanel(element, { linkElement });
+        };
+
+        /*
+         * A heading with styled words in it, all in one panel (first-time owner walk on Maren Salon, 4 Dec 2026).
+         *
+         * "Hair you can wear on a <em>Tuesday.</em>" is two parts, each saved under its own key. Each used to open on
+         * its own: a press on "Tuesday." opened that word alone, and a new headline typed there read "Hair you can
+         * wear on a Hair that suits your Tuesday."; a press on "Hair" opened "Text around formatted words" with a note
+         * not to type the styled word. A novice wants to rewrite the heading. So either press opens the whole of it:
+         * a box per part in reading order, the styled part named as such, the page following as they type, and one
+         * Save changes that writes each part that changed under its own key.
+         *
+         * Only this shape: every child holding words is a plain part of its own with no words in further markup (a
+         * flourish drawn beside them is fine). A heading inside a link, a rich field, a price, a sale line or a part
+         * from a link keeps its own panel, as does anything inside a card (the card's panel holds its words).
+         */
+        const plainWords = (node) => {
+            if (!String(node?.dataset?.edit ?? '').startsWith('setting:')) return false;
+            const { parts } = parseEditKey(node.dataset.edit);
+            if ((window.liveEditRich?.settings ?? []).includes(parts[0])) return false;
+
+            return node.dataset.editAs !== 'icon'
+                && !node.hasAttribute('data-kit-price')
+                && !node.hasAttribute('data-code')
+                && !fromTheLink(node)
+                && !heardNotSeen(node);
+        };
+        const styledPartsOf = (outer) => (outer.closest('a[href], button, [data-kit-sale]') || cardOf(outer) ? [] : styledWordsIn(outer, plainWords));
+        const headlineOf = (element) => {
+            if (styledPartsOf(element).length) return element;
+            const outer = element.parentElement?.closest('[data-edit^="setting:"]');
+
+            return outer && styledPartsOf(outer).includes(element) ? outer : null;
+        };
+
+        const editHeadline = (outer, pressed = outer) => {
+            const styled = styledPartsOf(outer);
+            current = { kind: 'headline' };
+            drawerTitle.textContent = outer.dataset.editLabel ?? describeElement(outer);
+            drawerDelete.classList.add('le-hidden');
+            drawerFields.replaceChildren();
+
+            const wordsOf = (node) => shownWords(node, displayedValue({ editValue: node.dataset.editValue, ownText: ownTextOf(node), fullText: node.textContent }));
+            const runs = [...outer.childNodes].filter((node) => node.nodeType === 3 && node.textContent.trim() !== '');
+            const firstStyled = [...outer.childNodes].indexOf(styled[0]);
+            const lastStyled = [...outer.childNodes].indexOf(styled[styled.length - 1]);
+            const runAt = (run) => [...outer.childNodes].indexOf(run);
+            const around = runs.some((run) => runAt(run) < firstStyled) && runs.some((run) => runAt(run) > lastStyled);
+            const outerFirst = runs.length > 0 && (around || runs.every((run) => runAt(run) < firstStyled));
+
+            const hint = document.createElement('p');
+            hint.className = 'le-hint';
+            hint.textContent = styled.length === 1
+                ? 'Change any part, then Save changes. The highlighted words keep their own style.'
+                : 'Change any part, then Save changes. Each highlighted part keeps its own style.';
+            drawerFields.append(hint);
+
+            const field = (node, label, preview) => {
+                const was = wordsOf(node);
+                const wrap = document.createElement('label');
+                wrap.className = 'le-field';
+                wrap.append(label);
+                const box = document.createElement('textarea');
+                // le-item-word: the same box as a card's words (one Save for all of them)
+                box.className = 'le-input le-textarea le-item-word';
+                box.rows = was.length > 60 ? 3 : 1;
+                box.value = was;
+                box.addEventListener('input', () => {
+                    preview?.(box.value);
+                    if (current) current.dirty = true;
+                });
+                wrap.append(box);
+
+                return { node, key: parseEditKey(node.dataset.edit).key, was, box, wrap };
+            };
+
+            // The page follows as it is typed where that is plain: a part's own words, or the heading's one run.
+            const puttingBack = [];
+            const previewRun = runs.length === 1 ? runs[0] : null;
+            const runBefore = previewRun?.nodeValue ?? '';
+            // the spaces at its edges belong to the layout (a space before the styled word), never to what is typed
+            const [, lead = '', , trail = ''] = runBefore.match(/^(\s*)([\s\S]*?)(\s*)$/) ?? [];
+            const ownField = runs.length > 0 ? field(outer, around ? 'Words around the highlighted ones' : 'Words', previewRun ? (value) => {
+                previewRun.nodeValue = `${lead}${value}${trail}`;
+            } : null) : null;
+            if (previewRun) puttingBack.push(() => { previewRun.nodeValue = runBefore; });
+            const styledFields = styled.map((node, index) => {
+                const plain = node.children.length === 0;
+                const before = node.textContent;
+                if (plain) puttingBack.push(() => { if (node.isConnected) node.textContent = before; });
+
+                return field(node, styled.length === 1 ? 'Highlighted words' : `Highlighted words ${index + 1}`, plain ? (value) => { node.textContent = value; } : null);
+            });
+            const fields = outerFirst ? [ownField, ...styledFields] : [...styledFields, ownField];
+            const inOrder = fields.filter(Boolean);
+            inOrder.forEach((one) => drawerFields.append(one.wrap));
+            current.restore = () => puttingBack.forEach((put) => put());
+
+            current.saveWords = async () => {
+                const changed = inOrder.filter((one) => one.box.value !== one.was);
+                for (const one of changed) {
+                    await request('/live-edit/setting', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ key: one.key, value: one.box.value, locale: window.liveEditLocale }),
+                    });
+                    one.was = one.box.value;
+                }
+
+                return changed.length > 0;
+            };
+
+            finishPanel(outer);
+            const first = inOrder.find((one) => one.node === pressed) ?? inOrder[0];
+            first?.box.focus();
         };
 
         /*

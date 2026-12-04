@@ -639,6 +639,25 @@ export const worthReverting = (prop, value, stored = {}) => {
  * Naming them removes the reason to retype anything. Long ones are shortened,
  * because this goes in a hint and a hint is not a place to reprint a sentence.
  */
+/**
+ * The styled parts of a heading that opens whole (live-edit.js editHeadline): "Hair you can wear on a
+ * <em>Tuesday.</em>", where the heading and its styled word are each a part of their own. Every child holding
+ * words must be such a part (`isPart`) with no words in further markup of its own (a flourish drawn beside them
+ * is fine) and none is a link or a button. Anything else (the lines an animation wraps a heading in, a link inside it) is
+ * not this shape: [].
+ */
+export const styledWordsIn = (outer, isPart) => {
+    if (!outer || !isPart(outer)) return [];
+    const holders = [...outer.children].filter((child) => child.textContent.trim() !== '');
+    const wordsBelow = (node) => [...node.children].some((child) => child.textContent.trim() !== '');
+    // a link or a button in the sentence is not a styled part: its panel says where it goes ("Prices are from.
+    // <a>Booking policies</a>" lost its address when the sentence opened whole)
+    const linkLike = (node) => node.matches('a[href], button') || node.hasAttribute('data-edit-href') || Boolean(node.querySelector('a[href], button'));
+    if (!holders.length || !holders.every((child) => isPart(child) && !wordsBelow(child) && !linkLike(child))) return [];
+
+    return holders;
+};
+
 export const wordsEditedElsewhere = (element, longest = 24) =>
     [...(element?.children ?? [])]
         .map((child) => (child.textContent ?? '').replace(/\s+/g, ' ').trim())

@@ -1,5 +1,17 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.42 (4 Dec 2026)
+
+A heading with styled words in it opens whole (a first-time owner's walk on Maren Salon: a press on "Tuesday." in
+"Hair you can wear on a *Tuesday.*" opened that word alone, and a new headline typed there read "Hair you can wear on
+a Hair that suits your Tuesday."):
+- A press on any part of it opens one panel: a box per part in reading order ("Words", "Highlighted words"), the page
+  following as they are typed, and one Save changes that writes each part that changed. The box pressed is focused.
+- The heading's style, Delete and section controls are where they were. Discard puts every part back.
+- Ask AI still changes each part by its own key, as before.
+- Only that shape: a heading whose words sit in further markup (lines an animation made, a link), a rich field, a
+  price, a sale line, a part from a link or a heading inside a card keeps its own panel.
+
 ## 0.23.41 (4 Dec 2026)
 
 The editor says the same thing everywhere (a first-time owner's walk on Maren Salon):
