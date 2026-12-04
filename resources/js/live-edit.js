@@ -3477,11 +3477,19 @@ const bootLiveEdit = () => {
                     }
                 }
                 if (current.styleKey) {
+                    const styleProps = {
+                        ...(window.liveEditStyles?.[current.styleKey] ?? {}),
+                        ...collectStyleProps(),
+                    };
                     await request('/live-edit/style', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ key: current.styleKey, props: collectStyleProps() }),
+                        body: JSON.stringify({ key: current.styleKey, props: styleProps }),
                     });
+                    window.liveEditStyles = {
+                        ...(window.liveEditStyles ?? {}),
+                        [current.styleKey]: styleProps,
+                    };
                 }
                 await tellTheBuilder(current);
                 const canRefreshDrafts = !window.__liveEditReact

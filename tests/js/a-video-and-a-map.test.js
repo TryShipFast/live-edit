@@ -277,6 +277,11 @@ describe('in the editor', () => {
             input.value = value;
             input.dispatchEvent(new Event('input', { bubbles: true }));
         }
+        const directions = box.querySelector('[data-kit-map-directions]');
+        expect(directions.style.paddingLeft).toBe('20px');
+        expect(directions.style.paddingRight).toBe('20px');
+        expect(directions.style.paddingTop).toBe('12px');
+        expect(directions.style.paddingBottom).toBe('12px');
         expect(await panel.leSave({ address: '' })).toEqual(['Type the address or the name of the place.']);
         expect(await panel.leSave({ address: '  Lekki   Phase 1, Lagos ', words: 'Find us' })).toEqual([]);
         expect(chosen[0]).toMatchObject({

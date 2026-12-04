@@ -335,7 +335,7 @@ export function renderMapPanel({ map, save, done = () => {} }) {
         textColor.append(textInput);
         appearance.append(textColor);
 
-        const addButtonRange = (label, prop, min, max, fallback, cssProperty) => {
+        const addButtonRange = (label, prop, min, max, fallback, cssProperties) => {
             const fieldWrap = make(doc, 'label', 'le-field');
             fieldWrap.append(label);
             const input = make(doc, 'input', 'le-range');
@@ -349,16 +349,18 @@ export function renderMapPanel({ map, save, done = () => {} }) {
             const output = make(doc, 'span', 'le-range-value', `${input.value}px`);
             input.addEventListener('input', () => {
                 output.textContent = `${input.value}px`;
-                directions.style.setProperty(cssProperty, `${input.value}px`, 'important');
+                for (const cssProperty of Array.isArray(cssProperties) ? cssProperties : [cssProperties]) {
+                    directions.style.setProperty(cssProperty, `${input.value}px`, 'important');
+                }
             });
             fieldWrap.append(input, output);
             appearance.append(fieldWrap);
         };
         const computed = getComputedStyle(directions);
-        addButtonRange('Button corner radius', 'radius', 0, 400, Math.min(parseInt(computed.borderRadius, 10) || 0, 400), 'border-radius');
-        addButtonRange('Button horizontal padding', 'paddingX', 0, 400, parseInt(computed.paddingLeft, 10) || 0, 'padding-left');
-        addButtonRange('Button vertical padding', 'paddingY', 0, 400, parseInt(computed.paddingTop, 10) || 0, 'padding-top');
-        addButtonRange('Button text size', 'fontSize', 10, 32, parseInt(computed.fontSize, 10) || 16, 'font-size');
+        addButtonRange('Button corner radius', 'radius', 0, 400, Math.min(parseInt(computed.borderRadius, 10) || 0, 400), ['border-radius']);
+        addButtonRange('Button horizontal padding', 'paddingX', 0, 400, parseInt(computed.paddingLeft, 10) || 0, ['padding-left', 'padding-right']);
+        addButtonRange('Button vertical padding', 'paddingY', 0, 400, parseInt(computed.paddingTop, 10) || 0, ['padding-top', 'padding-bottom']);
+        addButtonRange('Button text size', 'fontSize', 10, 32, parseInt(computed.fontSize, 10) || 16, ['font-size']);
     }
     if (sectionStyleKey) {
         const sectionStyles = window.liveEditStyles?.[sectionStyleKey] || {};
