@@ -615,8 +615,9 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   .le-products-grid .le-figures, .le-products-grid .le-figures tbody { display: block; table-layout: auto; width: 100%; min-width: 0; }
   .le-products-grid .le-figures thead { display: none; }
   .le-products-grid .le-figures tbody > tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 8px; border: 1px solid var(--le-line); border-radius: 12px; margin: 0 0 10px; padding: 12px; background: #fff; box-sizing: border-box; }
-  .le-products-grid .le-figures tbody > tr.is-size { margin: -6px 0 10px 16px; background: var(--le-tint); }
+  .le-products-grid .le-figures tbody > tr.is-size { margin: -6px 0 10px; background: var(--le-tint); }
   .le-products-grid .le-figures tbody > tr > td { display: block; width: auto !important; padding: 0 !important; border: 0 !important; background: transparent !important; }
+  .le-products-grid .le-figures tbody tr td input.le-figures-cell { border: 1px solid var(--le-line); border-radius: 8px; background: #fff; }
   .le-products-grid .le-figures tbody > tr > td.is-blank { display: none; }
   .le-products-grid .le-figures tr > td:nth-child(2), .le-products-grid .le-figures tr > td:nth-child(5) { grid-column: 1 / -1; }
   .le-products-grid .le-figures tr > td .le-figures-th { display: block; font-size: 12px; font-weight: 600; color: var(--le-muted); margin: 0 0 4px; }
@@ -2224,6 +2225,12 @@ export function createChrome() {
     pagesButton.title = 'Your website\'s pages: open, rename, order the menu, add a page';
     pagesButton.hidden = !window.liveEditPages;
 
+    /* The builder needs a route before the first container exists. */
+    const pageBuilderButton = el('button', 'le-bar-btn le-when-roomy', 'Page builder');
+    pageBuilderButton.type = 'button';
+    pageBuilderButton.title = 'Add a container or blocks to this page';
+    pageBuilderButton.hidden = !window.liveEditPages?.library?.length;
+
     /* Adding a section to the page being looked at, beside adding a page: a page
        the design came with takes sections from the library just as a new one does. */
     const sectionsButton = el('button', 'le-bar-btn le-when-roomy', '+ Section');
@@ -2334,6 +2341,7 @@ export function createChrome() {
         el('span', 'le-sep'),
         languagePicker,
         pagesButton,
+        pageBuilderButton,
         sectionsButton,
         formButton,
         brandButton,
@@ -2401,7 +2409,7 @@ export function createChrome() {
     const foldOrder = [
         logout?.node,
         ...hostLinks.map(({ anchor }) => anchor).reverse(),
-        helpButton, searchButton, brandButton, formButton, sectionsButton, previewButton, pagesButton, chatButton,
+        helpButton, searchButton, brandButton, formButton, sectionsButton, pageBuilderButton, previewButton, pagesButton, chatButton,
         localeSelect, languagePicker, changesButton, redoButton,
     ].filter(Boolean);
     const isOut = (node) => Boolean(node?.classList.contains('le-out'));
@@ -2459,6 +2467,7 @@ export function createChrome() {
     const sheetTools = () => sheetEntries([
         { control: redoButton, label: 'Redo', icon: 'redo' },
         { control: pagesButton, label: 'Pages', icon: 'page' },
+        { control: pageBuilderButton, label: 'Page builder', icon: 'section' },
         { control: sectionsButton, label: 'Sections', icon: 'section' },
         { control: formButton, label: 'Add a form', icon: 'form' },
         { control: brandButton, label: 'Brand', icon: 'brand' },
@@ -2938,6 +2947,7 @@ export function createChrome() {
         brandButton,
         searchButton,
         pagesButton,
+        pageBuilderButton,
         sectionsButton,
         formButton,
         sectionInsert,

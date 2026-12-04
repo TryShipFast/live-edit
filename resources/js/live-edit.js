@@ -7318,6 +7318,7 @@ const bootLiveEdit = () => {
             drawerDelete.classList.add('le-hidden');
             const reading = el('p', 'le-hint le-sale-reading', 'Loading your products…');
             reading.setAttribute('role', 'status');
+            drawerFields.scrollTop = 0;
             drawerFields.replaceChildren(reading);
             setTrail(pressed);
             showTab('Edit');
@@ -7364,7 +7365,7 @@ const bootLiveEdit = () => {
             const opens = new Set();
             const lastPrice = new Map();
 
-            const hint = el('p', 'le-hint', 'Every product and each of its sizes, one row each. Type in any cell, tick a product into a collection or Featured, then Save changes. Each product’s page, its cards and checkout follow.');
+            const hint = el('p', 'le-hint', 'Edit products and sizes below. Save changes to update your shop, cards and checkout.');
             const tools = el('div', 'le-row le-products-tools');
             const columnsButton = el('button', 'le-chip-btn le-products-columns-btn', 'Columns');
             columnsButton.type = 'button';
@@ -7489,6 +7490,12 @@ const bootLiveEdit = () => {
                                 const leave = await askTo({ title: 'Leave without saving?', subtitle: 'Your changes in this grid are not saved yet.', yes: 'Leave', no: 'Keep editing' });
                                 if (!leave) return;
                             }
+                            if (row.kind === 'size' && !await askTo({
+                                title: 'Remove this size?',
+                                subtitle: `${size.label} will be removed from ${product.name}. You can undo this change before publishing.`,
+                                yes: 'Remove size',
+                                no: 'Keep it',
+                            })) return;
                             // The grid reads each product from its own page. The list editor acts on the page in the
                             // browser, so visit that product first when this row belongs to another page.
                             const productUrl = new URL(product.href, window.location.href);
@@ -9305,6 +9312,13 @@ const bootLiveEdit = () => {
             if (!document.body.classList.contains('editing')) setEditing(true);
             const list = endList();
             if (list) openSectionPicker({ list, after: null });
+        });
+        ui.pageBuilderButton?.addEventListener('click', () => {
+            if (!document.body.classList.contains('editing')) setEditing(true);
+            onceItIsSafe(() => {
+                openDrawer();
+                showTab('Page builder');
+            });
         });
         ui.formButton?.addEventListener('click', () => {
             if (!document.body.classList.contains('editing')) setEditing(true);
