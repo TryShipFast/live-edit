@@ -133,6 +133,17 @@ export const withWhatsappNumber = (href, typed) => {
     return `https://wa.me/${digits}`;
 };
 
+/** The broadest product collection: all products in Shop, before its nested collections. */
+const mainShopCollection = (categories) => {
+    const available = categories.filter((category) => category.productsKey && Array.isArray(category.has));
+    const main = available.find((category) => category.id === 'shop');
+    if (main) return main;
+    const roots = available.filter((category) => !available.some((other) => other !== category
+        && String(category.id).startsWith(`${other.id}/`)));
+
+    return roots.sort((a, b) => (b.products ?? b.has.length) - (a.products ?? a.has.length))[0] ?? null;
+};
+
 /**
  * An example amount for a placeholder or a hint, always in naira: ShipFast starts in Nigeria, and a template's
  * sample prices (pounds, dollars) are never the example a novice copies (owner, 2 Nov 2026: "any default currency
@@ -768,6 +779,10 @@ export const renderShopPanel = ({
         try { known = await knownSkus(); } catch { known = []; }
         const chosen = (collections ?? []).map((value) => categories.find((category) => category.id === value || category.title === value)?.title).filter(Boolean);
         if (chosen.length !== (collections ?? []).length) throw new Error('Choose a collection from this shop.');
+        if (!chosen.length) {
+            const main = mainShopCollection(categories);
+            if (main) chosen.push(main.title);
+        }
         const checked = readRows([['name', 'price', 'sku', 'categories'], [String(name ?? ''), String(price ?? ''), String(sku ?? '').trim(), chosen.join('|')]], {
             categories, likes: catalogue.likes, catalogue: own, taken, products: designed, known,
         });
@@ -852,6 +867,7 @@ export const renderShopPanel = ({
 
         const choosable = categories.filter((c) => c.productsKey && Array.isArray(c.has)
             && !categories.some((other) => other !== c && String(other.id).startsWith(`${c.id}/`)));
+        const mainShop = mainShopCollection(categories);
         const ticks = [];
         if (choosable.length) {
             const box = el('fieldset', 'le-shop-new-categories');
@@ -861,11 +877,12 @@ export const renderShopPanel = ({
                 const tick = el('input');
                 tick.type = 'checkbox';
                 tick.value = category.title;
+                tick.checked = category.id === mainShop?.id;
                 ticks.push(tick);
                 tag.append(tick, doc.createTextNode(` ${category.title}`));
                 box.append(tag);
             }
-            form.append(box);
+            form.append(box, el('p', 'le-hint', 'New products appear in Shop automatically. Choose any other collections here too.'));
         }
 
         const go = el('button', 'le-btn le-shop-new-go', 'Add this product');

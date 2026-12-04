@@ -7678,6 +7678,21 @@ const bootLiveEdit = () => {
                         await patiently(() => saveSetting(key, value, `the products in ${title}`));
                         keys.push(key);
                     }
+                    const catalogue = window.liveEditPages?.catalogue;
+                    if (catalogue?.key && Array.isArray(catalogue.items)) {
+                        const renamed = new Map();
+                        for (const product of products.filter((one) => one.own && one.read?.name?.key)) {
+                            const nameKey = parseEditKey(product.read.name.key).key;
+                            const write = plan.writes.find((one) => parseEditKey(one.key).key === nameKey);
+                            if (write) renamed.set(product.id, write.value);
+                        }
+                        if (renamed.size) {
+                            const items = catalogue.items.map((item) => renamed.has(item.id) ? { ...item, name: renamed.get(item.id) } : item);
+                            await patiently(() => saveSetting(catalogue.key, JSON.stringify(items), 'product names'));
+                            catalogue.items.splice(0, catalogue.items.length, ...items);
+                            keys.push(catalogue.key);
+                        }
+                    }
                     savedTogether(keys, 'Products');
                     keepWithWrites(all, plan.writes);
                     const changed = new Set(plan.writes.map((write) => write.name)).size;

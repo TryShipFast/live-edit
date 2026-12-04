@@ -144,6 +144,32 @@ describe('the shop in one place', () => {
         expect(finished).toContain('Ceramic coating kit is added');
     });
 
+    it('adds a new product to the main Shop collection by default', async () => {
+        const container = document.body.appendChild(document.createElement('div'));
+        const saved = [];
+        let added = null;
+        const categories = [{ id: 'shop', title: 'Shop', href: '/e/shop', productsKey: 'p:shop', has: ['wax'] }];
+        renderShopPanel({
+            container,
+            config: { products: [{ id: 'wax', name: 'Paste wax', href: '/e/products/wax' }], fields: [] },
+            categories,
+            catalogue: { key: 'structure:catalogue', items: [], drawn: [], likes: [{ id: 'products/wax', product: 'wax', title: 'Paste wax', price: '₦12,000' }] },
+            save: async (key, value) => saved.push([key, value]),
+            productAdded: (product) => { added = product; },
+        });
+        container.querySelector('.le-shop-add-product').click();
+        expect(container.querySelector('.le-shop-new-categories input').checked).toBe(true);
+        container.querySelector('#le-shop-new-name').value = 'Ceramic coating kit';
+        container.querySelector('#le-shop-new-price').value = '₦45,000';
+        container.querySelector('.le-shop-new-go').click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(JSON.parse(saved[0][1])[0]).toMatchObject({ id: 'ceramic-coating-kit', categories: ['shop'] });
+        expect(saved[1]).toEqual(['p:shop', JSON.stringify(['wax', 'ceramic-coating-kit'])]);
+        expect(added).toMatchObject({ id: 'ceramic-coating-kit', name: 'Ceramic coating kit' });
+        container.remove();
+    });
+
     it('says what is wrong with a product before adding it', async () => {
         const container = document.body.appendChild(document.createElement('div'));
         const said = [];
