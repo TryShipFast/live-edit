@@ -1,5 +1,18 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.44 (5 Dec 2026)
+
+A first-time owner setting up a shop (Oxbow Hem):
+- WhatsApp orders never go to a stranger by mistake: while the shop's number is still the design's sample (the host's
+  `sample`), the Shop tab says so in red, and Publish asks first, with "Put my number in" taking the owner to the box.
+- Shop is on the bar where the website sells, and the first-visit guide names it, starting with the WhatsApp number.
+- Every part that can be changed takes a press while editing, whatever the design's stylesheet says (Oxbow's hero
+  headline had pointer-events: none and could not be pressed).
+- Adding a product brings it into view, counts it on Publish at once, and its message sits above the Ask AI box.
+- Online payment says where it is set up ("Set up payments", the host's `setUp` and `ready`), and the add-product
+  example is one of the shop's own products.
+- Warnings in the panel are red again (a later rule had greyed them, the price warning included).
+
 ## 0.23.43 (4 Dec 2026)
 
 The rest of a first-time owner's walk on Maren Salon:

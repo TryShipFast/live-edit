@@ -1720,10 +1720,25 @@ const bootLiveEdit = () => {
             },
             // A download's file, kept by the host (window.liveEditShop.downloads): private, never on the published site.
             attachFile: window.liveEditShop?.downloads?.attach ? (product, file, progress) => attachADownload(product, file, window.liveEditShop, progress) : null,
-            productAdded: (_product, message) => {
+            productAdded: (product, message) => {
                 if (current?.kind === 'products') void editProducts({ pressed: lastOpened });
-                else if (drawerTabs.Shop?.classList.contains('is-on')) renderShop();
+                else if (drawerTabs.Shop?.classList.contains('is-on')) {
+                    renderShop();
+                    // the new product in view, where the list was redrawn (it stayed scrolled mid-list, first-time owner
+                    // walk on Oxbow Hem, 4 Dec 2026)
+                    const row = [...drawerFields.querySelectorAll('.le-shop-row')].find((one) => one.textContent.includes(product?.name ?? '\u0000'));
+                    row?.scrollIntoView?.({ block: 'center' });
+                }
                 ui.toast(message);
+                // the bar's Publish counts it at once, not after a reload (it said Published until then)
+                const contentConfig = window.liveEditContent;
+                if (contentConfig?.base && contentConfig?.site && contentConfig?.key) {
+                    void import('./content.js').then(({ fetchContent }) => fetchContent(contentConfig)).then((payload) => {
+                        if (typeof payload?.pending !== 'number') return;
+                        window.liveEditPublishing = { ...(window.liveEditPublishing ?? {}), pending: payload.pending, version: payload.version ?? null };
+                        document.dispatchEvent(new CustomEvent('live-edit:pending', { detail: window.liveEditPublishing }));
+                    }).catch(() => { /* counted on the next save */ });
+                }
             },
         });
         const renderSeo = () => {
@@ -9961,6 +9976,13 @@ const bootLiveEdit = () => {
             openDrawer();
         });
 
+        ui.shopButton?.addEventListener('click', () => {
+            if (!document.body.classList.contains('editing')) setEditing(true);
+
+            showTab('Shop');
+            openDrawer();
+        });
+
         ui.searchButton?.addEventListener('click', () => {
             if (!document.body.classList.contains('editing')) setEditing(true);
             showTab('Search');
@@ -10096,6 +10118,8 @@ const bootLiveEdit = () => {
                     { point: find.words, waitFor: 'editor', title: noCredits ? 'Click any words to change them' : 'Or click any words to change them', copy: 'Try it now: click the words ringed in blue. Their editor opens on the right.', done: 'That is the editor. Change the words, then press Save changes. Photos and links work the same way.' },
                     // the buttons by the names the card's panel gives them (+ Add another, Delete this card), where they are
                     { point: find.card, title: 'Cards can be moved and copied', copy: 'Click a card: its panel holds all its words, and at the bottom the buttons to move it, add another like it and delete it.' },
+                    // on a shop, the shop (first-time owner walk on Oxbow Hem, 4 Dec 2026: the guide never named it)
+                    ...(sells() ? [{ point: Object.assign(() => inBar('shopButton') ?? tab('Shop')(), { available: () => Boolean(drawerTabs.Shop) }), title: 'Your shop in one place', copy: 'Shop holds your products, delivery, how customers pay and discount codes. Start with How customers pay: put your own WhatsApp number in, so orders reach you.' }] : []),
                     { point: tab('Brand'), title: 'Your name, logo and colours, once', copy: 'The Brand tab holds what every page shares, such as your logo, contact details, colours and fonts. Change them here and every page follows.' },
                     ...(noCredits ? [{ ...askAiStep, title: 'Ask AI can change it for you', copy: 'Type or say what you want here, like: change the heading to Fresh bread every morning. Each message uses one AI credit; you can add credits from the chat.' }] : []),
                     publishStep,
@@ -11831,7 +11855,34 @@ const bootLiveEdit = () => {
                 // Whatever is being typed right now counts as a change, and
                 // it is not saved until the box loses focus.
                 document.activeElement?.blur?.();
-                void reviewAndPublish();
+                void (async () => {
+                    /*
+                     * A shop that takes orders on WhatsApp, still with the design's sample number (the host's `sample`;
+                     * first-time owner walk on Oxbow Hem, 4 Dec 2026: 37 of 57 templates ship one): asked once, before
+                     * its orders can go to a stranger, with the way to the box one press away.
+                     */
+                    const shop = window.liveEditShop;
+                    const sample = (shop?.fields ?? []).find((field) => field.kind === 'whatsapp' && field.sample);
+                    const takesWhatsApp = (shop?.checkout?.modes ?? []).some((mode) => mode.id === 'whatsapp');
+                    if (sample && takesWhatsApp && drawerTabs.Shop && await askTo({
+                        title: 'Your WhatsApp orders go to a sample number',
+                        subtitle: 'Your shop still has the design\'s WhatsApp number, so orders sent on WhatsApp would reach someone else. Put your own number in first.',
+                        yes: 'Put my number in',
+                        no: 'Publish anyway',
+                        danger: false,
+                    })) {
+                        showTab('Shop');
+                        openDrawer();
+                        window.setTimeout(() => {
+                            const box = [...drawer.querySelectorAll('[data-shop-keys]')].find((input) => sample.keys.some((key) => input.dataset.shopKeys.split(' ').includes(key)));
+                            box?.scrollIntoView?.({ block: 'center' });
+                            box?.focus();
+                        }, 0);
+
+                        return;
+                    }
+                    await reviewAndPublish();
+                })();
             });
 
             /*

@@ -67,3 +67,27 @@ describe('the first-visit guide', () => {
         expect(editor).toContain('Each message uses one AI credit');
     });
 });
+
+describe('a first-time shop owner', () => {
+    const editor = source('resources/js/live-edit.js');
+    const shop = source('resources/js/shop.js');
+    const chrome = source('resources/js/chrome.js');
+
+    it('is asked before publishing a shop whose WhatsApp orders go to the design\'s sample number', () => {
+        expect(editor).toContain("title: 'Your WhatsApp orders go to a sample number'");
+        expect(shop).toContain("This is the design\\'s sample number.");
+    });
+
+    it('finds Shop on the bar and in the guide', () => {
+        expect(chrome).toContain("const shopButton = el('button', 'le-bar-btn le-when-roomy', 'Shop');");
+        expect(editor).toContain("title: 'Your shop in one place'");
+    });
+
+    it('can press every editable part while editing', () => {
+        expect(chrome).toContain('body.editing :is([data-edit], [data-edit-href], [data-edit-img], [data-edit-icon]) {\n  pointer-events: auto !important;');
+    });
+
+    it('is told where online payment is set up', () => {
+        expect(shop).toContain("'Set up payments'");
+    });
+});

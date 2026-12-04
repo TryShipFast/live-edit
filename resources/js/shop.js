@@ -510,11 +510,34 @@ export const renderShopPanel = ({
     for (const mode of config?.checkout?.modes ?? []) {
         const li = el('li', 'le-shop-row');
         li.append(el('strong', null, mode.label));
-        if (mode.needs?.length) li.append(el('span', 'le-hint', `Needs ${mode.needs.join(' and ')}.`));
+        if (mode.setUp && mode.ready) {
+            li.append(el('span', 'le-hint', 'Set up: customers pay online and the money goes to your bank account.'));
+        } else if (mode.setUp) {
+            // where it is set up, when the host says (first-time owner walk on Oxbow Hem, 4 Dec 2026: it said what was
+            // needed and nowhere how)
+            li.append(el('span', 'le-hint', 'Not set up yet. Add the bank account your money goes to, in your dashboard.'));
+            const go = el('a', 'le-chip-btn', 'Set up payments');
+            go.href = mode.setUp;
+            go.target = '_blank';
+            go.rel = 'noopener';
+            li.append(go);
+        } else if (mode.needs?.length) li.append(el('span', 'le-hint', `Needs ${mode.needs.join(' and ')}.`));
         modes.append(li);
     }
     pay.append(modes);
-    fields.filter((f) => f.part === 'whatsapp').forEach((f) => pay.append(input(f, { label: 'WhatsApp number for orders', value: f.value, keys: f.keys, hint: 'Orders on WhatsApp arrive here as a message listing what the customer chose.' })));
+    fields.filter((f) => f.part === 'whatsapp').forEach((f) => {
+        const field = input(f, { label: 'WhatsApp number for orders', value: f.value, keys: f.keys, hint: 'Orders on WhatsApp arrive here as a message listing what the customer chose.' });
+        // still the design's own number (the host's `sample`): orders would go to a stranger (first-time owner walk,
+        // Oxbow Hem, 4 Dec 2026); said in red until the owner's own is typed, and Publish asks (live-edit.js)
+        if (f.sample) {
+            const said = el('p', 'le-hint le-hint--warn le-shop-sample', 'This is the design\'s sample number. Put your own, or WhatsApp orders go to someone else.');
+            const box = field.querySelector('input');
+            box?.addEventListener('input', () => { said.hidden = box.value.replace(/\D+/g, '') !== '' && box.value !== field.dataset.sampleWas; });
+            if (box) field.dataset.sampleWas = box.value;
+            box?.after(said);
+        }
+        pay.append(field);
+    });
     if (config?.checkout?.href) {
         const open = el('a', 'le-chip-btn', 'Open the checkout page →');
         open.href = config.checkout.href;
@@ -578,6 +601,10 @@ export const renderShopPanel = ({
             for (const { spec, input: box } of changed) {
                 for (const key of spec.keys ?? [spec.key]) {
                     await save(key, spec.kind === 'whatsapp' ? withWhatsappNumber(spec.value, box.value) : box.value.trim());
+                }
+                // the owner's own number now: Publish no longer asks about the design's (live-edit.js)
+                if (spec.kind === 'whatsapp') {
+                    (config?.fields ?? []).filter((f) => f.kind === 'whatsapp' && (f.keys ?? []).some((key) => (spec.keys ?? []).includes(key))).forEach((f) => { delete f.sample; });
                 }
             }
             done?.('Shop details saved ✓');
@@ -837,7 +864,8 @@ export const renderShopPanel = ({
         name.id = 'le-shop-new-name';
         price.id = 'le-shop-new-price';
         name.type = price.type = 'text';
-        name.placeholder = 'Ceramic coating kit';
+        // an example from this shop (it read "Ceramic coating kit" on a clothes shop)
+        name.placeholder = designed[0]?.name ? `For example: ${designed[0].name}` : 'Product name';
         price.placeholder = example(15000);
         const labelled = (box, words, hint) => {
             const wrap = el('div', 'le-field');

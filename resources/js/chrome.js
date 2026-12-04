@@ -1330,6 +1330,9 @@ select.le-input {
   padding: 10px 20px; font-size: 13px; font-weight: 600;
   box-shadow: var(--le-shadow); transition: opacity .5s ease;
 }
+/* above the Ask AI box, never under it ("… is added" sat half behind it, first-time owner walk on Oxbow Hem, 4 Dec 2026) */
+.le-ask-dock:not([hidden]) ~ .le-toast { bottom: 150px; z-index: 2147483550; }
+@media (max-width: 600px) { .le-ask-dock:not([hidden]) ~ .le-toast { bottom: 140px; } }
 
 /* ---- modals ----------------------------------------------------------
    Choosing a picture, and publishing, are the two moments in this product
@@ -1549,6 +1552,8 @@ select.le-input {
 .le-fields { padding: 20px; gap: 16px; }
 .le-field { gap: 8px; font-size: 13px; font-weight: 600; color: var(--le-ink); }
 .le-hint { font-size: 12px; line-height: 1.5; color: var(--le-muted); }
+/* a warning stays red under the rule above (a price with no amount, the design's sample WhatsApp number read grey) */
+.le-hint.le-hint--warn { color: var(--le-danger); }
 .le-default { font-size: 13px; color: var(--le-body); }
 .le-prose { min-height: 48px; font-size: 14px; line-height: 1.55; padding: 12px 14px; }
 /* Where you are: the location, and apart from it a way back to where you came from. */
@@ -1971,6 +1976,12 @@ body.editing [data-live-edit-tour-focus] {
   html:has(#live-edit-ui) { scroll-padding-bottom: 112px; }
   html:has(#live-edit-ui) > body { padding-bottom: 112px; }
 }
+/* Every part that can be changed takes a press while editing, whatever the design's own stylesheet says: Oxbow Hem's
+   hero gives its words pointer-events: none so a visitor's press reaches the photos behind, and its headline could not
+   be pressed at all (first-time owner walk, 4 Dec 2026). */
+body.editing :is([data-edit], [data-edit-href], [data-edit-img], [data-edit-icon]) {
+  pointer-events: auto !important;
+}
 /* Words only a screen reader hears stay hidden while editing, whatever the design's own stylesheet
    reveals (", home" showed under the logo on every page): they are offered in the panel of the link
    they belong to instead ("Read aloud by screen readers"). support.js SCREEN_READER_ONLY. */
@@ -2222,6 +2233,13 @@ export function createChrome() {
     brandButton.title = 'Your colours and type, across the whole website';
     brandButton.hidden = !window.liveEditBrand?.tokens?.length;
 
+    /* The shop, on the bar where the website sells (first-time owner walk on Oxbow Hem, 4 Dec 2026: the Shop tab was
+       only reachable from a panel already open, and nothing on the bar or in More named it). */
+    const shopButton = el('button', 'le-bar-btn le-when-roomy', 'Shop');
+    shopButton.type = 'button';
+    shopButton.title = 'Your products, delivery, how customers pay and discount codes';
+    shopButton.hidden = !(window.liveEditShop?.products?.length || window.liveEditShop?.fields?.length);
+
     /* The collections visitors search (the Search tab), where the host hands them over. */
     const searchButton = el('button', 'le-bar-btn le-when-roomy le-bar-search', 'Search');
     searchButton.type = 'button';
@@ -2354,6 +2372,7 @@ export function createChrome() {
         el('span', 'le-sep'),
         languagePicker,
         pagesButton,
+        shopButton,
         pageBuilderButton,
         sectionsButton,
         formButton,
@@ -2422,7 +2441,7 @@ export function createChrome() {
     const foldOrder = [
         logout?.node,
         ...hostLinks.map(({ anchor }) => anchor).reverse(),
-        helpButton, searchButton, brandButton, formButton, sectionsButton, pageBuilderButton, previewButton, pagesButton, chatButton,
+        helpButton, searchButton, brandButton, formButton, sectionsButton, pageBuilderButton, previewButton, shopButton, pagesButton, chatButton,
         localeSelect, languagePicker, changesButton, redoButton,
     ].filter(Boolean);
     const isOut = (node) => Boolean(node?.classList.contains('le-out'));
@@ -2480,6 +2499,7 @@ export function createChrome() {
     const sheetTools = () => sheetEntries([
         { control: redoButton, label: 'Redo', icon: 'redo' },
         { control: pagesButton, label: 'Pages', icon: 'page' },
+        { control: shopButton, label: 'Shop', icon: 'shop' },
         { control: pageBuilderButton, label: 'Page builder', icon: 'section' },
         { control: sectionsButton, label: 'Sections', icon: 'section' },
         { control: formButton, label: 'Add a form', icon: 'form' },
@@ -2974,6 +2994,7 @@ export function createChrome() {
         brandButton,
         searchButton,
         pagesButton,
+        shopButton,
         pageBuilderButton,
         sectionsButton,
         formButton,
