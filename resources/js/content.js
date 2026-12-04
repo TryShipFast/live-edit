@@ -1311,8 +1311,22 @@ export const styleRules = (key, props) => {
             marginX: `margin-left:${value}px !important;margin-right:${value}px !important;`,
             marginY: `margin-top:${value}px !important;margin-bottom:${value}px !important;`,
             columnGap: `column-gap:${value}px !important;`,
+            contentWidth: `width:100% !important;max-width:${value === 'full' ? 'none' : `${value}px`} !important;margin-inline:auto !important;`,
+            contentAlign: value === 'left' ? 'margin-left:0 !important;margin-right:auto !important;' : value === 'right' ? 'margin-left:auto !important;margin-right:0 !important;' : value === 'center' ? 'margin-left:auto !important;margin-right:auto !important;' : '',
+            columnRatio: '',
             pinColor: `fill:${value} !important;`,
         }[prop] ?? '';
+    }
+
+    const ratios = {
+        '40-60': 'minmax(0,4fr) minmax(0,6fr)',
+        '60-40': 'minmax(0,6fr) minmax(0,4fr)',
+        '30-70': 'minmax(0,3fr) minmax(0,7fr)',
+        '70-30': 'minmax(0,7fr) minmax(0,3fr)',
+        '50-50': 'repeat(2,minmax(0,1fr))',
+    };
+    if (ratios[props?.columnRatio]) {
+        css += `${selector}{grid-template-columns:1fr !important}@media(min-width:681px){${selector}{grid-template-columns:${ratios[props.columnRatio]} !important}}`;
     }
 
     return rules === '' ? css : css + `${selector}{${rules}}`;

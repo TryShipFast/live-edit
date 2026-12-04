@@ -549,6 +549,9 @@ const bootLiveEdit = () => {
             paddingY: 'Space above and below',
             paddingX: 'Space left and right',
             columnGap: 'Space between columns',
+            columnRatio: 'Column widths',
+            contentWidth: 'Content width',
+            contentAlign: 'Content placement',
             pinColor: 'Map marker colour',
             marginY: 'Space above and below',
             marginX: 'Space left and right',
@@ -743,13 +746,19 @@ const bootLiveEdit = () => {
                 upload.hidden = true;
 
                 wrap.append(ways, input, upload, thumb, caption);
-            } else if (type === 'weight' || type === 'align') {
+            } else if (type === 'weight' || type === 'align' || type === 'measure' || type === 'ratio' || type === 'position') {
                 const input = document.createElement('select');
                 input.className = 'le-input';
                 input.dataset.styleProp = name;
                 const choices = type === 'weight'
                     ? [['', 'Default'], ['300', 'Light'], ['400', 'Regular'], ['500', 'Medium'], ['600', 'Semi bold'], ['700', 'Bold'], ['800', 'Extra bold']]
-                    : [['', 'Default'], ['left', 'Left'], ['center', 'Center'], ['right', 'Right'], ['justify', 'Justify']];
+                    : type === 'align'
+                        ? [['', 'Default'], ['left', 'Left'], ['center', 'Center'], ['right', 'Right'], ['justify', 'Justify']]
+                        : type === 'measure'
+                            ? [['', 'As designed'], ['full', 'Full width'], ['560', 'Narrow (560 px)'], ['700', 'Standard (700 px)'], ['900', 'Wide (900 px)'], ['1200', 'Extra wide (1,200 px)']]
+                            : type === 'ratio'
+                                ? [['', 'Equal columns'], ['40-60', '40% / 60%'], ['60-40', '60% / 40%'], ['30-70', '30% / 70%'], ['70-30', '70% / 30%']]
+                                : [['', 'As designed'], ['left', 'Left'], ['center', 'Center'], ['right', 'Right']];
                 choices.forEach(([v, label]) => {
                     const option = document.createElement('option');
                     option.value = v;
@@ -820,6 +829,9 @@ const bootLiveEdit = () => {
             paddingX: 'px',
             paddingY: 'px',
             columnGap: 'px',
+            columnRatio: 'ratio',
+            contentWidth: 'measure',
+            contentAlign: 'position',
             pinColor: 'color',
             marginX: 'px',
             marginY: 'px',
@@ -966,10 +978,21 @@ const bootLiveEdit = () => {
                         marginX: `margin-left:${value}px !important;margin-right:${value}px !important;`,
                         marginY: `margin-top:${value}px !important;margin-bottom:${value}px !important;`,
                         columnGap: `column-gap:${value}px !important;`,
+                        contentWidth: `width:100% !important;max-width:${value === 'full' ? 'none' : `${value}px`} !important;margin-inline:auto !important;`,
+                        contentAlign: value === 'left' ? 'margin-left:0 !important;margin-right:auto !important;' : value === 'right' ? 'margin-left:auto !important;margin-right:0 !important;' : value === 'center' ? 'margin-left:auto !important;margin-right:auto !important;' : '',
+                        columnRatio: '',
                         pinColor: `fill:${value} !important;`,
                     }[prop] ?? '';
                 if (prop === 'paddingY') css += `section${selector}>div{padding-top:0 !important;padding-bottom:0 !important}`;
             }
+            const ratios = {
+                '40-60': 'minmax(0,4fr) minmax(0,6fr)',
+                '60-40': 'minmax(0,6fr) minmax(0,4fr)',
+                '30-70': 'minmax(0,3fr) minmax(0,7fr)',
+                '70-30': 'minmax(0,7fr) minmax(0,3fr)',
+                '50-50': 'repeat(2,minmax(0,1fr))',
+            };
+            if (ratios[props.columnRatio]) css += `${selector}{grid-template-columns:1fr !important}@media(min-width:681px){${selector}{grid-template-columns:${ratios[props.columnRatio]} !important}}`;
             return rules ? css + `${selector}{${rules}}` : css;
         };
 
@@ -1014,6 +1037,9 @@ const bootLiveEdit = () => {
                 if (prop === 'marginX') css += `[data-style="${key}"]{margin-left:revert-layer !important;margin-right:revert-layer !important}`;
                 if (prop === 'marginY') css += `[data-style="${key}"]{margin-top:revert-layer !important;margin-bottom:revert-layer !important}`;
                 if (prop === 'columnGap') css += `[data-style="${key}"]{column-gap:revert-layer !important}`;
+                if (prop === 'columnRatio') css += `[data-style="${key}"]{grid-template-columns:revert-layer !important}`;
+                if (prop === 'contentWidth') css += `[data-style="${key}"]{width:revert-layer !important;max-width:revert-layer !important;margin-inline:revert-layer !important}`;
+                if (prop === 'contentAlign') css += `[data-style="${key}"]{margin-left:revert-layer !important;margin-right:revert-layer !important}`;
                 if (prop === 'pinColor') css += `[data-style="${key}"]{fill:revert-layer !important}`;
             }
             previewStyleTag.textContent = css;
@@ -4877,11 +4903,12 @@ const bootLiveEdit = () => {
             containerChoices.className = 'le-builder-layouts';
             const layouts = (window.liveEditPages?.library ?? []).filter((section) => section.kind === 'layout');
             layouts.forEach((section) => {
-                const columns = Number(section.from.match(/columns-(\d+)/)?.[1]) || 2;
+                const single = section.from === 'kit.layout.container';
+                const columns = single ? 1 : Number(section.from.match(/columns-(\d+)/)?.[1]) || 2;
                 const add = document.createElement('button');
                 add.type = 'button';
                 add.className = 'le-builder-layout';
-                add.setAttribute('aria-label', `Add a ${columns} column container`);
+                add.setAttribute('aria-label', single ? 'Add a single container' : `Add a ${columns} column container`);
                 const preview = document.createElement('span');
                 preview.className = 'le-builder-layout-preview';
                 preview.setAttribute('aria-hidden', 'true');
@@ -4891,7 +4918,7 @@ const bootLiveEdit = () => {
                     preview.append(cell);
                 }
                 const caption = document.createElement('span');
-                caption.textContent = `${columns} columns`;
+                caption.textContent = single ? 'Single container' : `${columns} columns`;
                 add.append(preview, caption);
                 add.addEventListener('click', async () => {
                     const builder = window.liveEditPages;

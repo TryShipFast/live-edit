@@ -65,9 +65,30 @@ class StyleCss
                     'marginX' => "margin-left:{$value}px !important;margin-right:{$value}px !important;",
                     'marginY' => "margin-top:{$value}px !important;margin-bottom:{$value}px !important;",
                     'columnGap' => "column-gap:{$value}px !important;",
+                    'contentWidth' => 'width:100% !important;max-width:'.($value === 'full' ? 'none' : $value.'px').' !important;margin-inline:auto !important;',
+                    'contentAlign' => match ($value) {
+                        'left' => 'margin-left:0 !important;margin-right:auto !important;',
+                        'right' => 'margin-left:auto !important;margin-right:0 !important;',
+                        'center' => 'margin-left:auto !important;margin-right:auto !important;',
+                        default => '',
+                    },
                     'pinColor' => "fill:{$value} !important;",
                     default => '',
                 };
+            }
+
+            if (isset($style->props['columnRatio']) && $style->props['columnRatio'] !== '') {
+                $ratio = match ($style->props['columnRatio']) {
+                    '40-60' => 'minmax(0,4fr) minmax(0,6fr)',
+                    '60-40' => 'minmax(0,6fr) minmax(0,4fr)',
+                    '30-70' => 'minmax(0,3fr) minmax(0,7fr)',
+                    '70-30' => 'minmax(0,7fr) minmax(0,3fr)',
+                    '50-50' => 'repeat(2,minmax(0,1fr))',
+                    default => null,
+                };
+                if ($ratio !== null) {
+                    $css .= $selector.'{grid-template-columns:1fr !important}@media(min-width:681px){'.$selector.'{grid-template-columns:'.$ratio.' !important}}';
+                }
             }
 
             if ($rules !== '') {

@@ -108,6 +108,9 @@ class StylePolicy
             'weight' => in_array($value, ['100', '200', '300', '400', '500', '600', '700', '800', '900'], true),
             'lineHeight' => (bool) preg_match('/^(?:1(?:\.[0-9]{1,2})?|2(?:\.[0-9]{1,2})?|3(?:\.0{1,2})?)$/', $value),
             'align' => in_array($value, ['left', 'center', 'right', 'justify'], true),
+            'measure' => in_array($value, ['full', '560', '700', '900', '1200'], true),
+            'position' => in_array($value, ['left', 'center', 'right'], true),
+            'ratio' => in_array($value, ['50-50', '40-60', '60-40', '30-70', '70-30'], true),
             'toggle' => $value === '1',
             // An image URL rendered into CSS url(): http(s) or a site-root
             // path only, and no character that could close the url() and

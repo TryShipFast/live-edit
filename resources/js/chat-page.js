@@ -375,7 +375,7 @@ export function pageForTheChat(root = document) {
         const columns = [...layout.querySelectorAll('.kit-layout__column')].slice(0, 3).map((column, index, all) => {
             const list = column.querySelector('[data-kit-container-blocks][data-edit-list]');
             if (!list) return null;
-            const side = all.length === 2 ? (index === 0 ? 'left' : 'right') : (index === 0 ? 'left' : index === 1 ? 'middle' : 'right');
+            const side = all.length === 1 ? 'content' : all.length === 2 ? (index === 0 ? 'left' : 'right') : (index === 0 ? 'left' : index === 1 ? 'middle' : 'right');
             return {
                 side,
                 label: cut(column.dataset.label || `${side} column`, 40),
@@ -387,7 +387,7 @@ export function pageForTheChat(root = document) {
             };
         }).filter(Boolean);
         if (!columns.length) continue;
-        const name = clean(sectionName(layout)) || `${columns.length} column container ${layoutIndex + 1}`;
+        const name = clean(sectionName(layout)) || (columns.length === 1 ? `single container ${layoutIndex + 1}` : `${columns.length} column container ${layoutIndex + 1}`);
         containerBlocks.push({ id, name: cut(name, 80), columns });
     }
 

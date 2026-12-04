@@ -52,6 +52,9 @@ class StyleTest extends TestCase
             'backgroundImage' => 'url',
             'paddingY' => 'px',
             'columnGap' => 'px',
+            'columnRatio' => 'ratio',
+            'contentWidth' => 'measure',
+            'contentAlign' => 'position',
             'marginY' => 'px',
             'marginX' => 'px',
             'pinColor' => 'color',
@@ -141,6 +144,25 @@ class StyleTest extends TestCase
         $this->assertStringContainsString('column-gap:24px !important;', $css);
         $this->assertStringContainsString('margin-top:16px !important;margin-bottom:16px !important;', $css);
         $this->assertStringContainsString('fill:#123456 !important;', $css);
+    }
+
+    public function test_container_width_and_column_ratio_are_saved_as_responsive_layout_controls(): void
+    {
+        $response = $this->postJson($this->url(), ['key' => 'layout-content', 'props' => ['contentWidth' => '700', 'contentAlign' => 'right']], $this->as($this->session));
+        $response->assertOk();
+
+        $css = StyleCss::render([], [
+            'layout-content' => ['contentWidth' => '700', 'contentAlign' => 'right'],
+            'layout-columns' => ['columnRatio' => '40-60'],
+        ]);
+
+        $this->assertStringContainsString('max-width:700px !important', $css);
+        $this->assertStringContainsString('margin-left:auto !important;margin-right:0 !important;', $css);
+        $this->assertStringContainsString('[data-style="layout-columns"]{grid-template-columns:1fr !important}', $css);
+        $this->assertStringContainsString('@media(min-width:681px){[data-style="layout-columns"]{grid-template-columns:minmax(0,4fr) minmax(0,6fr) !important}}', $css);
+        $this->assertSame('full', app(StylePolicy::class)->clean(['contentWidth' => 'full'])['contentWidth']);
+        $this->assertSame('right', app(StylePolicy::class)->clean(['contentAlign' => 'right'])['contentAlign']);
+        $this->assertSame('40-60', app(StylePolicy::class)->clean(['columnRatio' => '40-60'])['columnRatio']);
     }
 
     public function test_a_deleted_part_is_gone_while_editing_but_a_hidden_section_stays_in_sight(): void

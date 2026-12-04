@@ -581,6 +581,9 @@ export const PUTS_BACK = {
     fontSize: 'font-size',
     radius: 'border-radius',
     columnGap: 'column-gap',
+    columnRatio: 'grid-template-columns',
+    contentWidth: 'max-width',
+    contentAlign: 'margin-left',
     pinColor: 'fill',
     backgroundImage: 'background-image',
 };
@@ -722,7 +725,12 @@ export const stylePropsFor = (element, declared) => {
     const tag = element.tagName;
     let allowed;
 
-    if (tag === 'IMG') {
+    if (element.matches('.kit-layout__settings')) {
+        allowed = ['columnGap', 'columnRatio', 'contentWidth', 'contentAlign'];
+        if (Number(element.parentElement?.querySelector('.kit-layout__columns')?.style.getPropertyValue('--kit-layout-count') || 0) !== 2) {
+            allowed = allowed.filter((name) => name !== 'columnRatio');
+        }
+    } else if (tag === 'IMG') {
         allowed = ['radius', 'hidden'];
     } else if (tag === 'A' || tag === 'BUTTON') {
         allowed = ['background', 'textColor', 'fontSize', 'radius', 'hidden'];
@@ -730,7 +738,11 @@ export const stylePropsFor = (element, declared) => {
         allowed = ['textColor', 'fontSize', 'fontWeight', 'lineHeight', 'textAlign', 'hidden'];
     } else {
         allowed = ['background', 'backgroundImage', 'paddingY', 'paddingX', 'radius', 'hidden'];
-        if (element.matches('.kit-layout__columns')) allowed.push('columnGap');
+        if (element.matches('.kit-layout__columns')) {
+            allowed.push('columnGap');
+            allowed.push('contentWidth', 'contentAlign');
+            if (Number(element.style.getPropertyValue('--kit-layout-count') || 0) === 2) allowed.push('columnRatio');
+        }
         if (element.matches('.kit-map__pin')) allowed.push('pinColor');
         if (element.matches('.kit-layout, .kit-layout__column')) allowed.push('marginX', 'marginY');
     }
