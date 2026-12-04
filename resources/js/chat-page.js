@@ -388,7 +388,29 @@ export function pageForTheChat(root = document) {
         }).filter(Boolean);
         if (!columns.length) continue;
         const name = clean(sectionName(layout)) || (columns.length === 1 ? `single container ${layoutIndex + 1}` : `${columns.length} column container ${layoutIndex + 1}`);
-        containerBlocks.push({ id, name: cut(name, 80), columns });
+        const styleControls = [...layout.querySelectorAll('[data-style], [data-style-edit]')].map((target) => {
+            const styleKey = target.getAttribute('data-style-edit') || target.getAttribute('data-style');
+            const properties = declaredStyleProps(target.getAttribute('data-style-props'), doc.defaultView?.liveEditStyleProps)
+                .filter((property) => property !== 'backgroundImage' && property !== 'hidden');
+            if (!styleKey || !properties.length) return null;
+
+            let label;
+            if (target.matches('.kit-layout__settings--container')) label = `${name}: container style`;
+            else if (target.matches('.kit-layout__settings--columns')) label = `${name}: column layout`;
+            else if (target.matches('.kit-layout__column')) label = `${name}: ${target.dataset.label || 'column'} spacing`;
+            else if (target.matches('.kit-layout__columns')) label = `${name}: columns`;
+            else if (target.matches('.kit-layout__content')) label = `${name}: container content`;
+            else if (target.matches('.kit-layout')) label = `${name}: container spacing`;
+            else label = `${name}: ${target.getAttribute('data-label') || target.textContent.trim().slice(0, 60) || 'block style'}`;
+
+            const saved = doc.defaultView?.liveEditStyles?.[styleKey] || {};
+            const values = Object.fromEntries(properties
+                .filter((property) => saved[property] !== undefined && saved[property] !== '')
+                .map((property) => [property, String(saved[property])]));
+
+            return { key: styleKey, label: cut(label, 160), properties, ...(Object.keys(values).length ? { values } : {}) };
+        }).filter(Boolean).filter((control, index, controls) => controls.findIndex((candidate) => candidate.key === control.key) === index);
+        containerBlocks.push({ id, name: cut(name, 80), columns, style_controls: styleControls });
     }
 
     const lists = [];

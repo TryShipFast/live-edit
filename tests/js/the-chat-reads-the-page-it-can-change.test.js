@@ -102,8 +102,44 @@ describe('the page the chat sends', () => {
             id: 'layout-1', name: 'Two columns', columns: [
                 { side: 'left', label: 'Left column', list: 'layout-1:left', blocks: [{ id: 'heading-1', label: 'Heading' }] },
                 { side: 'right', label: 'Right column', list: 'layout-1:right', blocks: [{ id: 'text-1', label: 'Text' }] },
-            ],
+            ], style_controls: [],
         }]);
+    });
+
+    it('tells Ask AI every visible container and column style control with its exact key and properties', () => {
+        document.body.insertAdjacentHTML('beforeend', `
+            <section class="kit-layout" data-instance="layout-2" data-edit-section="layout-2" data-edit-section-label="Services"
+                data-style="layout-2-container" data-style-props="paddingX,paddingY,marginX,marginY">
+                <div class="kit-layout__settings-row">
+                    <button class="kit-layout__settings--container" data-style-edit="layout-2-content"
+                        data-style-props="contentWidth,contentAlign,paddingX,paddingY,marginX,marginY,background,radius,textColor">Container style</button>
+                    <button class="kit-layout__settings--columns" data-style-edit="layout-2-columns"
+                        data-style-props="columnGap,columnRatio">Column layout</button>
+                </div>
+                <div class="kit-layout__in">
+                    <div class="kit-layout__content" data-style="layout-2-content" data-style-props="contentWidth,contentAlign,paddingX,paddingY,marginX,marginY,background,radius,textColor">
+                        <div class="kit-layout__columns" data-style="layout-2-columns" data-style-props="columnGap,columnRatio">
+                            <div class="kit-layout__column" data-label="Left column" data-style="layout-2-left" data-style-props="paddingX,paddingY,marginX,marginY">
+                                <div data-kit-container-blocks data-edit-list="layout-2:left"></div>
+                            </div>
+                            <div class="kit-layout__column" data-label="Right column" data-style="layout-2-right" data-style-props="paddingX,paddingY,marginX,marginY">
+                                <div data-kit-container-blocks data-edit-list="layout-2:right"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>`);
+        window.liveEditStyles = { 'layout-2-content': { contentWidth: '700' } };
+
+        const controls = pageForTheChat(document).container_blocks.find((container) => container.id === 'layout-2').style_controls;
+        expect(controls).toContainEqual({
+            key: 'layout-2-content', label: 'Services: container style',
+            properties: ['contentWidth', 'contentAlign', 'paddingX', 'paddingY', 'marginX', 'marginY', 'background', 'radius', 'textColor'],
+            values: { contentWidth: '700' },
+        });
+        expect(controls).toContainEqual({ key: 'layout-2-columns', label: 'Services: column layout', properties: ['columnGap', 'columnRatio'] });
+        expect(controls).toContainEqual({ key: 'layout-2-left', label: 'Services: Left column spacing', properties: ['paddingX', 'paddingY', 'marginX', 'marginY'] });
+        expect(controls).toContainEqual({ key: 'layout-2-right', label: 'Services: Right column spacing', properties: ['paddingX', 'paddingY', 'marginX', 'marginY'] });
     });
 
     it('calls the brand’s mark the logo, so the main photo is not mistaken for it', () => {
