@@ -1,5 +1,17 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.41 (4 Dec 2026)
+
+The editor says the same thing everywhere (a first-time owner's walk on Maren Salon):
+- The first-visit guide matches what is on screen: its cards step rings a card (not a button) and names the card
+  panel's buttons as they are; the Brand step lists what the tab holds; the Publish step says the button reads
+  Publish, with a count, once a change is saved.
+- A photo's panel says photo throughout (Photo, Replace photo, Remove photo), and Remove photo is the same red outlined
+  button as every other delete.
+- A card's words are in regular type and spaced like every other field.
+- The panel's tabs fade at the cut edge while more lie to the right ("Page b" read as a broken word).
+- The bar says "Click anything to change it"; the from-a-link window's button says "Change the link".
+
 ## 0.23.17 (30 Nov 2026)
 
 0.23.16's change, released again: the tag `v0.23.16` was placed on 0.23.15's code, so never use 0.23.16.

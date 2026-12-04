@@ -2920,7 +2920,7 @@ const bootLiveEdit = () => {
             });
             sessionStorage.setItem('tb_editing', on ? '1' : '0');
             // Nothing to say when not editing — the button already says it.
-            statusText.textContent = on ? 'Select text, images or links to edit' : '';
+            statusText.textContent = on ? 'Click anything to change it' : '';
             statusText.parentElement?.classList.toggle('is-saying', on);
             if (!on && typeof hideHandle === 'function') hideHandle();
             ui.toolbar.classList.toggle('is-editing', on);
@@ -4228,7 +4228,7 @@ const bootLiveEdit = () => {
             const open = document.createElement('button');
             open.type = 'button';
             open.className = 'le-btn';
-            open.textContent = 'Open Get these from a link';
+            open.textContent = 'Change the link';
             open.addEventListener('click', () => {
                 handle.close();
                 const list = element.closest('[data-edit-list]');
@@ -8319,7 +8319,7 @@ const bootLiveEdit = () => {
             // title fields (a background isn't a content image).
             const isBackground = element.dataset.editKind === 'background';
             current = { kind: 'image', target: element.dataset.editImg ?? element.dataset.editBg, element };
-            drawerTitle.textContent = element.dataset.editLabel ?? (element.hasAttribute('data-video-open') ? 'Video poster' : (isBackground ? 'Background image' : 'Image'));
+            drawerTitle.textContent = element.dataset.editLabel ?? (element.hasAttribute('data-video-open') ? 'Video poster' : (isBackground ? 'Background photo' : 'Photo'));
             drawerFields.replaceChildren();
             drawerDelete.classList.add('le-hidden');
             const slide = element.closest?.('[data-slide][data-edit-slide-caption]');
@@ -8758,7 +8758,7 @@ const bootLiveEdit = () => {
             });
 
             // Outlined: Save is the panel's one main button.
-            const replace = el('button', 'le-btn-outline le-wide', isBackground ? 'Replace background' : 'Replace image');
+            const replace = el('button', 'le-btn-outline le-wide', isBackground ? 'Replace background' : 'Replace photo');
             replace.type = 'button';
             replace.addEventListener('click', () => openImagePicker(element, takeChosen, 'Free photos', isBackground ? 'background' : 'image'));
             ways.append(replace);
@@ -8828,14 +8828,15 @@ const bootLiveEdit = () => {
             if (current.target.startsWith('setting:')) {
                 const removeButton = document.createElement('button');
                 removeButton.type = 'button';
-                removeButton.textContent = isBackground ? 'Remove background' : 'Remove image';
-                // Quiet and last, as removing is everywhere in the panel.
-                removeButton.className = 'le-btn-quiet-danger';
+                removeButton.textContent = isBackground ? 'Remove background' : 'Remove photo';
+                // the panel's one way of removing, as Delete this text and Delete this card are (an underlined red link here
+                // and an outlined red button on the next panel read as two different kinds of action)
+                removeButton.className = 'le-btn-danger le-start';
                 removeButton.addEventListener('click', async () => {
                     const prompt = isBackground
-                        ? 'Remove this background image? The section keeps its layout and colour.'
-                        : 'Remove this image? The section keeps its layout; you can add a new image any time.';
-                    if (!await askTo({ title: isBackground ? 'Remove this background image?' : 'Remove this image?', subtitle: prompt.replace(/^[^?]*\?\s*/, ''), yes: 'Remove', no: 'Keep it' })) return;
+                        ? 'Remove this background? The section keeps its layout and colour.'
+                        : 'Remove this photo? The section keeps its layout; you can add a new photo any time.';
+                    if (!await askTo({ title: isBackground ? 'Remove this background?' : 'Remove this photo?', subtitle: prompt.replace(/^[^?]*\?\s*/, ''), yes: 'Remove', no: 'Keep it' })) return;
                     const f = new FormData();
                     f.append('target', current.target);
                     f.append('remove', '1');
@@ -9858,7 +9859,10 @@ const bootLiveEdit = () => {
                 link: () => first('main a[data-edit-href]'),
                 image: () => first('main [data-edit-img]'),
                 background: () => first('[data-edit-bg]'),
-                card: () => first('[data-edit-list]:not([data-edit-list-kind="sections"]) > [data-edit-item]'),
+                // a card: an item with its own heading or photo, not the first item of any list (on Maren Salon that was
+                // the hero's Book an appointment button, ringed under "Cards can be moved and copied")
+                card: () => first('[data-edit-list]:not([data-edit-list-kind="sections"]) > [data-edit-item]', (n) => !n.matches('a, button') && Boolean(n.querySelector('h2, h3, h4, img, [data-edit-img]')))
+                    ?? first('[data-edit-list]:not([data-edit-list-kind="sections"]) > [data-edit-item]'),
             };
             const inBar = (name) => {
                 const control = ui[name];
@@ -9870,7 +9874,8 @@ const bootLiveEdit = () => {
                 if (!current?.dirty) { showTab(name); openDrawer(); }
                 return drawerTabs[name];
             }, { available: () => Boolean(drawerTabs[name]) });
-            const publishStep = { point: () => inBar('publishButton'), title: 'Nothing is live until you publish', copy: 'Everything you save is a draft only you can see. When you are happy with it, press Publish and visitors see it.' };
+            // Before anything is saved the bar says Published, not Publish: the step says what it will become.
+            const publishStep = { point: () => inBar('publishButton'), title: 'Nothing is live until you publish', copy: 'Everything you save is a draft only you can see. Once you have saved a change, this button says Publish with how many are waiting: press it and visitors see them.' };
             const menuLink = () => first('header nav a[data-edit], header nav a[data-edit-href], nav a[data-edit], nav a[data-edit-href]');
             const menuTrigger = () => first('header [aria-expanded], nav [aria-expanded]');
             const section = () => first('[data-edit-list-kind="sections"] > [data-edit-item]');
@@ -9917,9 +9922,10 @@ const bootLiveEdit = () => {
                      * what to click"); clicking stays the next step, for those who like to do it themselves.
                      */
                     { point: Object.assign(() => inBar('chatDock'), { available: () => Boolean(inBar('chatDock')) }), title: 'Tell Ask AI what to change', copy: 'Type or say what you want here, like: change the heading to Fresh bread every morning. It changes your page at once, and Undo takes it back.' },
-                    { point: find.words, waitFor: 'editor', title: 'Or click any words to change them', copy: 'Try it now: click the words ringed in blue. Their editor opens on the right.', done: 'That is the editor. Change the words, then press Save changes. Pictures and links work the same way.' },
-                    { point: find.card, title: 'Cards can be moved and copied', copy: 'Click a card and the top of its panel offers Move up, Move down, Duplicate and Delete. A copy is filtered and sold like the others.' },
-                    { point: tab('Brand'), title: 'Your colours and fonts, once', copy: 'The Brand tab restyles the whole site from one place. Your logo is on the page: click it to replace it.' },
+                    { point: find.words, waitFor: 'editor', title: 'Or click any words to change them', copy: 'Try it now: click the words ringed in blue. Their editor opens on the right.', done: 'That is the editor. Change the words, then press Save changes. Photos and links work the same way.' },
+                    // the buttons by the names the card's panel gives them (+ Add another, Delete this card), where they are
+                    { point: find.card, title: 'Cards can be moved and copied', copy: 'Click a card: its panel holds all its words, and at the bottom the buttons to move it, add another like it and delete it.' },
+                    { point: tab('Brand'), title: 'Your name, logo and colours, once', copy: 'The Brand tab holds what every page shares, such as your logo, contact details, colours and fonts. Change them here and every page follows.' },
                     publishStep,
                 ],
                 text: [
@@ -9928,11 +9934,11 @@ const bootLiveEdit = () => {
                     publishStep,
                 ],
                 image: [
-                    { point: find.image, waitFor: 'editor', title: 'Click a picture to replace it', copy: 'Choose one of yours, a free photo, or ask for a new one, then save.', done: 'Pick the new picture and press Save changes.' },
+                    { point: find.image, waitFor: 'editor', title: 'Click a photo to replace it', copy: 'Choose one of yours, a free photo, or ask for a new one, then save.', done: 'Pick the new photo and press Save changes.' },
                     publishStep,
                 ],
                 background: [
-                    { point: find.background, title: 'Backgrounds have their own button', copy: 'Point at a section with a photo behind it and press the picture button in its corner.' },
+                    { point: find.background, title: 'Backgrounds have their own button', copy: 'Point at a section with a photo behind it and press the photo button in its corner.' },
                     publishStep,
                 ],
                 brand: [
@@ -10756,7 +10762,7 @@ const bootLiveEdit = () => {
                         return null;
                     };
                     if (action.find || action.make) {
-                        const replace = [...drawerFields.querySelectorAll('button')].find((b) => /^Replace (image|background)$/.test(b.textContent.trim()));
+                        const replace = [...drawerFields.querySelectorAll('button')].find((b) => /^Replace (photo|image|background)$/.test(b.textContent.trim()));
                         if (!replace) { closeDrawer(true); return { ok: false, error: 'That picture cannot be replaced here.' }; }
                         replace.click();
                         await settled();

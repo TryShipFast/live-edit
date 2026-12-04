@@ -250,6 +250,7 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 }
 .le-tabs { display: flex; align-items: center; gap: 18px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .le-tabs::-webkit-scrollbar { display: none; }
+.le-tabs.is-clipped { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); }
 .le-tab {
   flex: none; white-space: nowrap; cursor: pointer; border: 0; background: none; padding: 16px 0 14px;
   font-size: 13px; font-weight: 400; color: var(--le-muted);
@@ -1459,8 +1460,11 @@ select.le-input {
 .le-textarea {
   width: 100%; min-height: 84px; margin-top: 14px; resize: vertical;
   border: 1px solid var(--le-line-strong, #DADCE0); border-radius: 12px;
-  padding: 11px 13px; font: inherit; font-size: 14px; color: var(--le-ink); background: #fff;
+  padding: 11px 13px; font: inherit; font-size: 14px; font-weight: 400; color: var(--le-ink); background: #fff;
 }
+/* In a labelled field the field's own gap spaces it, as every other box in the panel (a card's words sat 14px further
+   from their name than a heading's did, and in the label's bold) */
+.le-field > .le-textarea { margin-top: 0; }
 .le-tag {
   position: absolute; top: 8px; left: 8px; border-radius: 999px;
   background: rgba(11,12,15,.7); color: #fff; font-size: 12px; font-weight: 600;
@@ -2692,6 +2696,11 @@ export function createChrome() {
         drawerTabs[name] = tab;
         tabs.append(tab);
     });
+    /* More tabs than the panel is wide (Edit to Page builder on a shop) cut the last one mid-word ("Page b") with no
+       sign that the row scrolls: the cut edge fades while there is more to the right. */
+    const markClippedTabs = () => tabs.classList.toggle('is-clipped', tabs.scrollLeft + tabs.clientWidth < tabs.scrollWidth - 2);
+    tabs.addEventListener('scroll', markClippedTabs, { passive: true });
+    if (typeof ResizeObserver === 'function') new ResizeObserver(markClippedTabs).observe(tabs);
 
     const closeButton = el('button', 'le-close', '×');
     closeButton.type = 'button';
