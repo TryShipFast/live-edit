@@ -179,6 +179,16 @@ describe('on the page a visitor sees', () => {
         expect(document.querySelector('[data-kit-map-directions]').getAttribute('href')).toBe('https://www.google.com/maps/dir/?api=1&destination=Wuse%202%2C%20Abuja');
     });
 
+    it('loads the map by default when its markup says it is shown', () => {
+        document.body.innerHTML = map().replace('data-kit-map ', 'data-kit-map data-kit-map-shown ');
+        start(document);
+
+        const place = document.querySelector('[data-kit-map]');
+        expect(place.querySelector('[data-kit-map-frame] iframe')?.getAttribute('src')).toBe(mapSrc('12 Allen Avenue, Ikeja'));
+        expect(place.querySelector('[data-kit-map-show]')).toBeNull();
+        expect(place.querySelector('.kit-map__picture')).toBeNull();
+    });
+
     it('previews an addressed map when Live Edit turns on after the page has loaded', async () => {
         document.body.innerHTML = map();
         start(document);

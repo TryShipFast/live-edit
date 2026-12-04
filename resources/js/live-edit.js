@@ -4881,25 +4881,32 @@ const bootLiveEdit = () => {
                 const column = selectedContainerList.closest('.kit-layout__column');
                 const spacing = document.createElement('div');
                 spacing.className = 'le-builder-spacing';
+                const spacingTitle = document.createElement('div');
+                spacingTitle.className = 'le-section-heading';
+                spacingTitle.textContent = `Spacing for ${layout?.dataset.label?.toLowerCase() ?? 'this container'}`;
+                const spacingHint = document.createElement('p');
+                spacingHint.className = 'le-hint';
+                spacingHint.textContent = 'Choose which part of this container to space.';
                 const gap = document.createElement('button');
                 gap.type = 'button';
                 gap.className = 'le-btn-outline le-wide';
                 gap.dataset.kitLayoutSpacing = 'gap';
-                gap.textContent = 'Set space between columns';
+                gap.textContent = 'Between columns';
                 gap.addEventListener('click', () => grid && editStyle(grid));
                 const inside = document.createElement('button');
                 inside.type = 'button';
                 inside.className = 'le-btn-outline le-wide';
                 inside.dataset.kitLayoutSpacing = 'inside';
-                inside.textContent = 'Set space inside this column';
+                inside.textContent = `Inside ${column?.dataset.label?.toLowerCase() ?? 'this column'}`;
                 inside.addEventListener('click', () => column && editStyle(column));
                 const outside = document.createElement('button');
                 outside.type = 'button';
                 outside.className = 'le-btn-outline le-wide';
                 outside.dataset.kitLayoutSpacing = 'outside';
-                outside.textContent = 'Set space around this container';
+                outside.textContent = 'Around the container';
                 outside.addEventListener('click', () => layout && editStyle(layout));
-                spacing.append(gap, inside, outside);
+                if (!grid || getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).length < 2) gap.hidden = true;
+                spacing.append(spacingTitle, spacingHint, gap, inside, outside);
                 drawerFields.append(spacing);
             }
 
