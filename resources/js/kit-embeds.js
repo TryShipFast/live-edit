@@ -177,8 +177,8 @@ export function start(doc = document) {
         });
         root.querySelectorAll?.('[data-kit-map]').forEach((map) => {
             const address = cleanAddress(map.querySelector('[data-kit-map-address]')?.textContent ?? '');
-            if (editing(doc) && address) map.setAttribute('data-kit-map-shown', '');
-            drawMap(map);
+            if (editing(doc) && address) showMap(map);
+            else drawMap(map);
         });
     };
 
@@ -199,14 +199,16 @@ export function start(doc = document) {
     let queued = false;
     const observer = new (doc.defaultView?.MutationObserver ?? MutationObserver)((changes) => {
         if (queued) return;
-        if (!changes.some((change) => change.target?.closest?.('[data-kit-map], [data-kit-video]') || [...(change.addedNodes ?? [])].some((node) => node.querySelector?.('[data-kit-map], [data-kit-video]') || node.matches?.('[data-kit-map], [data-kit-video]')))) return;
+        const editingChanged = changes.some((change) => change.type === 'attributes' && change.target === doc.body && change.attributeName === 'class');
+        const embedChanged = changes.some((change) => change.target?.closest?.('[data-kit-map], [data-kit-video]') || [...(change.addedNodes ?? [])].some((node) => node.querySelector?.('[data-kit-map], [data-kit-video]') || node.matches?.('[data-kit-map], [data-kit-video]')));
+        if (!editingChanged && !embedChanged) return;
         queued = true;
         (doc.defaultView?.requestAnimationFrame ?? ((go) => setTimeout(go, 16)))(() => {
             queued = false;
             ready(doc);
         });
     });
-    observer.observe(doc.body ?? doc.documentElement, { childList: true, subtree: true, characterData: true });
+    observer.observe(doc.body ?? doc.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
     doc.__kitEmbeds = { observer, ready };
 
     return doc.__kitEmbeds;

@@ -179,6 +179,22 @@ describe('on the page a visitor sees', () => {
         expect(document.querySelector('[data-kit-map-directions]').getAttribute('href')).toBe('https://www.google.com/maps/dir/?api=1&destination=Wuse%202%2C%20Abuja');
     });
 
+    it('previews an addressed map when Live Edit turns on after the page has loaded', async () => {
+        document.body.innerHTML = map();
+        start(document);
+        const place = document.querySelector('[data-kit-map]');
+        expect(place.querySelector('iframe')).toBeNull();
+        expect(place.querySelector('[data-kit-map-show]')).not.toBeNull();
+
+        // The host can start Live Edit after the page and its map script are already ready.
+        document.body.classList.add('editing');
+        await new Promise((resolve) => setTimeout(resolve, 30));
+
+        expect(place.hasAttribute('data-kit-map-shown')).toBe(true);
+        expect(place.querySelector('[data-kit-map-frame] iframe')?.getAttribute('src')).toBe(mapSrc('12 Allen Avenue, Ikeja'));
+        expect(place.querySelector('[data-kit-map-show]')).toBeNull();
+    });
+
     it('a press on Show map while the page is edited opens nothing (the editor opens the map’s panel)', () => {
         document.body.innerHTML = map();
         start(document);
