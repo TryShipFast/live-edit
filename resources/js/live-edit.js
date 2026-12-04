@@ -370,6 +370,9 @@ const bootLiveEdit = () => {
         const { drawer, drawerTabs, drawerSubject, drawerTitle, drawerTrail, drawerFields, drawerDelete, toggleButton, statusText, linkHandle, bgHandle } = ui;
 
         let current = null;
+        // The product grid can run a product's option action on this page or on the product page after a visit.
+        // Keep Ask AI's action handler in the editor scope so both paths use the same saved list action.
+        let chatAct = null;
         // Set with Undo, below: changes one panel saved together, undone together.
         let savedTogether = () => {};
 
@@ -7509,6 +7512,7 @@ const bootLiveEdit = () => {
                                     sessionStorage.setItem('le-product-option-action', JSON.stringify({
                                         phase: 'edit', key: listKey,
                                         action: row.kind === 'product' ? 'add' : 'remove',
+                                        confirmed: row.kind === 'size',
                                         ...(itemId ? { item_id: itemId } : {}), returnHref: window.location.href,
                                     }));
                                     sessionStorage.setItem('tb_editing', '1');
@@ -7516,7 +7520,7 @@ const bootLiveEdit = () => {
                                 window.location.href = product.href;
                                 return;
                             }
-                            const result = await chatAct({ type: 'list', key: listKey, action: row.kind === 'product' ? 'add' : 'remove', ...(itemId ? { item_id: itemId } : {}) });
+                            const result = await chatAct({ type: 'list', key: listKey, action: row.kind === 'product' ? 'add' : 'remove', confirmed: row.kind === 'size', ...(itemId ? { item_id: itemId } : {}) });
                             if (!result?.ok) { ui.toast(result?.error || 'That option could not be changed.'); return; }
                             reloadWithToast(row.kind === 'product' ? `An option was added to ${product.name}. Edit its name, price and SKU in this grid.` : `An option was removed from ${product.name}.`);
                         });
@@ -10101,7 +10105,7 @@ const bootLiveEdit = () => {
          * server as drafts and shown here the way any saved draft is (settle); a photo opens that picture's own panel
          * and Publish the editor's own window, so the chat has no second way of doing either.
          */
-        if (ui.chatButton && !ui.chatButton.hidden) {
+        if (ui.chatButton) {
             /*
              * The chat's code is not in the editor's bundle: it is fetched on the first press of Ask AI (ask-ai.js,
              * built on its own), so an editor that never asks loads nothing more (owner, 12 Nov 2026: "lightweight,
@@ -10160,7 +10164,7 @@ const bootLiveEdit = () => {
 
                 return result ?? { ok: false, error: 'That could not be saved.' };
             };
-            const chatAct = async (action) => {
+            chatAct = async (action) => {
                 if (!document.body.classList.contains('editing')) setEditing(true);
                 /*
                  * A download's file, attached to the message ("this is the cookbook PDF"): sent exactly as the Shop tab's
@@ -10883,9 +10887,18 @@ const bootLiveEdit = () => {
                     if (!list) return { ok: false, error: 'That list is not on this page any more.' };
                     const item = action.item_id ? list.querySelector(`:scope > [data-edit-item="${CSS.escape(action.item_id)}"]`) : null;
                     const target = item ?? list;
+                    const productOptions = Boolean(list.closest('[data-kit-product]') && list.querySelector('[data-kit-variant]'));
+                    const optionIds = () => [...list.children].filter((child) => child.dataset.editItem).map((child) => child.dataset.editItem);
                     const refused = refusedFor(target);
                     if (refused) return refused;
                     if (team && !team.beforeEdit(target, { onRefused: () => closeDrawer(true) })) return { ok: false, locked: heldBySomeoneElse(target) ?? { label: 'that part', name: 'A teammate' } };
+                    // Edit products already asked the owner before sending this removal. Save the list directly, so
+                    // opening the variant's panel does not ask a second time to delete the same card.
+                    if (productOptions && action.action === 'remove' && item && action.confirmed) {
+                        if (optionIds().length <= 1) return { ok: false, error: 'A product needs at least one option.' };
+                        try { await saveListOrder(list, optionIds().filter((id) => id !== item.dataset.editItem)); } catch (error) { return { ok: false, error: error.message || 'That option could not be removed.' }; }
+                        return { ok: true };
+                    }
                     openNode(target);
                     await settled();
                     const buttons = [...drawerFields.querySelectorAll('[data-act]')];
@@ -10906,8 +10919,6 @@ const bootLiveEdit = () => {
                     }
                     // Product pages can draw their options list inside a custom buy box whose panel does not expose
                     // the generic list buttons. Keep the same saved order format and confirmation as the regular list.
-                    const productOptions = Boolean(list.closest('[data-kit-product]') && list.querySelector('[data-kit-variant]'));
-                    const optionIds = () => [...list.children].filter((child) => child.dataset.editItem).map((child) => child.dataset.editItem);
                     if (!button && productOptions && action.action === 'add') {
                         const ids = optionIds();
                         const maximum = parseInt(list.dataset.editListMax ?? '', 10);
@@ -10918,7 +10929,7 @@ const bootLiveEdit = () => {
                     }
                     if (!button && productOptions && action.action === 'remove' && item) {
                         if (optionIds().length <= 1) return { ok: false, error: 'A product needs at least one option.' };
-                        if (!await askTo({ title: 'Remove this option?', subtitle: 'Undo brings it back.', yes: 'Remove option', no: 'Keep it' })) return { ok: false, kept: true, error: 'Kept as it was.' };
+                        if (!action.confirmed && !await askTo({ title: 'Remove this option?', subtitle: 'Undo brings it back.', yes: 'Remove option', no: 'Keep it' })) return { ok: false, kept: true, error: 'Kept as it was.' };
                         try { await saveListOrder(list, optionIds().filter((id) => id !== item.dataset.editItem)); } catch (error) { return { ok: false, error: error.message || 'That option could not be removed.' }; }
                         return { ok: true };
                     }
@@ -12179,16 +12190,17 @@ const bootLiveEdit = () => {
         if (productOptionAction?.phase === 'edit') {
             sessionStorage.removeItem('le-product-option-action');
             window.setTimeout(async () => {
-                for (let attempt = 0; attempt < 100 && typeof window.__liveEditChat?.act !== 'function'; attempt++) {
+                for (let attempt = 0; attempt < 100 && typeof chatAct !== 'function'; attempt++) {
                     await new Promise((resolve) => window.setTimeout(resolve, 100));
                 }
-                const act = window.__liveEditChat?.act;
+                const act = chatAct;
                 if (typeof act !== 'function') {
                     ui.toast('The editor is still loading. Open Edit products and try again.');
                     return;
                 }
                 const result = await act({
                     type: 'list', key: productOptionAction.key, action: productOptionAction.action,
+                    confirmed: Boolean(productOptionAction.confirmed),
                     ...(productOptionAction.item_id ? { item_id: productOptionAction.item_id } : {}),
                 }).catch(() => null);
                 if (!result?.ok) { ui.toast(result?.error || 'That option could not be changed.'); return; }
