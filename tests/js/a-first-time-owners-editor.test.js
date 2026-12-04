@@ -1,0 +1,69 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { looksLikeAConsentNote, nameForWords } from '../../resources/js/support.js';
+
+const source = (path) => readFileSync(join(process.cwd(), path), 'utf8');
+const html = (markup) => {
+    const holder = document.createElement('div');
+    holder.innerHTML = markup;
+    document.body.append(holder);
+
+    return holder.firstElementChild;
+};
+
+/* A first-time owner's walk on Maren Salon (4 Dec 2026): what it found, kept from coming back. */
+
+describe('a card word with no name of its own', () => {
+    it('is named by what it is, not by quoting itself', () => {
+        expect(nameForWords('“₦26,000”', '₦26,000')).toBe('Price');
+        expect(nameForWords('“$118”', '$118')).toBe('Price');
+        expect(nameForWords('“NGN 5,000”', 'NGN 5,000')).toBe('Price');
+        expect(nameForWords('“75 min”', '75 min')).toBe('Time');
+        expect(nameForWords('“Restyle”', 'Restyle')).toBe('Words');
+    });
+
+    it('keeps a name the design or the page gives', () => {
+        expect(nameForWords('Heading', 'Stylist')).toBe('Heading');
+        expect(nameForWords('Paragraph', 'Three years or more')).toBe('Paragraph');
+    });
+});
+
+describe("the website's own cookie note", () => {
+    const view = { position: 'fixed', height: 90, viewportHeight: 900 };
+    const note = () => html('<div class="cookie"><p>This site sets no cookies. <a href="/privacy">Cookies and privacy</a></p><button>OK</button></div>');
+
+    it('is found when it floats over the page with a button to answer it', () => {
+        expect(looksLikeAConsentNote(note(), view)).toBe(true);
+    });
+
+    it('is not something in its place in the page, a header, a full-screen wall or a note about something else', () => {
+        expect(looksLikeAConsentNote(note(), { ...view, position: 'static' })).toBe(false);
+        expect(looksLikeAConsentNote(html('<header><p>Privacy</p><button>Menu</button></header>'), view)).toBe(false);
+        expect(looksLikeAConsentNote(note(), { ...view, height: 800 })).toBe(false);
+        expect(looksLikeAConsentNote(html('<div><p>Free delivery this week</p><button>Shop</button></div>'), view)).toBe(false);
+    });
+
+    it('is put back as the website had it when editing ends', () => {
+        const editor = source('resources/js/live-edit.js');
+        expect(editor).toContain('const setEditing = (on) => {\n            keepConsentNotesInPlace(on);');
+        expect(editor).toMatch(/if \(!on\) \{\s*keptInPlace\.forEach/);
+    });
+});
+
+describe('the bar', () => {
+    it('keeps Brand, Changes, Page builder, Redo and Help in More at every width', () => {
+        const chrome = source('resources/js/chrome.js');
+        expect(chrome).toContain('const tucked = [redoButton, helpButton, brandButton, changesButton, pageBuilderButton]');
+        expect(chrome).toContain('.le-toolbar.has-more .le-more { display: inline-flex; }');
+    });
+});
+
+describe('the first-visit guide', () => {
+    it('starts with clicking when there are no AI credits, and names Ask AI as using them', () => {
+        const editor = source('resources/js/live-edit.js');
+        expect(editor).toContain("const noCredits = window.liveEditChat?.balance?.balance === 0;");
+        expect(editor).toContain('...(noCredits ? [] : [askAiStep]),');
+        expect(editor).toContain('Each message uses one AI credit');
+    });
+});

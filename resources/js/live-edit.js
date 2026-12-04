@@ -57,7 +57,7 @@ import { addressFromTheRoot } from './site-address.js';
 import { biggestThatFits, howMuchSurvives, inSourcePixels, movedWithin, whatIsThereNow } from './fitting.js';
 import { attrsWorthSending, creditWorthSending } from './only-what-changed.js';
 import { confirm as confirmChange, expectChange, takeExpected } from './verify.js';
-import { apiRequestFor, attributeOf, backgroundImageOf, classListWith, declaredStyleProps, displayedValue, iconNamesIn, isJsonResponse, looksLikeAPicture, orderedIcons, ownTextOf, parseEditKey, requestInit, stylePropsFor, interactiveTarget, nameOfControl, givesUpAfter, ranOutOfTime, WAITS_AT_MOST, wordsEditedElsewhere, PUTS_BACK, worthReverting, shownWords, heardNotSeen, styledWordsIn } from './support.js';
+import { apiRequestFor, attributeOf, backgroundImageOf, classListWith, declaredStyleProps, displayedValue, iconNamesIn, isJsonResponse, looksLikeAPicture, orderedIcons, ownTextOf, parseEditKey, requestInit, stylePropsFor, interactiveTarget, nameOfControl, givesUpAfter, ranOutOfTime, WAITS_AT_MOST, wordsEditedElsewhere, PUTS_BACK, worthReverting, shownWords, heardNotSeen, styledWordsIn, looksLikeAConsentNote, nameForWords } from './support.js';
 
 /**
  * "Keep all of it", as distinct from "no choice was made".
@@ -2708,7 +2708,12 @@ const bootLiveEdit = () => {
             // words, its photo, its link), under the panel's own hint (owner, 30 Nov 2026: "i haven't seen it at all")
             const fromALink = drawerFields.querySelector('.le-connected');
             if (fromALink && fromALink.parentElement !== drawerFields) fromALink.parentElement.removeChild(fromALink);
-            if (fromALink) {
+            if (fromALink?.hasAttribute('data-not-on-plan')) {
+                // On a plan without it (Pro and Agency only, owner 14 Nov 2026) it is offered last, its reason and the
+                // way to Pro one press away, rather than above the photo or the words on every panel of a Free owner's
+                // site (first-time owner walk, 4 Dec 2026).
+                drawerFields.append(fromALink);
+            } else if (fromALink) {
                 const topHint = drawerFields.querySelector(':scope > .le-hint');
                 if (topHint && topHint === drawerFields.firstElementChild) topHint.after(fromALink);
                 else drawerFields.prepend(fromALink);
@@ -2880,7 +2885,36 @@ const bootLiveEdit = () => {
 
         const svgEditingAccessibility = new WeakMap();
         let linksRowsShown = false;
+        /*
+         * The website's own cookie note, in its place in the page while editing rather than floating over it: it
+         * covered the page's corner, the guide and on a phone the bar, and its OK could not close it (every press is
+         * the editor's). In place, its words can still be changed; it floats again in Preview and once editing is done.
+         */
+        const keptInPlace = new Map();
+        const keepConsentNotesInPlace = (on) => {
+            if (!on) {
+                keptInPlace.forEach((style, node) => { if (style === null) node.removeAttribute('style'); else node.setAttribute('style', style); });
+                keptInPlace.clear();
+
+                return;
+            }
+            const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT);
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                if (node.id === 'live-edit-ui' || keptInPlace.has(node)) continue;
+                const style = getComputedStyle(node);
+                if (style.position !== 'fixed') continue;
+                const rect = node.getBoundingClientRect();
+                if (!looksLikeAConsentNote(node, { position: style.position, height: rect.height, viewportHeight: window.innerHeight })) continue;
+                keptInPlace.set(node, node.getAttribute('style'));
+                for (const [name, value] of [['position', 'relative'], ['inset', 'auto'], ['transform', 'none'], ['margin', '24px auto'], ['z-index', 'auto']]) {
+                    node.style.setProperty(name, value, 'important');
+                }
+            }
+        };
         const setEditing = (on) => {
+            keepConsentNotesInPlace(on);
+            // a note the website shows a moment after loading (Maren's starts hidden) is found when it appears
+            if (on) [900, 3000].forEach((wait) => window.setTimeout(() => { if (document.body.classList.contains('editing')) keepConsentNotesInPlace(true); }, wait));
             // the lists from a link show their rows, as visitors see them, from the first moment of editing
             if (on && !linksRowsShown && window.liveEditLists) { linksRowsShown = true; try { showEveryLinksRows(); } catch { /* the design's words stay */ } }
             // Before anything counts an element as editable, since this decides
@@ -6483,7 +6517,7 @@ const bootLiveEdit = () => {
                 const wrap = document.createElement('label');
                 wrap.className = 'le-field';
                 // Named by what the design calls it (data-field "car": Car), never "Text" twice.
-                wrap.append(node.dataset.editLabel ?? (node.hasAttribute('data-sample-note') ? 'Sample note' : describeElement(node)));
+                wrap.append(node.dataset.editLabel ?? (node.hasAttribute('data-sample-note') ? 'Sample note' : nameForWords(describeElement(node), was)));
                 const box = document.createElement('textarea');
                 box.className = 'le-input le-textarea le-item-word';
                 box.rows = was.length > 60 ? 3 : 1;
@@ -10008,6 +10042,8 @@ const bootLiveEdit = () => {
                 return drawerTabs[name];
             }, { available: () => Boolean(drawerTabs[name]) });
             // Before anything is saved the bar says Published, not Publish: the step says what it will become.
+            const noCredits = window.liveEditChat?.balance?.balance === 0;
+            const askAiStep = { point: Object.assign(() => inBar('chatDock'), { available: () => Boolean(inBar('chatDock')) }), title: 'Tell Ask AI what to change', copy: 'Type or say what you want here, like: change the heading to Fresh bread every morning. It changes your page at once, and Undo takes it back.' };
             const publishStep = { point: () => inBar('publishButton'), title: 'Nothing is live until you publish', copy: 'Everything you save is a draft only you can see. Once you have saved a change, this button says Publish with how many are waiting: press it and visitors see them.' };
             const menuLink = () => first('header nav a[data-edit], header nav a[data-edit-href], nav a[data-edit], nav a[data-edit-href]');
             const menuTrigger = () => first('header [aria-expanded], nav [aria-expanded]');
@@ -10054,11 +10090,14 @@ const bootLiveEdit = () => {
                      * The chat first (owner, 12 Nov 2026: "you're chatting with your website page / Not looking for
                      * what to click"); clicking stays the next step, for those who like to do it themselves.
                      */
-                    { point: Object.assign(() => inBar('chatDock'), { available: () => Boolean(inBar('chatDock')) }), title: 'Tell Ask AI what to change', copy: 'Type or say what you want here, like: change the heading to Fresh bread every morning. It changes your page at once, and Undo takes it back.' },
-                    { point: find.words, waitFor: 'editor', title: 'Or click any words to change them', copy: 'Try it now: click the words ringed in blue. Their editor opens on the right.', done: 'That is the editor. Change the words, then press Save changes. Photos and links work the same way.' },
+                    // With no AI credits the chat answers with a price list, so clicking comes first and Ask AI last,
+                    // saying it uses credits (first-time owner walk, 4 Dec 2026: a Free owner's first try asked to pay).
+                    ...(noCredits ? [] : [askAiStep]),
+                    { point: find.words, waitFor: 'editor', title: noCredits ? 'Click any words to change them' : 'Or click any words to change them', copy: 'Try it now: click the words ringed in blue. Their editor opens on the right.', done: 'That is the editor. Change the words, then press Save changes. Photos and links work the same way.' },
                     // the buttons by the names the card's panel gives them (+ Add another, Delete this card), where they are
                     { point: find.card, title: 'Cards can be moved and copied', copy: 'Click a card: its panel holds all its words, and at the bottom the buttons to move it, add another like it and delete it.' },
                     { point: tab('Brand'), title: 'Your name, logo and colours, once', copy: 'The Brand tab holds what every page shares, such as your logo, contact details, colours and fonts. Change them here and every page follows.' },
+                    ...(noCredits ? [{ ...askAiStep, title: 'Ask AI can change it for you', copy: 'Type or say what you want here, like: change the heading to Fresh bread every morning. Each message uses one AI credit; you can add credits from the chat.' }] : []),
                     publishStep,
                 ],
                 text: [

@@ -1641,7 +1641,7 @@ select.le-input {
    Folded (a phone, or a bar that would not fit on one line): Edit or Done, Undo, Publish and More; the rest
    are offered in the More sheet. */
 .le-more { display: none; }
-.le-toolbar.is-folded .le-more { display: inline-flex; }
+.le-toolbar.is-folded .le-more, .le-toolbar.has-more .le-more { display: inline-flex; }
 .le-toolbar .le-out { display: none !important; }
 .le-toolbar.is-tight .le-status > span:not(.le-dot) { display: none; }
 .le-toolbar.is-tight .le-status { padding: 0 2px; gap: 0; }
@@ -2619,7 +2619,16 @@ export function createChrome() {
         if (!toolbar.isConnected || !toolbar.getClientRects().length || toolbar.style.display === 'none') return;
         const overflows = () => toolbar.scrollWidth > toolbar.clientWidth + 1;
         [...foldQuiet, ...foldOrder].forEach((node) => node.classList.remove('le-out'));
-        toolbar.classList.remove('is-tight', 'is-folded');
+        toolbar.classList.remove('is-tight', 'is-folded', 'has-more');
+        /*
+         * Kept in More at every width (first-time owner walk, 4 Dec 2026: fourteen controls on the bar before the
+         * first edit): Brand, Changes and Page builder are also tabs of the panel, Redo follows Undo, and Help is
+         * asked for least. The bar keeps Edit or Done, Undo, Pages, + Section, + Form (owner, 8 Nov 2026), Ask AI,
+         * Preview and Publish.
+         */
+        const tucked = [redoButton, helpButton, brandButton, changesButton, pageBuilderButton].filter((node) => node && !node.hidden);
+        tucked.forEach((node) => node.classList.add('le-out'));
+        if (tucked.length) toolbar.classList.add('has-more');
         let fold = false;
         if (phone?.matches) {
             fold = true;
@@ -2639,7 +2648,7 @@ export function createChrome() {
         }
         // Our own change of class is not a reason to measure again.
         foldWatch?.takeRecords();
-        if (!fold && sheetOpen) closeSheet({ focus: false });
+        if (!fold && !tucked.length && sheetOpen) closeSheet({ focus: false });
     };
     let fitQueued = false;
     const refit = () => {

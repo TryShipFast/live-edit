@@ -1,5 +1,19 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.43 (4 Dec 2026)
+
+The rest of a first-time owner's walk on Maren Salon:
+- The bar is shorter before the first edit: Brand, Changes and Page builder (also tabs of the panel), Redo and Help are
+  in More at every width. The bar keeps Edit or Done, Undo, Pages, + Section, + Form, Ask AI, Preview and Publish.
+- With no AI credits the first-visit guide starts with clicking words, and Ask AI comes before Publish, saying each
+  message uses a credit (its first step had answered a Free owner's first try with a price list).
+- The website's own cookie note sits in its place in the page while editing, not over the page, the guide and on a
+  phone the bar; its words can be changed there, and it floats again in Preview and once editing is done.
+- Get these from a link, on a plan without it, is offered at the foot of a panel rather than above the photo or the
+  words; on Pro and Agency it stays first.
+- A card's words with no name of their own are named by what they are (Price, Time, Words), not by quoting
+  themselves.
+
 ## 0.23.42 (4 Dec 2026)
 
 A heading with styled words in it opens whole (a first-time owner's walk on Maren Salon: a press on "Tuesday." in

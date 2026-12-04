@@ -658,6 +658,35 @@ export const styledWordsIn = (outer, isPart) => {
     return holders;
 };
 
+/**
+ * A website's own cookie or consent note, floating over the page (live-edit.js keepsConsentNotesInPlace): fixed in
+ * place, not the header or a menu, a short note about cookies, consent, tracking or privacy with a button to answer
+ * it, and not a full-screen wall. While editing it covered the page's corner and could not be closed, every press
+ * being the editor's (first-time owner walk on Maren Salon, 4 Dec 2026).
+ */
+export const looksLikeAConsentNote = (node, { position, height, viewportHeight }) => {
+    if (position !== 'fixed' || !node || node.closest('header, nav, [role="banner"], [role="navigation"], #live-edit-ui')) return false;
+    const words = (node.textContent ?? '').replace(/\s+/g, ' ').trim();
+    if (!words || words.length > 600 || !/cookie|consent|tracking|privacy/i.test(words)) return false;
+    if (!node.querySelector('button, [role="button"], input[type="button"], input[type="submit"], a')) return false;
+
+    return height > 0 && height < viewportHeight * 0.6;
+};
+
+/**
+ * The name over a box of a card's words when the design gives it none (live-edit.js editItemWords): the panel used to
+ * quote the words themselves, “₦26,000” over a box holding ₦26,000 (first-time owner walk on Maren Salon, 4 Dec 2026).
+ * A name the design gives, or one that is not a quote of the words, is kept.
+ */
+export const nameForWords = (name, words) => {
+    if (!/^“[\s\S]*”$/.test(String(name ?? '').trim())) return name;
+    const said = String(words ?? '').replace(/\s+/g, ' ').trim();
+    if (/^(?:[\p{Sc}]\s?\d|\d[\d.,\s]*\s?[\p{Sc}])/u.test(said) || /^(?:NGN|USD|GBP|EUR|KES|GHS|ZAR)\s?\d/i.test(said)) return 'Price';
+    if (/^\d+(?:[.,]\d+)?\s?(?:min|mins|minutes|hr|hrs|hour|hours|h|days?|weeks?)\b/i.test(said)) return 'Time';
+
+    return 'Words';
+};
+
 export const wordsEditedElsewhere = (element, longest = 24) =>
     [...(element?.children ?? [])]
         .map((child) => (child.textContent ?? '').replace(/\s+/g, ' ').trim())

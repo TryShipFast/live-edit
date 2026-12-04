@@ -400,6 +400,8 @@ export function renderConnectedList({ list, label = 'This list', notify = () => 
     if (!parts.length) return null;
 
     const block = el('div', 'le-connected');
+    // not on this plan: offered at the foot of the panel, under what the owner came to change (live-edit.js openDrawer)
+    if (config.offered === false) block.dataset.notOnPlan = '';
     // Its choices are saved by its own Save, never by the panel's Save changes: a change in here must not light that
     // one up as unsaved words (two Saves side by side is the one thing a first-time owner cannot tell apart).
     for (const kind of ['input', 'change', 'keydown']) {
