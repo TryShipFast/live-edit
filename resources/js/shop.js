@@ -158,7 +158,7 @@ export const renderShopPanel = ({
     container, config, save, done, notify = () => {}, doc = document,
     categories = [], newCategory = null, categoryProducts = null, importProducts = null, undoImport = null,
     catalogue = null, upload = null, taken = [], flashSale = null, ask = null, products = null, knownSkus = async () => [],
-    attachFile = null,
+    attachFile = null, productAdded = null,
 }) => {
     const el = (tag, className, text) => {
         const node = doc.createElement(tag);
@@ -775,11 +775,41 @@ export const renderShopPanel = ({
         const product = checked.ready[0];
         if (photo) product.photo = await upload(photo);
         await save(catalogue.key, JSON.stringify([...own, product]));
+        const memberships = [];
         for (const category of categories) {
             const parent = categories.some((other) => other !== category && String(other.id).startsWith(`${category.id}/`));
             if (!category.productsKey || !Array.isArray(category.has) || category.has.includes(product.id)) continue;
-            if (product.categories.includes(category.id) || parent) await save(category.productsKey, JSON.stringify([...category.has, product.id]));
+            if (product.categories.includes(category.id) || parent) {
+                const has = [...category.has, product.id];
+                await save(category.productsKey, JSON.stringify(has));
+                memberships.push({ category, has });
+            }
         }
+        own.push(product);
+        memberships.forEach(({ category, has }) => {
+            category.has.splice(0, category.has.length, ...has);
+            category.chosen = [...has];
+        });
+        const pages = doc.defaultView?.liveEditPages;
+        const base = pages?.editorBase;
+        const like = String(product.like ?? '');
+        const folder = like.split('/').filter(Boolean).slice(0, -1).join('/');
+        const page = `${folder ? `${folder}/` : ''}${product.id}`;
+        const href = base && like ? `${base}${page}` : null;
+        // Products reads catalogue.items, while the Shop form owns its separate `own` array.
+        // Keep the shared list in sync so the new row is visible in Edit > Products immediately.
+        if (Array.isArray(catalogue.items) && !catalogue.items.some((item) => item.id === product.id)) {
+            catalogue.items.push({ id: product.id, name: product.name, price: product.price, ...(product.sku ? { sku: product.sku } : {}) });
+        }
+        if (href && Array.isArray(catalogue.drawn) && !catalogue.drawn.some((one) => one.id === product.id)) {
+            catalogue.drawn.push({ id: product.id, href });
+        }
+        if (href && Array.isArray(pages?.pages) && !pages.pages.some((one) => one.id === page)) {
+            pages.pages.push({ id: page, title: product.name, href, kind: 'record', made: true, added: true });
+        }
+        const message = `${product.name} is added. Press Edit beside it to add its description and more photos.`;
+        if (productAdded) productAdded(product, message);
+        else done?.(message);
         return product;
     }
 
@@ -847,8 +877,7 @@ export const renderShopPanel = ({
             go.disabled = true;
             go.textContent = 'Adding…';
             try {
-                const product = await addProduct({ name: name.value, price: price.value, sku: sku.value.trim(), collections: chosen, photo });
-                done?.(`${product.name} is added. Press Edit beside it to add its description and more photos.`);
+                await addProduct({ name: name.value, price: price.value, sku: sku.value.trim(), collections: chosen, photo });
             } catch (error) {
                 notify(error.message);
                 go.disabled = false;

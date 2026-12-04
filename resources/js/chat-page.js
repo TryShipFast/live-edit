@@ -368,7 +368,7 @@ export function pageForTheChat(root = document) {
 
     const containerBlocks = [];
     const visibleLayouts = [...root.querySelectorAll('.kit-layout')].filter((layout) => !locked(layout)
-        && !inAHiddenLayout(layout, shownLayouts) && layout.getClientRects().length > 0);
+        && !inAHiddenLayout(layout, shownLayouts) && layout.getClientRects().length > 0).slice(0, 40);
     for (const [layoutIndex, layout] of visibleLayouts.entries()) {
         const id = layout.getAttribute('data-instance') || layout.getAttribute('data-edit-section');
         if (!id) continue;
@@ -409,7 +409,7 @@ export function pageForTheChat(root = document) {
                 .map((property) => [property, String(saved[property])]));
 
             return { key: styleKey, label: cut(label, 160), properties, ...(Object.keys(values).length ? { values } : {}) };
-        }).filter(Boolean).filter((control, index, controls) => controls.findIndex((candidate) => candidate.key === control.key) === index);
+        }).filter(Boolean).filter((control, index, controls) => controls.findIndex((candidate) => candidate.key === control.key) === index).slice(0, 60);
         containerBlocks.push({ id, name: cut(name, 80), columns, style_controls: styleControls });
     }
 

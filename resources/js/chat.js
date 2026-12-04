@@ -616,7 +616,9 @@ export function createChat({ shadow, request, showSaved, openPhoto, openPublish,
                     : 'I could not make that change on this page.';
             }
         } catch (error) {
-            entry = { role: 'assistant', text: error.message || 'Something went wrong. Please try again.' };
+            entry = { role: 'assistant', text: error.status === 422
+                ? 'I could not read this page’s editing details, so I could not make that change. Your request was not applied. Please try again.'
+                : (error.message || 'Something went wrong. Please try again.') };
             if (error.status === 402) {
                 waitingToSend = text;
                 outOfCredits(entry, error);

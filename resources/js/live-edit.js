@@ -1717,6 +1717,11 @@ const bootLiveEdit = () => {
             },
             // A download's file, kept by the host (window.liveEditShop.downloads): private, never on the published site.
             attachFile: window.liveEditShop?.downloads?.attach ? (product, file, progress) => attachADownload(product, file, window.liveEditShop, progress) : null,
+            productAdded: (_product, message) => {
+                if (current?.kind === 'products') void editProducts({ pressed: lastOpened });
+                else if (drawerTabs.Shop?.classList.contains('is-on')) renderShop();
+                ui.toast(message);
+            },
         });
         const renderSeo = () => {
             seoPanel = renderSeoPanel({
@@ -10318,8 +10323,7 @@ const bootLiveEdit = () => {
                         const shopPanel = renderShop();
                         if (typeof shopPanel?.addProduct !== 'function') return { ok: false, error: 'Products cannot be added on this website.' };
                         const product = await shopPanel.addProduct(action);
-                        reloadWithToast(`${product.name} is added. Its photo can be uploaded later.`);
-                        return { ok: true, reload: true };
+                        return { ok: true, product };
                     } catch (error) {
                         return { ok: false, error: error.message || 'That product could not be added.' };
                     }
