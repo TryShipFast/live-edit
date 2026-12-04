@@ -591,6 +591,8 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-products-grid tr.is-size > td { background: var(--le-tint); }
 .le-product-photo { display: block; padding: 6px; }
 .le-product-option-action { min-height: 36px; white-space: nowrap; }
+.le-chip-btn.le-product-option-remove { color: var(--le-danger); border-color: rgba(225,29,72,.35); background: rgba(225,29,72,.05); }
+.le-chip-btn.le-product-option-remove:hover { color: var(--le-danger); border-color: var(--le-danger); background: rgba(225,29,72,.12); }
 .le-product-photo img { display: block; width: 44px; height: 44px; object-fit: cover; border-radius: 6px; }
 .le-product-collections-toggle { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; min-height: 44px; border: 0; background: transparent; padding: 6px 8px; font: inherit; font-size: 13px; color: var(--le-ink); text-align: left; cursor: pointer; }
 .le-product-collections-toggle:hover { background: #f2f6ff; }

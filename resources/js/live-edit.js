@@ -7475,7 +7475,7 @@ const bootLiveEdit = () => {
                     const row = rows[r];
                     const product = products[row.p];
                     if (c === COL.options) {
-                        const control = el('button', 'le-chip-btn le-product-option-action');
+                        const control = el('button', `le-chip-btn le-product-option-action${row.kind === 'size' ? ' le-product-option-remove' : ''}`);
                         control.type = 'button';
                         const size = row.kind === 'size' ? product.read.sizes[row.s] : null;
                         const listKey = size?.listKey || product.read.sizes.find((one) => one.listKey)?.listKey;
