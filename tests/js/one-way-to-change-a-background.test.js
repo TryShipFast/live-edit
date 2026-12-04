@@ -24,7 +24,7 @@ const element = (html) => {
     return document.body.firstElementChild;
 };
 
-const EVERY_PROP = ['background', 'backgroundImage', 'textColor', 'fontSize', 'paddingX', 'paddingY', 'radius', 'hidden'];
+const EVERY_PROP = ['background', 'backgroundImage', 'textColor', 'fontSize', 'fontWeight', 'lineHeight', 'textAlign', 'paddingX', 'paddingY', 'columnGap', 'columnRatio', 'contentWidth', 'contentAlign', 'pinColor', 'marginX', 'marginY', 'radius', 'hidden'];
 
 describe('one way to change a background', () => {
     it('does not offer the style control on a section that has its own editor', () => {
@@ -69,20 +69,38 @@ describe('one way to change a background', () => {
     it('offers a heading what suits a heading', () => {
         const heading = element('<h1>Glad to see you again</h1>');
 
-        expect(stylePropsFor(heading, EVERY_PROP)).toEqual(['textColor', 'fontSize', 'hidden']);
+        expect(stylePropsFor(heading, ['textColor', 'fontSize', 'fontWeight', 'lineHeight', 'textAlign', 'hidden'])).toEqual(['textColor', 'fontSize', 'fontWeight', 'lineHeight', 'textAlign', 'hidden']);
     });
 
     it('offers a picture only what can be done to a picture', () => {
         const picture = element('<img src="/hero.jpg" alt="">');
 
-        expect(stylePropsFor(picture, EVERY_PROP)).toEqual(['radius', 'hidden']);
+        expect(stylePropsFor(picture, ['radius', 'hidden'])).toEqual(['radius', 'hidden']);
     });
 
     it('offers a button its own colours', () => {
         const link = element('<a href="/pricing">Sign in</a>');
 
-        expect(stylePropsFor(link, EVERY_PROP))
+        expect(stylePropsFor(link, ['background', 'textColor', 'fontSize', 'radius', 'hidden']))
             .toEqual(['background', 'textColor', 'fontSize', 'radius', 'hidden']);
+    });
+
+    it('gives the container its own layout and appearance controls', () => {
+        const container = element('<button class="kit-layout__settings kit-layout__settings--container"></button>');
+        expect(stylePropsFor(container, EVERY_PROP)).toEqual(['background', 'textColor', 'paddingX', 'paddingY', 'contentWidth', 'contentAlign', 'marginX', 'marginY', 'radius']);
+    });
+
+    it('keeps column proportions on the column layout control', () => {
+        const layout = element('<div class="kit-layout"><button class="kit-layout__settings kit-layout__settings--columns"></button><div class="kit-layout__columns" style="--kit-layout-count:2"></div></div>');
+        const settings = layout.querySelector('.kit-layout__settings--columns');
+        expect(stylePropsFor(settings, EVERY_PROP)).toEqual(['columnGap', 'columnRatio']);
+    });
+
+    it('offers declared block styling on text and images', () => {
+        const text = element('<p data-style-props="background,paddingX,marginY">Copy</p>');
+        const image = element('<img data-style-props="contentWidth,marginY" src="/photo.jpg">');
+        expect(stylePropsFor(text, ['background', 'paddingX', 'marginY'])).toEqual(['background', 'paddingX', 'marginY']);
+        expect(stylePropsFor(image, ['contentWidth', 'marginY'])).toEqual(['contentWidth', 'marginY']);
     });
 
     it('narrows to what was declared rather than inventing controls', () => {

@@ -175,7 +175,11 @@ export function start(doc = document) {
             // a press plays it; Space too, as a button does
             link.setAttribute('role', 'button');
         });
-        root.querySelectorAll?.('[data-kit-map]').forEach(drawMap);
+        root.querySelectorAll?.('[data-kit-map]').forEach((map) => {
+            const address = cleanAddress(map.querySelector('[data-kit-map-address]')?.textContent ?? '');
+            if (editing(doc) && address) map.setAttribute('data-kit-map-shown', '');
+            drawMap(map);
+        });
     };
 
     doc.addEventListener('click', (event) => {

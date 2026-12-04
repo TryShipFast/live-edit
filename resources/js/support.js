@@ -725,22 +725,25 @@ export const stylePropsFor = (element, declared) => {
     const tag = element.tagName;
     let allowed;
 
-    if (element.matches('.kit-layout__settings')) {
+    if (element.matches('.kit-layout__settings--container')) {
+        allowed = ['contentWidth', 'contentAlign', 'paddingX', 'paddingY', 'marginX', 'marginY', 'background', 'radius', 'textColor'];
+    } else if (element.matches('.kit-layout__settings--columns')) {
+        allowed = ['columnGap', 'columnRatio'];
+        if (Number(element.closest('.kit-layout')?.querySelector('.kit-layout__columns')?.style.getPropertyValue('--kit-layout-count') || 0) !== 2) allowed = allowed.filter((name) => name !== 'columnRatio');
+    } else if (element.matches('.kit-layout__settings')) {
         allowed = ['columnGap', 'columnRatio', 'contentWidth', 'contentAlign'];
-        if (Number(element.parentElement?.querySelector('.kit-layout__columns')?.style.getPropertyValue('--kit-layout-count') || 0) !== 2) {
-            allowed = allowed.filter((name) => name !== 'columnRatio');
-        }
+        if (Number(element.parentElement?.querySelector('.kit-layout__columns')?.style.getPropertyValue('--kit-layout-count') || 0) !== 2) allowed = allowed.filter((name) => name !== 'columnRatio');
     } else if (tag === 'IMG') {
-        allowed = ['radius', 'hidden'];
+        allowed = ['contentWidth', 'contentAlign', 'marginX', 'marginY', 'radius', 'hidden'];
     } else if (tag === 'A' || tag === 'BUTTON') {
-        allowed = ['background', 'textColor', 'fontSize', 'radius', 'hidden'];
+        allowed = ['background', 'textColor', 'fontSize', 'fontWeight', 'paddingX', 'paddingY', 'marginX', 'marginY', 'radius', 'hidden'];
     } else if (/^(H[1-6]|P|SPAN|LI|BLOCKQUOTE|FIGCAPTION|DT|DD|TD|TH|CAPTION|CITE|Q|LABEL|STRONG|EM)$/.test(tag)) {
-        allowed = ['textColor', 'fontSize', 'fontWeight', 'lineHeight', 'textAlign', 'hidden'];
+        allowed = ['textColor', 'fontSize', 'fontWeight', 'lineHeight', 'textAlign', 'background', 'paddingX', 'paddingY', 'marginX', 'marginY', 'radius', 'hidden'];
     } else {
         allowed = ['background', 'backgroundImage', 'paddingY', 'paddingX', 'radius', 'hidden'];
+        if (element.matches('.kit-layout__block')) allowed = ['background', 'textColor', 'fontSize', 'fontWeight', 'lineHeight', 'textAlign', 'paddingX', 'paddingY', 'marginX', 'marginY', 'radius', 'hidden'];
         if (element.matches('.kit-layout__columns')) {
             allowed.push('columnGap');
-            allowed.push('contentWidth', 'contentAlign');
             if (Number(element.style.getPropertyValue('--kit-layout-count') || 0) === 2) allowed.push('columnRatio');
         }
         if (element.matches('.kit-map__pin')) allowed.push('pinColor');

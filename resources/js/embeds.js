@@ -16,6 +16,7 @@
  *                            > [data-kit-map-address] (the address, words)
  *                            > a[data-kit-map-directions] (Get directions: its words, and an address the panel keeps)
  */
+import { showMap } from './kit-embeds.js';
 import { NOT_A_VIDEO, NO_ADDRESS, cleanAddress, directionsFor, videoOf } from './embed-links.js';
 
 export { NOT_A_VIDEO, NO_ADDRESS };
@@ -178,6 +179,7 @@ export async function saveMap(map, { address, words = null }, { saveSetting }) {
         const on = parts.directions.hasAttribute('data-edit') ? parts.directions : parts.directions.querySelector('[data-edit]') ?? parts.directions;
         on.textContent = wordsNow;
     }
+    showMap(map);
 }
 
 const make = (doc, tag, className, text) => {
