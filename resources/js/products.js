@@ -102,6 +102,20 @@ export const readProduct = (doc, href = '') => {
     };
 };
 
+/** A product sold as one card among several on a shared page (Shop's `shown` entries). */
+export const readShownProduct = (doc, id, href = '') => {
+    const card = [...(doc?.querySelectorAll?.('[data-kit-product]') ?? [])]
+        .find((node) => node.getAttribute('data-kit-product') === String(id));
+    if (!card) return null;
+    const name = card.querySelector('[data-kit-name]');
+    const price = card.querySelector('[data-kit-price]');
+    const sku = card.querySelector('[data-kit-sku]');
+    let photo = card.querySelector('img')?.getAttribute('src') ?? '';
+    try { if (photo && href) photo = new URL(photo, href).href; } catch { /* as written */ }
+
+    return { name: part(name), price: part(price), sku: part(sku), photo, gift: card.hasAttribute('data-gift'), sizes: [] };
+};
+
 /**
  * What a kept product read depends on, so it is read again only when one of them changed (owner, 12 Nov 2026: "It
  * should only make round trip if new products are added"; "don't forget the invalidating strategies"): the keys of its

@@ -111,6 +111,33 @@ test('every product and size in one grid: a price, an SKU, a collection, Feature
     await expect(sheet(page).locator('thead th').first()).toBeHidden();
 });
 
+test('shown products on a shared page appear in Edit products', async ({ page }) => {
+    await page.goto(`${site.url}/edit/journal/first-light?edit`);
+    await expect.poll(() => page.evaluate(() => document.body.classList.contains('editing'))).toBe(true);
+    await page.evaluate(() => {
+        const additions = Array.from({ length: 10 }, (_, index) => {
+            const id = `shared-product-${index + 1}`;
+            const name = `Shared product ${index + 1}`;
+            const card = document.createElement('article');
+            card.setAttribute('data-item', id);
+            card.setAttribute('data-kit-product', id);
+            card.innerHTML = `<h3 data-kit-name="" data-edit="setting:${id}.name">${name}</h3><span data-kit-price="" data-edit="setting:${id}.price">$${index + 1}</span>`;
+            document.querySelector('main').append(card);
+            return { id, name, shown: location.pathname };
+        });
+        window.liveEditShop.products.push(...additions);
+    });
+    const hide = ui(page).getByRole('button', { name: 'Hide' });
+    if (await hide.isVisible().catch(() => false)) await hide.click();
+    await page.locator('main h1').first().click();
+    await ui(page).locator('.le-tab', { hasText: 'Shop' }).first().click();
+    await drawer(page).getByRole('button', { name: 'Edit products' }).click();
+    await expect(sheet(page).locator('tbody tr')).toHaveCount(16);
+    for (let index = 0; index < 10; index += 1) {
+        await expect(cell(page, index + 6, 1)).toHaveValue(`Shared product ${index + 1}`);
+    }
+});
+
 test('a phone shows each product as a small card, every value named', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openProducts(page);

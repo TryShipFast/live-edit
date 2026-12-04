@@ -40,7 +40,7 @@ import { LEAVE_QUESTION, guardLeaving } from './unsaved.js';
 import { insertionNear, sectionName, sectionUnder, shownSectionLists, shownSections } from './section-inserter.js';
 import { DETAIL_MODE, copiedItemSettings, copiedStyles, copyPageForCard, deletablePage, deletePage, detailAddress, keyMap, linksTo, linksWarning, showOnlyTheDetail } from './card-page.js';
 import { renderChoice } from './choice.js';
-import { COL, COLUMNS, SKU_TAKEN, choosableCollections, collectionsCell, collectionsOfCell, collectionsSaid, gridRows, keepSizesInStep, keptRead, priceAsWritten, productsPlan, readProduct, rowCells, sharedSkus, shownColumns, stockOfSize, watchedBy, stillHolds } from './products.js';
+import { COL, COLUMNS, SKU_TAKEN, choosableCollections, collectionsCell, collectionsOfCell, collectionsSaid, gridRows, keepSizesInStep, keptRead, priceAsWritten, productsPlan, readProduct, readShownProduct, rowCells, sharedSkus, shownColumns, stockOfSize, watchedBy, stillHolds } from './products.js';
 import { SALE_HEADS, SALE_KINDS, STOCK_HEAD, dayOf, endSaid, flashSalePlan, keepRowInStep, keptProduct, ownPriceOf, ownPricesAmong, readSale, saleLabel, saleLineOf, saleRow, sizeKey, sizesSummary, stockFor, stockPlan, todayIs, withWrites } from './sale.js';
 import { TYPES as FORM_TYPES, changeForm, definitionOf as formDefinitionOf, seedForm } from './forms.js';
 import { renderFormBuilder } from './form-builder.js';
@@ -7231,9 +7231,13 @@ const bootLiveEdit = () => {
             const drawn = new Map((window.liveEditPages?.catalogue?.drawn ?? []).map((one) => [one.id, one.href]));
 
             return [
-                ...(window.liveEditShop?.products ?? []).filter((product) => product.href),
+                ...(window.liveEditShop?.products ?? []).filter((product) => product.href || product.shown).map((product) => ({
+                    ...product,
+                    href: product.href ?? product.shown,
+                    shownOnly: !product.href,
+                })),
                 ...(window.liveEditPages?.catalogue?.items ?? []).filter((item) => drawn.has(item.id)).map((item) => ({ id: item.id, name: item.name, href: drawn.get(item.id), own: true })),
-            ].map((product) => ({ ...product, path: pathOf(product.href) }));
+            ].map((product) => ({ ...product, path: pathOf(product.href), cachePath: `${pathOf(product.href)}${product.shownOnly ? `#${product.id}` : ''}` }));
         };
         /** Each product's page read (drafts included), a few at a time; `heard(done)` after each. */
         const readProductPages = async (products, heard = () => {}) => {
@@ -7247,11 +7251,11 @@ const bootLiveEdit = () => {
             try { saved = (await readSavedContent())?.settings ?? null; } catch { saved = null; }
             products.forEach((product) => {
                 if (product.path === here && document.querySelector('main [data-kit-product]')) {
-                    product.read = keptRead(readProduct(document, window.location.href));
+                    product.read = keptRead(product.shownOnly ? readShownProduct(document, product.id, window.location.href) : readProduct(document, window.location.href));
                     product.watch = watchedBy(document, product.read, saved ?? {});
-                } else if (saved && kept[product.path] !== undefined && stillHolds(kept[product.path].watch, saved)) {
-                    product.read = kept[product.path].read;
-                    product.watch = kept[product.path].watch;
+                } else if (saved && kept[product.cachePath] !== undefined && stillHolds(kept[product.cachePath].watch, saved)) {
+                    product.read = kept[product.cachePath].read;
+                    product.watch = kept[product.cachePath].watch;
                 } else {
                     waiting.push(product);
                 }
@@ -7271,7 +7275,7 @@ const bootLiveEdit = () => {
                             if (doc && saved) {
                                 try { applyContent(doc, saved); } catch { /* the page's own words, then */ }
                             }
-                            product.read = doc ? keptRead(readProduct(doc, product.href)) : null;
+                            product.read = doc ? keptRead(product.shownOnly ? readShownProduct(doc, product.id, product.href) : readProduct(doc, product.href)) : null;
                             product.watch = doc ? watchedBy(doc, product.read, saved ?? {}) : {};
                         } catch {
                             product.read = null;
@@ -7281,7 +7285,7 @@ const bootLiveEdit = () => {
                     }
                 }));
             }
-            keepProductEntries(Object.fromEntries(products.filter((product) => product.read !== undefined).map((product) => [product.path, { read: product.read, watch: product.watch ?? {} }])));
+            keepProductEntries(Object.fromEntries(products.filter((product) => product.read !== undefined).map((product) => [product.cachePath, { read: product.read, watch: product.watch ?? {} }])));
 
             return products;
         };
@@ -7290,7 +7294,7 @@ const bootLiveEdit = () => {
             const by = new Map(writes.map(({ key, value }) => [key, value]));
             const put = (word) => (word?.key && by.has(word.key) ? { ...word, words: by.get(word.key) } : word);
             const watchNow = (watch) => Object.fromEntries(Object.entries(watch ?? {}).map(([key, was]) => [key, by.has(`setting:${key}`) ? String(by.get(`setting:${key}`)) : (by.has(key) ? String(by.get(key)) : was)]));
-            keepProductEntries(Object.fromEntries(products.filter((product) => product.read !== undefined).map((product) => [product.path, { watch: watchNow(product.watch), read: product.read && {
+            keepProductEntries(Object.fromEntries(products.filter((product) => product.read !== undefined).map((product) => [product.cachePath, { watch: watchNow(product.watch), read: product.read && {
                 ...product.read,
                 name: put(product.read.name),
                 price: put(product.read.price),
