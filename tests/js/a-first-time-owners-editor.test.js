@@ -91,3 +91,12 @@ describe('a first-time shop owner', () => {
         expect(shop).toContain("'Set up payments'");
     });
 });
+
+describe('a shop owner publishing', () => {
+    const editor = source('resources/js/live-edit.js');
+
+    it('reads their shop changes by the Shop tab names, and the sale grid from the Shop tab has no stray way back', () => {
+        expect(editor).toContain("if (shopField.kind === 'whatsapp') return 'WhatsApp number for orders';");
+        expect(editor).toContain('flashSale: () => { cameFrom = null; void editFlashSale(); },');
+    });
+});

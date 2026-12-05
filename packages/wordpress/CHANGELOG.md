@@ -1,5 +1,12 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.45 (5 Dec 2026)
+
+- The Publish review names a shop's changes as the Shop tab does ("WhatsApp number for orders", a delivery choice's
+  name), never "Text".
+- Sale and stock opened from the Shop tab starts without a "back to" the last thing pressed on the page (it read
+  "Women" link).
+
 ## 0.23.44 (5 Dec 2026)
 
 A first-time owner setting up a shop (Oxbow Hem):

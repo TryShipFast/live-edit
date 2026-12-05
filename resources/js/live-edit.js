@@ -1708,7 +1708,9 @@ const bootLiveEdit = () => {
             // Add a product and Remove (the owner's own products), written as Import products writes them.
             catalogue: window.liveEditPages?.catalogue ?? null,
             taken: window.liveEditPages?.taken ?? [],
-            flashSale: () => void editFlashSale(),
+            // from the Shop tab: no "back to" the last thing pressed on the page (it read "Women" link, first-time owner
+            // walk on Oxbow Hem, 4 Dec 2026)
+            flashSale: () => { cameFrom = null; void editFlashSale(); },
             products: () => void editProducts(),
             knownSkus,
             ask: askTo,
@@ -2387,6 +2389,15 @@ const bootLiveEdit = () => {
             if (BRAND_NAMES[change.key]) return BRAND_NAMES[change.key];
             if (COLOUR_KEYS.includes(change.key)) return `Colour: ${{ ink: 'headings', accent: 'links and buttons', surface: 'page', raised: 'cards', body: 'text', muted: 'captions', line: 'borders' }[change.key.slice(6)] ?? 'colour'}`;
             if (TYPE_KEYS.includes(change.key)) return change.key.endsWith('display') ? 'Font for headings' : 'Font for text';
+
+            // A shop's term, by the name the Shop tab gives it (the WhatsApp number read "Text" in the Publish review,
+            // first-time owner walk on Oxbow Hem, 4 Dec 2026).
+            const shopField = (window.liveEditShop?.fields ?? []).find((field) => (field.keys ?? []).includes(change.key) || (field.nameKeys ?? []).includes(change.key));
+            if (shopField) {
+                if (shopField.kind === 'whatsapp') return 'WhatsApp number for orders';
+
+                return (shopField.nameKeys ?? []).includes(change.key) ? 'Delivery choice name' : shopField.label;
+            }
 
             // A table's rows or columns, a card list: named for what it is and where, never "Text"
             // (owner, 7 Nov 2026: a table's changes read "Text: A list of 4 items" before publishing).
