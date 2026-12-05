@@ -1,5 +1,11 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.46 (5 Dec 2026)
+
+- One list of discount codes (owner: "One list"): the code the pages show is the first row of Discount codes, in the
+  same box as the others, its words saved where the page keeps them ("Shown on your pages, so customers already know
+  it. Always on."). The Shop tab no longer shows "Promo code" and "Promo discount" above a second list.
+
 ## 0.23.45 (5 Dec 2026)
 
 - The Publish review names a shop's changes as the Shop tab does ("WhatsApp number for orders", a delivery choice's

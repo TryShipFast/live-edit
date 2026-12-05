@@ -559,8 +559,11 @@ export const renderShopPanel = ({
     const codes = config?.offers?.key ? config.offers : null;
     if (offers.length || codes) {
         const part = section('Offers', 'Codes customers type at checkout for money off or free delivery.', 'offers');
-        offers.forEach((f) => part.append(input(f, { label: f.label, value: f.value, keys: f.keys, placeholder: f.label === 'Promo code' ? 'WELCOME10' : '10%' })));
-        if (codes) part.append(discountCodes(codes));
+        // One list (owner, 5 Dec 2026: "One list"; a first-time owner saw "Promo code" and "Promo discount", then
+        // "Discount codes" with its own + Add): the code the pages show is the list's first row, saved to the page's
+        // own words as before; the shop's other codes follow it.
+        if (codes) part.append(discountCodes(codes, offers));
+        else offers.forEach((f) => part.append(input(f, { label: f.label, value: f.value, keys: f.keys, placeholder: f.label === 'Promo code' ? 'WELCOME10' : '10%' })));
         parts.push(part);
     }
 
@@ -620,12 +623,24 @@ export const renderShopPanel = ({
      * free delivery), an optional last day and number of uses, how many orders used it (counted by the host, read
      * only), and whether customers can use it now. Saved with the rest as one list (`offers.key`).
      */
-    function discountCodes(codes) {
+    function discountCodes(codes, onThePage = []) {
         const kinds = codes.kinds?.length ? codes.kinds : [{ value: 'percent', label: '% off' }, { value: 'amount', label: 'Amount off' }, { value: 'delivery', label: 'Free delivery' }];
         const used = codes.used ?? {};
         const wrap = el('div', 'le-shop-codes');
         wrap.append(el('h4', 'le-shop-subheading', 'Discount codes'));
         const list = el('div', 'le-shop-code-list');
+        // The code your pages show (the bag page names it): first, in the same box as the others, its words saved where
+        // the page keeps them. It is always on and has no last day, as the page says it.
+        const pageCode = onThePage.find((f) => f.label === 'Promo code');
+        const pageDeal = onThePage.find((f) => f.label === 'Promo discount');
+        if (pageCode || pageDeal) {
+            const box = el('fieldset', 'le-shop-choice le-shop-code le-shop-code-page');
+            box.append(el('legend', 'le-label', pageCode?.value || 'The code on your pages'));
+            if (pageCode) box.append(input(pageCode, { label: 'Code', value: pageCode.value, keys: pageCode.keys, placeholder: 'WELCOME10' }));
+            if (pageDeal) box.append(input(pageDeal, { label: 'How much', value: pageDeal.value, keys: pageDeal.keys, placeholder: '10%' }));
+            box.append(el('p', 'le-hint', 'Shown on your pages, so customers already know it. Always on.'));
+            list.append(box);
+        }
         const rows = [];
         const tidy = (item) => ({
             code: String(item.code ?? '').trim().toUpperCase(),

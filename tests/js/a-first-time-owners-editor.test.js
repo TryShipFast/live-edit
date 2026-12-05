@@ -100,3 +100,11 @@ describe('a shop owner publishing', () => {
         expect(editor).toContain('flashSale: () => { cameFrom = null; void editFlashSale(); },');
     });
 });
+
+describe('discount codes', () => {
+    it('are one list, the code the pages show first', () => {
+        const shop = source('resources/js/shop.js');
+        expect(shop).toContain('if (codes) part.append(discountCodes(codes, offers));');
+        expect(shop).toContain("'Shown on your pages, so customers already know it. Always on.'");
+    });
+});
