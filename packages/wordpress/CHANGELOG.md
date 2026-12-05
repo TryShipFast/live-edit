@@ -1,5 +1,11 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.49 (5 Dec 2026)
+
+- A site's own bar lifted clear of the editor's (a phone's Book and Call bar) stays lifted: it is moved without its own
+  animation while editing, so a re-measure no longer catches it on its way back down and leaves it under the bar.
+- The editor's short messages ("Saved ✓") never take a press: on a phone one sat over the lifted Book bar.
+
 ## 0.23.48 (5 Dec 2026)
 
 The page builder, walked as a first-time owner:

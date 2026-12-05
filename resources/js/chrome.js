@@ -1329,6 +1329,8 @@ select.le-input {
   z-index: 2147483002; border-radius: 999px; background: var(--le-ink); color: #fff;
   padding: 10px 20px; font-size: 13px; font-weight: 600;
   box-shadow: var(--le-shadow); transition: opacity .5s ease;
+  /* words only: a press goes to what is under it (on a phone a "Saved" sat over the site's lifted Book bar) */
+  pointer-events: none;
 }
 /* above the Ask AI box, never under it ("… is added" sat half behind it, first-time owner walk on Oxbow Hem, 4 Dec 2026) */
 .le-ask-dock:not([hidden]) ~ .le-toast { bottom: 150px; z-index: 2147483550; }

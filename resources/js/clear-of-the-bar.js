@@ -83,8 +83,23 @@ export const keepClearOfTheBar = ({ bar, also = [], isEditing, doc = document, s
         element.removeAttribute(ROOM);
         element.removeAttribute(GIVEN);
     };
+    /*
+     * A lifted thing moves without its own animation while editing: a site's bar that eases its translate (Maren
+     * Salon's Book bar) was measured mid-way back down, found clear of the bar, and left to slide under it (first-time
+     * owner walk, 5 Dec 2026). Its transition is put back with it when editing stops.
+     */
+    const stilled = new Map();
+    const still = (element) => {
+        if (!stilled.has(element)) stilled.set(element, element.style.transition);
+        element.style.transition = 'none';
+    };
+    const unstill = (element) => {
+        if (!stilled.has(element)) return;
+        element.style.transition = stilled.get(element);
+        stilled.delete(element);
+    };
     const putBack = () => {
-        for (const [element, before] of lifted) element.style.translate = before;
+        for (const [element, before] of lifted) { element.style.translate = before; unstill(element); }
         lifted.clear();
         for (const element of roomed.keys()) unroom(element);
         roomed.clear();
@@ -94,6 +109,7 @@ export const keepClearOfTheBar = ({ bar, also = [], isEditing, doc = document, s
         // lifts are measured from where things sit unlifted, so they are put back first; room is not taken off and
         // put back, since a menu without it for a moment is scrolled back by the browser, and what the owner was
         // pointing at jumps away under the pointer
+        const wasLifted = [...lifted.keys()];
         for (const [element, before] of lifted) element.style.translate = before;
         lifted.clear();
         const ownRect = bar.getBoundingClientRect();
@@ -129,9 +145,12 @@ export const keepClearOfTheBar = ({ bar, also = [], isEditing, doc = document, s
             }
             const lift = liftFor(rect, barRect, view.innerHeight);
             if (!lift) continue;
+            still(element);
             lifted.set(element, element.style.translate);
             element.style.translate = `0 ${-lift}px`;
         }
+        // what no longer needs lifting moves as its site made it to
+        wasLifted.filter((element) => !lifted.has(element)).forEach(unstill);
         for (const element of [...roomed.keys()]) {
             if (roomNow.has(element)) continue;
             unroom(element);
