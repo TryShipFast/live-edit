@@ -52,7 +52,7 @@ import { chartRowOf, renderChartPanel, renderChartRow, renderDataGrid, renderTab
 import { KINDS as CHART_KINDS, chartData, chartOf, itemContext as chartItemContext, kindOf as chartKindOf, tableOf as kitTableOf } from './data-kit.js';
 import { commonQuestions, listGuides, profileFor, shopQuestions } from './help.js';
 import { dropdownTriggerFrom } from './dropdown-trigger.js';
-import { clickedName, itemNoun, partName } from './part-name.js';
+import { anOrA, clickedName, itemNoun, partName } from './part-name.js';
 import { addressFromTheRoot } from './site-address.js';
 import { biggestThatFits, howMuchSurvives, inSourcePixels, movedWithin, whatIsThereNow } from './fitting.js';
 import { attrsWorthSending, creditWorthSending } from './only-what-changed.js';
@@ -569,6 +569,15 @@ const bootLiveEdit = () => {
         /** The image an element is actually showing right now, theme or override. */
         const currentImageOf = (element) => backgroundImageOf(element);
 
+        /** The one part a page builder block holds (a heading block's heading, an image block's photo), or false. */
+        const onlyPartOfABlock = (element) => {
+            const block = element?.closest?.('.kit-layout [data-edit-item]');
+            if (!block) return false;
+            const parts = [...block.querySelectorAll('[data-edit], [data-edit-img], [data-edit-href]')].filter((node) => node !== element && !element.contains(node) && !node.contains(element));
+
+            return parts.length === 0;
+        };
+
         const STYLE_LABELS = {
             background: 'Background colour',
             backgroundImage: 'Background image',
@@ -577,15 +586,16 @@ const bootLiveEdit = () => {
             fontWeight: 'Font weight',
             lineHeight: 'Line height',
             textAlign: 'Text alignment',
-            paddingY: 'Space above and below',
-            paddingX: 'Space left and right',
+            // inside and around told apart: both read "Space above and below" in one panel (page builder audit, 5 Dec 2026)
+            paddingY: 'Space inside, top and bottom',
+            paddingX: 'Space inside, left and right',
             columnGap: 'Space between columns',
             columnRatio: 'Column widths',
             contentWidth: 'Content width',
             contentAlign: 'Content placement',
             pinColor: 'Map marker colour',
-            marginY: 'Space above and below',
-            marginX: 'Space left and right',
+            marginY: 'Space around it, above and below',
+            marginX: 'Space around it, left and right',
             radius: 'Corner rounding',
         };
 
@@ -926,7 +936,13 @@ const bootLiveEdit = () => {
              * asked first, and Undo or History brings it back. It is gone from the page while editing too, not faded:
              * the owner's own word for this is delete, not hide (8 Nov 2026). Sections and cards keep their own Delete.
              */
-            const mayGo = element && stylePropsFor(element, propNames).includes('hidden') && values.hidden !== '1' && !element.matches('[data-edit-section], [data-edit-item], [data-edit-list]');
+            // never beside "Delete this block" for the one part a page builder block holds (an image block offered
+            // Remove photo, Delete this photo and Delete this block: page builder audit, 5 Dec 2026)
+            const mayGo = element && stylePropsFor(element, propNames).includes('hidden') && values.hidden !== '1' && !element.matches('[data-edit-section], [data-edit-item], [data-edit-list]') && !onlyPartOfABlock(element)
+                // a form's send button: without it the form cannot be sent (it offered "Delete this button")
+                && !(element.closest('form') && element.matches('button[type="submit"], button:not([type]), input[type="submit"]'))
+                // a question that opens its answer: its card's Delete takes both (an FAQ offered "Delete this button" too)
+                && !(element.closest('summary, [aria-expanded]') && element.closest('[data-edit-item]'));
             if (mayGo) {
                 /*
                  * Named by what it is (paragraph, heading, button, picture), not by the name the template's designer
@@ -936,11 +952,15 @@ const bootLiveEdit = () => {
                 // the kind of part, from its one name (part-name.js): "paragraph", "sample note", "price", "button"; the
                 // window had its own list and asked "Delete this text?" of a Sample note (owner, 13 Nov 2026)
                 const named = partName(element).replace(/ (at the top|in .*)$/, '');
+                // a link is a link, a menu's link a menu link, a button a button (every link was "Delete this button":
+                // panel audit, 5 Dec 2026)
+                const looksLikeAButton = element.tagName === 'BUTTON' || /\b(btn|button)\b/i.test(String(element.className)) || /button$/.test(named);
                 const thing = element.tagName === 'IMG' ? 'photo'
                     : /^Logo$/.test(named) ? 'logo'
-                        : /button$/.test(named) || ['A', 'BUTTON'].includes(element.tagName) ? 'button'
-                            : named && !named.startsWith('\u201C') ? named.toLowerCase()
-                                : /^H[1-6]$/.test(element.tagName) ? 'heading' : element.tagName === 'P' ? 'paragraph' : 'text';
+                        : element.tagName === 'A' && !looksLikeAButton ? (element.closest('nav') ? 'menu link' : 'link')
+                            : looksLikeAButton || element.tagName === 'A' ? 'button'
+                                : named && !named.startsWith('\u201C') && !/^details$/i.test(named) ? named.toLowerCase()
+                                    : /^H[1-6]$/.test(element.tagName) ? 'heading' : element.tagName === 'P' ? 'paragraph' : 'text';
                 const whatGoes = () => {
                     const box = document.createElement('div');
                     box.className = 'le-ask-shows';
@@ -2788,6 +2808,9 @@ const bootLiveEdit = () => {
             sayHowThePanelStands();
             // Get these from a link, or where a connected list comes from: first in any panel it is part of (a card's
             // words, its photo, its link), under the panel's own hint (owner, 30 Nov 2026: "i haven't seen it at all")
+            // one per panel: a product's price and description offered it two and three times, one for each list they
+            // sit in (panel audit, 5 Dec 2026); the nearest list's is kept
+            [...drawerFields.querySelectorAll('.le-connected')].slice(1).forEach((extra) => extra.remove());
             const fromALink = drawerFields.querySelector('.le-connected');
             if (fromALink && fromALink.parentElement !== drawerFields) fromALink.parentElement.removeChild(fromALink);
             if (fromALink?.hasAttribute('data-not-on-plan')) {
@@ -5205,7 +5228,10 @@ const bootLiveEdit = () => {
                     try {
                         await saveSetting(builder.structureKey, addedWith(builder.added, id, section.from, builder.beside, null));
                         await saveListOrder(list, orderWith(order, `s-${id}`));
-                        reloadWithToast(`${section.label} added ✓`);
+                        // the server draws it, so the page reloads; it comes back at the new container, its first
+                        // column chosen (it landed at the top of the page, the container out of sight)
+                        try { sessionStorage.setItem('le-show-container', `s-${id}`); } catch { /* a convenience */ }
+                        reloadWithToast(`${section.label} added ✓ Choose a block for it.`);
                     } catch (error) {
                         add.disabled = false;
                         notify(error.message || 'That container could not be added. Try again.');
@@ -5253,6 +5279,16 @@ const bootLiveEdit = () => {
                         const embed = item?.querySelector(kind === 'video' ? '[data-kit-video]' : '[data-kit-map]');
                         if (kind === 'video' && embed) editVideo(embed);
                         if (kind === 'map' && embed) editMap(embed);
+                        if (kind === 'video' || kind === 'map') return;
+                        // the new block's own panel, ready to fill in, as a builder opens what was just added (the panel
+                        // closed after every block: page builder audit, 5 Dec 2026)
+                        const first = item?.matches?.('[data-edit-img], [data-edit]') ? item : item?.querySelector?.('[data-edit-img], [data-edit]');
+                        if (first) {
+                            first.scrollIntoView?.({ block: 'center' });
+                            openNode(first);
+                        } else {
+                            chooseContainerBlock(target);
+                        }
                     });
                 });
                 option.addEventListener('dragstart', (event) => {
@@ -5458,7 +5494,7 @@ const bootLiveEdit = () => {
              * The title and the button say what is chosen (owner, 10 Nov 2026: opened from + Add a form, it still said
              * "Add a form" with a table or a chart chosen): "Add a table", "Add this table".
              */
-            const article = (noun) => (/^[aeiou]/.test(noun) ? 'an' : 'a');
+            const article = (noun) => anOrA(noun);
             const onLook = (section) => {
                 const noun = nounFor(section);
                 handle.title(`Add ${article(noun)} ${noun}`);
@@ -5621,7 +5657,8 @@ const bootLiveEdit = () => {
                 const add = document.createElement('button');
                 add.type = 'button';
                 add.className = 'le-chip-btn';
-                add.textContent = list.tagName === 'SELECT' ? '+ Add a choice' : galleryOf(list) ? '+ Add a photo' : '+ Add item';
+                // named as every other list's add is ("+ Add item" stood beside "+ Add another" elsewhere)
+                add.textContent = list.tagName === 'SELECT' ? '+ Add a choice' : galleryOf(list) ? '+ Add a photo' : itemNoun(list) ? `+ Add ${anOrA(itemNoun(list))} ${itemNoun(list)}` : '+ Add another';
                 add.disabled = full;
                 // named, and its action kept on it, so Ask AI (chat.js) runs exactly what a press runs
                 add.dataset.act = 'add';
@@ -5697,7 +5734,7 @@ const bootLiveEdit = () => {
                     duplicate.className = 'le-chip-btn';
                     // An owner adds a review; they do not duplicate one (first-time owner walk, 7 Nov 2026).
                     duplicate.textContent = sections ? 'Duplicate section'
-                        : itemNoun(list) ? `+ Add a${/^[aeiou]/.test(itemNoun(list)) ? 'n' : ''} ${itemNoun(list)}` : '+ Add another';
+                        : itemNoun(list) ? `+ Add ${anOrA(itemNoun(list))} ${itemNoun(list)}` : '+ Add another';
                     duplicate.disabled = !sections && full;
                     duplicate.dataset.act = 'duplicate';
                     duplicate.addEventListener('click', duplicate.leRun = async () => {
@@ -5791,7 +5828,7 @@ const bootLiveEdit = () => {
 
                             return;
                         }
-                        if (!await askTo({ title: `Delete this ${itemNoun(list) ?? 'card'}?`, subtitle: count === 1 ? `Undo brings it back, and + Add a${/^[aeiou]/.test(itemNoun(list) ?? 'card') ? 'n' : ''} ${itemNoun(list) ?? 'card'} in its section's panel adds one again.` : 'Undo brings it back.', yes: 'Delete', no: 'Keep it' })) return 'kept';
+                        if (!await askTo({ title: `Delete this ${itemNoun(list) ?? 'card'}?`, subtitle: count === 1 ? `Undo brings it back, and + Add ${anOrA(itemNoun(list) ?? 'card')} ${itemNoun(list) ?? 'card'} in its section's panel adds one again.` : 'Undo brings it back.', yes: 'Delete', no: 'Keep it' })) return 'kept';
 
                         return deleteCard('Deleted \u2713');
                     });
@@ -5857,7 +5894,7 @@ const bootLiveEdit = () => {
                     const addBack = document.createElement('button');
                     addBack.type = 'button';
                     addBack.className = 'le-chip-btn le-add-back';
-                    addBack.textContent = `+ Add a${/^[aeiou]/.test(noun) ? 'n' : ''} ${noun}`;
+                    addBack.textContent = `+ Add ${anOrA(noun)} ${noun}`;
                     addBack.dataset.act = 'add-back';
                     addBack.addEventListener('click', addBack.leRun = async () => {
                         const first = inner.dataset.editListDesigned.trim().split(/\s+/)[0];
@@ -6029,7 +6066,9 @@ const bootLiveEdit = () => {
             // A control that reveals something gets a way to run itself, so the
             // editor can reach what it opens.
             const control = interactiveTarget(element);
-            if (control) {
+            // the page builder's own controls (Container style, Column layout, + Add a block) are not the page's: never
+            // "Press “Style this container”" in the panel they open (page builder audit, 5 Dec 2026)
+            if (control && !control.matches?.('.kit-layout__settings, .kit-layout__column-add, [class^="kit-layout__settings"]')) {
                 const row = document.createElement('div');
                 row.className = 'le-row';
                 const open = document.createElement('button');
@@ -9019,7 +9058,8 @@ const bootLiveEdit = () => {
             });
 
             // Outlined: Save is the panel's one main button.
-            const replace = el('button', 'le-btn-outline le-wide', isBackground ? 'Replace background' : 'Replace photo');
+            // nothing to replace yet (a new photo block): it says what pressing it does
+            const replace = el('button', 'le-btn-outline le-wide', isBackground ? 'Replace background' : (currentSrc ? 'Replace photo' : 'Choose a photo'));
             replace.type = 'button';
             replace.addEventListener('click', () => openImagePicker(element, takeChosen, 'Free photos', isBackground ? 'background' : 'image'));
             ways.append(replace);
@@ -9086,7 +9126,7 @@ const bootLiveEdit = () => {
                 };
             }
 
-            if (current.target.startsWith('setting:')) {
+            if (current.target.startsWith('setting:') && !onlyPartOfABlock(element)) {
                 const removeButton = document.createElement('button');
                 removeButton.type = 'button';
                 removeButton.textContent = isBackground ? 'Remove background' : 'Remove photo';
@@ -11053,7 +11093,7 @@ const bootLiveEdit = () => {
                         return null;
                     };
                     if (action.find || action.make) {
-                        const replace = [...drawerFields.querySelectorAll('button')].find((b) => /^Replace (photo|image|background)$/.test(b.textContent.trim()));
+                        const replace = [...drawerFields.querySelectorAll('button')].find((b) => /^(Replace (photo|image|background)|Choose a photo)$/.test(b.textContent.trim()));
                         if (!replace) { closeDrawer(true); return { ok: false, error: 'That picture cannot be replaced here.' }; }
                         replace.click();
                         await settled();
@@ -12628,6 +12668,15 @@ const bootLiveEdit = () => {
             if (back === 'Search' && drawerTabs.Search) { showTab('Search'); openDrawer(); }
             // back from saving a grid: the grid again, where the owner was (owner, 5 Dec 2026: no reload should lose
             // their place; the grids reload because a sale is drawn by the design's own script as the page loads)
+            // back from adding a container: at it, with its first column chosen in the Page builder
+            let shownContainer = null;
+            try { shownContainer = sessionStorage.getItem('le-show-container'); sessionStorage.removeItem('le-show-container'); } catch { /* a convenience */ }
+            const container = shownContainer ? [...document.querySelectorAll('[data-edit-item]')].find((entry) => entry.dataset.editItem === shownContainer) : null;
+            if (container) {
+                if (!document.body.classList.contains('editing')) setEditing(true);
+                container.scrollIntoView({ block: 'center' });
+                chooseContainerBlock(container.querySelector('[data-kit-container-blocks]'));
+            }
             if (back === 'Sale and stock') { if (!document.body.classList.contains('editing')) setEditing(true); void editFlashSale(); }
             if (back === 'Products') { if (!document.body.classList.contains('editing')) setEditing(true); void editProducts(); }
             // Back from "Reload to see it" in Pages: the list, where the owner was.

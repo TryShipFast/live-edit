@@ -394,6 +394,8 @@ const field = (label, input) => {
  */
 export function renderConnectedList({ list, label = 'This list', notify = () => {}, askTo = async () => true, settle = async () => {}, onForm = () => {}, config = window.liveEditLists }) {
     if (!config || !list?.dataset?.editList || list.dataset.editListKind === 'sections') return null;
+    // a page builder column's blocks are the owner's own layout, never rows from a link (page builder audit, 5 Dec 2026)
+    if (list.matches?.('[data-kit-container-blocks]')) return null;
     const key = list.dataset.editList;
     const first = list.querySelector(':scope > [data-edit-item]');
     const parts = partsOf(first);

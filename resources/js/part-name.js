@@ -99,12 +99,27 @@ export const partName = (element) => {
     return said ? `\u201C${said}\u201D` : '';
 };
 
+/** "a" or "an" by how the word sounds: "a unit", "a user", "an hour" ("+ Add an unit", panel audit, 5 Dec 2026). */
+export const anOrA = (word) => (/^(hour|honest|heir)/i.test(word) || (/^[aeiou]/i.test(word) && !/^(uni|use|usu|eu|one|once)/i.test(word)) ? 'an' : 'a');
+
 /** What a list's cards are each called, from the list's own name ("Reviews" makes "review"); null when it says nothing. */
 export const itemNoun = (list) => {
     const label = String(list?.dataset?.editListLabel ?? '').trim().toLowerCase();
-    if (!/^[a-z]+$/.test(label) || label === 'items') return null;
+    // a shop's products are products, whatever the list was labelled (Oxbow Hem's grid read "Filter 3 of 14")
+    const listed = [...(list?.children ?? [])].filter((node) => node.hasAttribute?.('data-edit-item'));
+    if (listed.length && listed.every((node) => node.matches('[data-kit-product]') || node.querySelector('[data-kit-product]'))) return 'product';
+    // a list named after where it sits ("Footer": its opening hours offered "+ Add a footer") names nothing it holds
+    const PLACES = ['items', 'footer', 'header', 'section', 'sections', 'page', 'group', 'list', 'main', 'content', 'menu', 'nav'];
+    if (/^[a-z]+$/.test(label) && !PLACES.includes(label)) return label.endsWith('ies') ? `${label.slice(0, -3)}y` : label.endsWith('s') ? label.slice(0, -1) : label;
+    // unnamed, by what its items are: a hero's two buttons were "Card 1 of 2" with "Delete this card" (panel audit,
+    // 5 Dec 2026); a list of links or buttons, or a table's rows, says so
+    const items = [...(list?.children ?? [])].filter((node) => node.hasAttribute?.('data-edit-item'));
+    if (items.length && items.every((node) => node.matches('a[href], button'))) {
+        return items.every((node) => node.tagName === 'BUTTON' || /\b(btn|button)\b/i.test(String(node.className))) ? 'button' : 'link';
+    }
+    if (items.length && items.every((node) => node.matches('tr'))) return 'row';
 
-    return label.endsWith('ies') ? `${label.slice(0, -3)}y` : label.endsWith('s') ? label.slice(0, -1) : label;
+    return null;
 };
 
 /**

@@ -118,3 +118,29 @@ describe('saving in a panel', () => {
         expect(source('resources/js/brand.js')).toContain('config.keptInPage = true;');
     });
 });
+
+import { anOrA, itemNoun } from '../../resources/js/part-name.js';
+
+describe('names in a panel', () => {
+    const list = (markup, label = '') => {
+        const node = document.createElement('div');
+        if (label) node.dataset.editListLabel = label;
+        node.innerHTML = markup;
+        return node;
+    };
+
+    it('says a or an by sound', () => {
+        expect(anOrA('unit')).toBe('a');
+        expect(anOrA('item')).toBe('an');
+        expect(anOrA('hour')).toBe('an');
+        expect(anOrA('product')).toBe('a');
+    });
+
+    it('names a list by what it holds when its own name says nothing', () => {
+        expect(itemNoun(list('<a class="btn" href="#" data-edit-item="t1">Book</a><a class="btn" href="#" data-edit-item="t2">Prices</a>', 'Hair you can wear'))).toBe('button');
+        expect(itemNoun(list('<a href="#" data-edit-item="t1">Services</a>', 'Menu'))).toBe('link');
+        expect(itemNoun(list('<div data-edit-item="t1" data-kit-product>A</div>', 'Filter'))).toBe('product');
+        expect(itemNoun(list('<li data-edit-item="t1">Mon</li>', 'Footer'))).toBe(null);
+        expect(itemNoun(list('<li data-edit-item="t1">A</li>', 'Reviews'))).toBe('review');
+    });
+});

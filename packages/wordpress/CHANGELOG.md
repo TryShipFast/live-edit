@@ -1,5 +1,25 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.48 (5 Dec 2026)
+
+The page builder, walked as a first-time owner:
+- A block added opens its own panel, ready to fill in (the panel closed after every block); a container added brings
+  the page back at it, its first column chosen in the Page builder (it reloaded to the top of the page).
+- One delete for a block: "Delete this block", never also "Delete this heading", "Delete this photo" or "Remove photo"
+  for the one part it holds. A new photo block says "Choose a photo" and starts with no description (it carried
+  "Choose an image", which would have been published as the photo's description).
+- No "Get these from a link" for a builder column, and no "Press “Style this container”" for the builder's own controls.
+- Spacing reads "Space inside, top and bottom" and "Space around it, above and below" (both were "Space above and
+  below" in one panel).
+
+Every panel's actions named for what they act on:
+- A link is "Delete this link", a menu's link "Delete this menu link", a button "Delete this button".
+- An unnamed list of buttons or links, a table's rows and a shop's products are named so ("Button 1 of 2",
+  "+ Add a product"; a hero's buttons were "Card 1 of 2", Oxbow Hem's products "Filter 3 of 14"); a list named
+  after where it sits ("Footer") names nothing it holds ("+ Add a footer"), and "+ Add item" is "+ Add another".
+- "a unit", not "an unit". One "Get these from a link" per panel (a product's description offered it three times).
+- No Delete for a form's send button, or for an FAQ question apart from its card's Delete.
+
 ## 0.23.47 (5 Dec 2026)
 
 No reload when a panel saves (owner: "make sure no reload happens when on drawer changing anything"):
