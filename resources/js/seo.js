@@ -149,7 +149,15 @@ export const renderSeoPanel = ({ container, config, save, done, notify, pickImag
         saveButton.textContent = 'Saving…';
         try {
             for (const [key, value] of fields) await save(key, value);
-            done('SEO saved ✓. Publish to put it on your website.');
+            // kept as what the tab starts from next time, so it is drawn again without reloading the page (owner,
+            // 5 Dec 2026: "make sure no reload happens when on drawer changing anything"); the page's head already says it
+            if (config) {
+                if (config.title) config.title.title = pending.title;
+                config.description = pending.description;
+                config.image = pending.image;
+                config.siteName = pending.siteName;
+            }
+            done('SEO saved ✓. Publish to put it on your website.', { inPlace: true });
         } catch (error) {
             saveButton.disabled = false;
             saveButton.textContent = 'Save SEO';

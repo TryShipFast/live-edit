@@ -833,6 +833,8 @@ export const stylePropsFor = (element, declared) => {
  * stray ", home" under the logo read as a mistake on the website (CONVENTIONS.md, "Found on the way"),
  * and are offered in the panel of what they belong to instead.
  */
-export const SCREEN_READER_ONLY = '.visually-hidden, .visuallyhidden, .sr-only, .screen-reader-text, .screen-reader-only, .u-hidden-visually';
+// a page's "Skip to content" too: shown only to a keyboard, and off-screen for everyone else, it could not be pressed
+// (first-time owner walk on Maren Salon, 5 Dec 2026; every template has one). Offered in the header's panels.
+export const SCREEN_READER_ONLY = '.visually-hidden, .visuallyhidden, .sr-only, .screen-reader-text, .screen-reader-only, .u-hidden-visually, .skip-link';
 
 export const heardNotSeen = (element) => Boolean(element?.matches?.(SCREEN_READER_ONLY));

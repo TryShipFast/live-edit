@@ -205,6 +205,7 @@ const bootLiveEdit = () => {
         // The site's own fixed things (a phone's Book bar, a cookie notice) lifted clear of the bar while editing.
         keepClearOfTheBar({
             bar: ui.toolbar,
+            also: [ui.chatDock],
             isEditing: () => document.body.classList.contains('editing'),
             skip: (element) => element === ui.root || ui.root.contains(element),
         });
@@ -318,6 +319,33 @@ const bootLiveEdit = () => {
          * the page is refreshed after all rather than silently keeping the old
          * text on screen.
          */
+        /*
+         * The page brought up to date with what was saved, without reloading it (owner, 5 Dec 2026: "make sure no reload
+         * happens when on drawer changing anything"): the saved drafts applied in place, as settle() does, and the
+         * Publish count with them. False where it cannot be done here (no content API, a React host, a failed fetch):
+         * the caller reloads then.
+         */
+        const refreshInPlace = async () => {
+            const contentConfig = window.liveEditContent;
+            if (window.__liveEditReact || !(contentConfig?.base && contentConfig?.site && contentConfig?.key)) return false;
+            try {
+                const { fetchContent, applyContent, applyStyles } = await import('./content.js');
+                const payload = await fetchContent(contentConfig);
+                applyContent(document, payload.settings ?? {});
+                applyStyles(document, payload.styles ?? {});
+                window.liveEditStyles = payload.styles ?? {};
+                if (typeof payload.pending === 'number') {
+                    window.liveEditPublishing = { ...(window.liveEditPublishing ?? {}), pending: payload.pending, version: payload.version ?? null };
+                    document.dispatchEvent(new CustomEvent('live-edit:pending', { detail: window.liveEditPublishing }));
+                }
+
+                return true;
+            } catch (error) {
+                console.warn('[live-edit] could not refresh the page in place; reloading:', error.message);
+
+                return false;
+            }
+        };
         const settle = async (message, key = null, value = null, forceContentRefresh = false) => {
             tellTheCard();
             const bridge = window.__liveEditReact;
@@ -1699,7 +1727,17 @@ const bootLiveEdit = () => {
             config: window.liveEditShop,
             save: saveSetting,
             notify,
-            done: (message) => reloadWithToast(message),
+            // "Save shop details": the page brought up to date in place and the tab drawn again from what was saved;
+            // adding or removing a delivery choice or a product changes the checkout's lists, so those still reload
+            done: async (message, { inPlace = false } = {}) => {
+                if (inPlace && await refreshInPlace()) {
+                    renderShop();
+                    ui.toast(message);
+
+                    return;
+                }
+                reloadWithToast(message);
+            },
             categories: window.liveEditPages?.categories ?? [],
             newCategory: window.liveEditPages ? openNewCategory : null,
             categoryProducts: window.liveEditPages && window.liveEditShop?.products?.length ? openCategoryProducts : null,
@@ -1766,9 +1804,16 @@ const bootLiveEdit = () => {
                         }
                     }, 'Upload', 'share image', 'Shown when this page is shared');
                 }),
-                done: (message) => {
-                    if (message) reloadWithToast(message);
-                    else closeDrawer(true);
+                // saved in place: the page's head already says the new words (seo.js keeps them for next time)
+                done: async (message, { inPlace = false } = {}) => {
+                    if (!message) { closeDrawer(true); return; }
+                    if (inPlace && await refreshInPlace()) {
+                        renderSeo();
+                        ui.toast(message);
+
+                        return;
+                    }
+                    reloadWithToast(message);
                 },
                 notify,
             });
@@ -1792,9 +1837,16 @@ const bootLiveEdit = () => {
                     const response = await request('/live-edit/upload', { method: 'POST', body });
                     return (await response.json()).url;
                 },
-                done: (message) => {
-                    if (message) reloadWithToast(message);
-                    else closeDrawer(true);
+                // saved in place: the page already shows the new brand (brand.js keeps it shown)
+                done: async (message, { inPlace = false } = {}) => {
+                    if (!message) { closeDrawer(true); return; }
+                    if (inPlace && await refreshInPlace()) {
+                        renderBrand();
+                        ui.toast(message);
+
+                        return;
+                    }
+                    reloadWithToast(message);
                 },
                 notify,
             });
@@ -2459,6 +2511,10 @@ const bootLiveEdit = () => {
         const readsOnThePageAs = (change) => {
             const named = namedByTheHost(change);
             if (named) return named.after;
+            // the shop's WhatsApp number as a number, not the link it is kept as (https://wa.me/234...)
+            const waField = (window.liveEditShop?.fields ?? []).find((field) => field.kind === 'whatsapp' && (field.keys ?? []).includes(change.key));
+            const digits = waField ? (String(change.after ?? '').match(/(?:wa\.me\/|phone=)(\d{6,15})/) ?? [])[1] : null;
+            if (digits) return `+${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6, 9)} ${digits.slice(9)}`.trim();
             // Pages and sections arranged, said in words, as the Changes tab says them: the review before
             // Publish printed the stored arrangement ({"added":{...}}) instead (owner, 7 Nov 2026).
             const said = arrangement(change);
@@ -6147,7 +6203,9 @@ const bootLiveEdit = () => {
             // ", home" showed as two stray chips over the page's sections (first-time owner walk, 7 Nov 2026).
             const beside = element.matches?.('[data-edit-list]') && element.dataset.editListKind !== 'sections' && element.parentElement
                 ? [...element.parentElement.children].filter((child) => child !== element) : [];
-            const spoken = [...new Set([element, around, ...beside].filter(Boolean).flatMap((scope) => [scope, ...scope.querySelectorAll('[data-edit]')]))]
+            // the page's own skip link, in the panel of anything in its header (it sits outside every part)
+            const skips = element.closest?.('header, [role="banner"]') ? [...document.querySelectorAll('.skip-link[data-edit]')] : [];
+            const spoken = [...new Set([element, around, ...beside, ...skips].filter(Boolean).flatMap((scope) => [scope, ...scope.querySelectorAll('[data-edit]')]))]
                 .filter((node) => node !== element && node.matches?.('[data-edit]') && heardNotSeen(node) && node.textContent.trim() !== '');
             if (!spoken.length) return;
             const heading = document.createElement('div');
@@ -6456,8 +6514,15 @@ const bootLiveEdit = () => {
         const editItemWords = (item, { fresh = false, focusOn = null } = {}) => {
             const list = item.parentElement;
             const words = [...item.querySelectorAll('[data-edit^="setting:"]')]
-                .filter((node) => !node.parentElement?.closest('[data-edit^="setting:"]') || !item.contains(node.parentElement.closest('[data-edit^="setting:"]')))
-                .filter((node) => node.getBoundingClientRect().width > 0 && !node.querySelector('[data-edit]') && !heardNotSeen(node));
+                .filter((node) => {
+                    const outer = node.parentElement?.closest('[data-edit^="setting:"]');
+                    // a part inside other words is a box of its own when those words have their own box (below)
+                    return !outer || !item.contains(outer) || ownTextOf(outer).trim() !== '';
+                })
+                // words holding another part ("19 years <span>Sample</span>") are in too, by their own words, when they
+                // have any: left out, a press on them opened the card on its first box (Maren Salon's team, 5 Dec 2026)
+                .filter((node) => node.getBoundingClientRect().width > 0 && !heardNotSeen(node)
+                    && (!node.querySelector('[data-edit]') || ownTextOf(node).trim() !== ''));
             // a card of one word is that word's own panel, as before
             if (!words.length || (focusOn && words.length < 2)) return false;
             current = { kind: 'item-words' };
@@ -7283,6 +7348,8 @@ const bootLiveEdit = () => {
                         counts.changes.length ? `Stock set for ${counts.changes.length}.` : '',
                         waiting ? `${waiting} product${waiting === 1 ? ' was' : 's were'} still loading and ${waiting === 1 ? 'was' : 'were'} left as ${waiting === 1 ? 'it was' : 'they were'}.` : '',
                     ].filter(Boolean).join(' ');
+                    // back in the grid after the reload (a sale is drawn by the design's own script as the page loads)
+                    try { sessionStorage.setItem('le-open-tab', 'Sale and stock'); } catch { /* a convenience */ }
                     reloadWithToast(`Saved ✓ ${said}`);
 
                     return [];
@@ -8018,6 +8085,7 @@ const bootLiveEdit = () => {
                         counts.changes.length ? `Stock set for ${counts.changes.length}.` : '',
                     ].filter(Boolean).join(' ');
                     sessionStorage.setItem('tb_editing', '1');
+                    try { sessionStorage.setItem('le-open-tab', 'Products'); } catch { /* a convenience */ }
                     reloadWithToast(`Saved ✓ ${said}`);
 
                     return [];
@@ -9034,6 +9102,22 @@ const bootLiveEdit = () => {
                     f.append('target', current.target);
                     f.append('remove', '1');
                     await request('/live-edit/image', { method: 'POST', body: f });
+                    // gone from the page as the published page leaves it (hidden, its layout kept), without a reload
+                    // (owner, 5 Dec 2026: "make sure no reload happens when on drawer changing anything")
+                    const gone = element;
+                    if (await refreshInPlace()) {
+                        if (isBackground) {
+                            gone.style.backgroundImage = 'none';
+                        } else if (gone?.tagName === 'IMG') {
+                            gone.removeAttribute('srcset');
+                            gone.setAttribute('hidden', '');
+                            gone.style.display = 'none';
+                        }
+                        closeDrawer(true);
+                        ui.toast('Removed \u2713');
+
+                        return;
+                    }
                     reloadWithToast('Removed \u2713');
                 });
                 drawerFields.append(removeButton);
@@ -10077,7 +10161,7 @@ const bootLiveEdit = () => {
             // Before anything is saved the bar says Published, not Publish: the step says what it will become.
             const noCredits = window.liveEditChat?.balance?.balance === 0;
             const askAiStep = { point: Object.assign(() => inBar('chatDock'), { available: () => Boolean(inBar('chatDock')) }), title: 'Tell Ask AI what to change', copy: 'Type or say what you want here, like: change the heading to Fresh bread every morning. It changes your page at once, and Undo takes it back.' };
-            const publishStep = { point: () => inBar('publishButton'), title: 'Nothing is live until you publish', copy: 'Everything you save is a draft only you can see. Once you have saved a change, this button says Publish with how many are waiting: press it and visitors see them.' };
+            const publishStep = { point: () => inBar('publishButton') ?? inBar('toolbar'), title: 'Nothing is live until you publish', copy: 'Everything you save is a draft only you can see. Once you have saved a change, this button says Publish with how many are waiting: press it and visitors see them.' };
             const menuLink = () => first('header nav a[data-edit], header nav a[data-edit-href], nav a[data-edit], nav a[data-edit-href]');
             const menuTrigger = () => first('header [aria-expanded], nav [aria-expanded]');
             const section = () => first('[data-edit-list-kind="sections"] > [data-edit-item]');
@@ -12542,6 +12626,10 @@ const bootLiveEdit = () => {
             let back = null;
             try { back = sessionStorage.getItem('le-open-tab'); sessionStorage.removeItem('le-open-tab'); } catch { /* a convenience */ }
             if (back === 'Search' && drawerTabs.Search) { showTab('Search'); openDrawer(); }
+            // back from saving a grid: the grid again, where the owner was (owner, 5 Dec 2026: no reload should lose
+            // their place; the grids reload because a sale is drawn by the design's own script as the page loads)
+            if (back === 'Sale and stock') { if (!document.body.classList.contains('editing')) setEditing(true); void editFlashSale(); }
+            if (back === 'Products') { if (!document.body.classList.contains('editing')) setEditing(true); void editProducts(); }
             // Back from "Reload to see it" in Pages: the list, where the owner was.
             let pagesAgain = false;
             try { pagesAgain = sessionStorage.getItem('le-open-pages') === '1'; sessionStorage.removeItem('le-open-pages'); } catch { /* a convenience */ }

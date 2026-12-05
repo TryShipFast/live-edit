@@ -361,6 +361,13 @@ export const renderBrandPanel = ({ container, config, save, upload, done, notify
     };
 
     const unpreview = () => {
+        // after a save in this visit: back to what was saved, which the page's own stylesheet does not have yet
+        if (config.keptInPage) {
+            Object.keys(pending).forEach((key) => delete pending[key]);
+            preview();
+
+            return;
+        }
         config.tokens.forEach((token) => html.style.removeProperty(token.property));
         identityOriginal.forEach(restore);
         brandHeaderOriginal.forEach((children, node) => node.replaceChildren(...children.map((child) => child.cloneNode(true))));
@@ -664,7 +671,26 @@ export const renderBrandPanel = ({ container, config, save, upload, done, notify
         apply.textContent = 'Saving…';
         try {
             for (const key of keys) await save(key, pending[key]);
-            done('Brand saved ✓ Publish to put it on your website');
+            /*
+             * Saved, and kept on the page as it is now, without reloading it (owner, 5 Dec 2026: "make sure no reload
+             * happens when on drawer changing anything"): the saved values become what this tab starts from, and the
+             * page keeps showing them (`keptInPage`: putting the page back now puts it back to these, never to the look
+             * it was loaded with, whose stylesheet still has the old brand until the next load).
+             */
+            for (const key of keys) {
+                const value = pending[key];
+                const contact = (identity.contacts ?? []).find((c) => c.key === key);
+                if (key === identity.nameKey) identity.name = value;
+                else if (key === identity.logoKey) identity.logo = value;
+                else if (contact) contact.value = value;
+                else {
+                    chosen[key] = value;
+                    config.chosen = { ...(config.chosen ?? {}), [key]: value };
+                }
+                delete pending[key];
+            }
+            config.keptInPage = true;
+            done('Brand saved ✓ Publish to put it on your website', { inPlace: true });
         } catch (error) {
             notify(error?.message || 'Your brand could not be saved.');
             apply.disabled = false;

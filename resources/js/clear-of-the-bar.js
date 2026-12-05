@@ -58,7 +58,23 @@ const GIVEN = 'data-le-room';
  * Keep the page's fixed things clear of `bar` while `isEditing()` holds.
  * Returns a function that stops watching and puts everything back.
  */
-export const keepClearOfTheBar = ({ bar, isEditing, doc = document, skip = () => false }) => {
+/**
+ * The editor's things at the foot of the screen that sit over `rect` (the bar, and Ask AI's box above it on a phone),
+ * as one box, or null. The box was added on 12 Nov 2026; a phone's Book bar lifted clear of the bar alone landed under
+ * it (Maren Salon at 390, first-time owner walk, 5 Dec 2026).
+ */
+export const overIt = (rect, boxes) => {
+    const over = boxes.filter((box) => box.width && box.height && box.right > rect.left && box.left < rect.right);
+    if (!over.length) return null;
+    const top = Math.min(...over.map((box) => box.top));
+    const bottom = Math.max(...over.map((box) => box.bottom));
+    const left = Math.min(...over.map((box) => box.left));
+    const right = Math.max(...over.map((box) => box.right));
+
+    return { top, bottom, left, right, width: right - left, height: bottom - top };
+};
+
+export const keepClearOfTheBar = ({ bar, also = [], isEditing, doc = document, skip = () => false }) => {
     const view = doc.defaultView;
     const lifted = new Map();
     const roomed = new Map();
@@ -80,13 +96,15 @@ export const keepClearOfTheBar = ({ bar, isEditing, doc = document, skip = () =>
         // pointing at jumps away under the pointer
         for (const [element, before] of lifted) element.style.translate = before;
         lifted.clear();
-        const barRect = bar.getBoundingClientRect();
-        if (!barRect.width || !barRect.height) { putBack(); return; }
+        const ownRect = bar.getBoundingClientRect();
+        if (!ownRect.width || !ownRect.height) { putBack(); return; }
+        const boxes = [ownRect, ...also.filter((node) => node && !node.hidden).map((node) => node.getBoundingClientRect())];
         const roomNow = new Set();
         for (const element of doc.body.querySelectorAll('*')) {
             if (skip(element) || !staysPut(element, view)) continue;
             if ([...lifted.keys()].some((outer) => outer.contains(element))) continue;
             const rect = element.getBoundingClientRect();
+            const barRect = overIt(rect, boxes) ?? ownRect;
             const room = roomFor(rect, barRect, view.innerHeight);
             if (room) {
                 if ([...roomNow].some((outer) => outer !== element && outer.contains(element))) continue;
@@ -139,6 +157,7 @@ export const keepClearOfTheBar = ({ bar, isEditing, doc = document, skip = () =>
     view.addEventListener('resize', soon);
     const barSize = typeof view.ResizeObserver === 'function' ? new view.ResizeObserver(soon) : null;
     barSize?.observe(bar);
+    also.forEach((node) => node && barSize?.observe(node));
     apply();
     return () => {
         watcher.disconnect();

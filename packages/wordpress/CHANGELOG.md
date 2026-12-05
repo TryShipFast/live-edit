@@ -1,5 +1,20 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.47 (5 Dec 2026)
+
+No reload when a panel saves (owner: "make sure no reload happens when on drawer changing anything"):
+- Save shop details, Save brand, Save SEO and Remove photo update the page in place and keep the panel where it was,
+  with the Publish count; Brand keeps its saved look shown, and Remove photo hides the photo as the published page does.
+- Saving Sale and stock or the Products grid still reloads (a sale is drawn by the design's own script as the page
+  loads), and comes back to the grid.
+
+The rest of a first-time owner's walk:
+- A phone's Book or Call bar is lifted clear of the bar and Ask AI's box above it (it landed under the box).
+- A page's "Skip to content" is offered in its header's panels, under "Read aloud by screen readers".
+- A card's words that hold another part ("19 years" + its Sample note) each have their box in the card's panel.
+- The Publish review shows a WhatsApp number as a number; the upload box names a chosen file once; a new product's
+  hint names the shop's own collection of everything; the guide's Publish step shows even before anything is saved.
+
 ## 0.23.46 (5 Dec 2026)
 
 - One list of discount codes (owner: "One list"): the code the pages show is the first row of Discount codes, in the

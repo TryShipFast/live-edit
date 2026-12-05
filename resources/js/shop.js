@@ -601,16 +601,39 @@ export const renderShopPanel = ({
         saveButton.disabled = true;
         saveButton.textContent = 'Saving…';
         try {
+            const saved = new Map();
             for (const { spec, input: box } of changed) {
                 for (const key of spec.keys ?? [spec.key]) {
-                    await save(key, spec.kind === 'whatsapp' ? withWhatsappNumber(spec.value, box.value) : box.value.trim());
+                    const value = spec.kind === 'whatsapp' ? withWhatsappNumber(spec.value, box.value) : box.value.trim();
+                    await save(key, value);
+                    saved.set(key, value);
                 }
                 // the owner's own number now: Publish no longer asks about the design's (live-edit.js)
                 if (spec.kind === 'whatsapp') {
                     (config?.fields ?? []).filter((f) => f.kind === 'whatsapp' && (f.keys ?? []).some((key) => (spec.keys ?? []).includes(key))).forEach((f) => { delete f.sample; });
                 }
             }
-            done?.('Shop details saved ✓');
+            /*
+             * What was saved, kept in the tab's own facts, so it is drawn again from them without reloading the page
+             * (owner, 5 Dec 2026: "make sure no reload happens when on drawer changing anything"; live-edit.js).
+             */
+            const was = (keys) => (keys ?? []).find((key) => saved.has(key));
+            for (const f of config?.fields ?? []) {
+                const key = was(f.keys);
+                if (key) f.value = saved.get(key);
+                const nameKey = was(f.nameKeys);
+                if (nameKey) f.name = saved.get(nameKey);
+            }
+            for (const choice of config?.delivery?.choices ?? []) {
+                const price = was(choice.priceKeys);
+                if (price) choice.price = saved.get(price);
+                const name = was(choice.nameKeys);
+                if (name) choice.name = saved.get(name);
+            }
+            if (config?.offers?.key && saved.has(config.offers.key)) {
+                try { config.offers.list = JSON.parse(saved.get(config.offers.key)); } catch { /* drawn from the page next time */ }
+            }
+            done?.('Shop details saved ✓', { inPlace: true });
         } catch (error) {
             notify(error.message);
             saveButton.disabled = false;
@@ -925,7 +948,8 @@ export const renderShopPanel = ({
                 tag.append(tick, doc.createTextNode(` ${category.title}`));
                 box.append(tag);
             }
-            form.append(box, el('p', 'le-hint', 'New products appear in Shop automatically. Choose any other collections here too.'));
+            // named as the shop names it (it said "Shop" where Oxbow Hem's collection of everything is "All clothes")
+            form.append(box, el('p', 'le-hint', `New products appear in ${mainShop?.title ? `“${mainShop.title}”` : 'your shop'} automatically. Choose any other collections here too.`));
         }
 
         const go = el('button', 'le-btn le-shop-new-go', 'Add this product');

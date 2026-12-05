@@ -34,7 +34,8 @@ export const uploadWidget = ({ hint = 'PNG, JPG or WEBP, or drag one here', onFi
     const accept = (file) => {
         if (!file) return;
         hintEl.textContent = file.name;
-        if (compact) button.textContent = file.name;
+        // the name once, in the box's words; the button says what pressing it again does (it read photo.jpg twice)
+        if (compact) button.textContent = 'Choose another';
         onFile?.(file);
     };
     input.addEventListener('change', () => accept(input.files[0]));

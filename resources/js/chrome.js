@@ -1985,7 +1985,7 @@ body.editing :is([data-edit], [data-edit-href], [data-edit-img], [data-edit-icon
 /* Words only a screen reader hears stay hidden while editing, whatever the design's own stylesheet
    reveals (", home" showed under the logo on every page): they are offered in the panel of the link
    they belong to instead ("Read aloud by screen readers"). support.js SCREEN_READER_ONLY. */
-body.editing :is(.visually-hidden, .visuallyhidden, .sr-only, .screen-reader-text, .screen-reader-only, .u-hidden-visually)[data-edit]:not(:focus) {
+body.editing :is(.visually-hidden, .visuallyhidden, .sr-only, .screen-reader-text, .screen-reader-only, .u-hidden-visually, .skip-link)[data-edit]:not(:focus) {
   position: absolute !important; width: 1px !important; height: 1px !important; margin: -1px !important;
   padding: 0 !important; overflow: hidden !important; clip: rect(0 0 0 0) !important; clip-path: inset(50%) !important;
   white-space: nowrap !important; border: 0 !important; outline: 0 !important;

@@ -108,3 +108,13 @@ describe('discount codes', () => {
         expect(shop).toContain("'Shown on your pages, so customers already know it. Always on.'");
     });
 });
+
+describe('saving in a panel', () => {
+    const editor = source('resources/js/live-edit.js');
+
+    it('updates the page in place for the Shop tab, Brand, SEO and Remove photo', () => {
+        expect(editor).toContain('const refreshInPlace = async () => {');
+        expect(editor.match(/if \(inPlace && await refreshInPlace\(\)\)/g)?.length).toBe(3);
+        expect(source('resources/js/brand.js')).toContain('config.keptInPage = true;');
+    });
+});
