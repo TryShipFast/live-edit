@@ -247,10 +247,42 @@ export const renderShopPanel = ({
             ul.append(li);
         };
         for (const product of designed) row(product.name, product.href ?? product.shown, product.download ? [downloadFile(product)] : []);
+        /*
+         * A product of the owner's own in no collection is on no shop page: counted here, shown nowhere (a car wash's
+         * "Your products (11)" beside a shop page of 7; products added before 0.23.39 went into no collection). Said on
+         * the product, with the press that puts it on the shop page; and, for several, one press for all of them.
+         */
+        const listed = categories.filter((category) => category.productsKey && Array.isArray(category.has));
+        const mainShop = mainShopCollection(categories);
+        // what the shop page shows is its main collection ("Car care shop"): a product outside it is on no shop page
+        const inNone = (product) => listed.length > 0 && !mainShop?.has.includes(product.id);
+        const showIn = async (ids) => {
+            const has = [...mainShop.has, ...ids.filter((id) => !mainShop.has.includes(id))];
+            await save(mainShop.productsKey, JSON.stringify(has));
+            mainShop.has.splice(0, mainShop.has.length, ...has);
+            done?.(ids.length === 1 ? `It is on your shop page now, in “${mainShop.title}”.` : `${ids.length} products are on your shop page now, in “${mainShop.title}”.`);
+        };
+        const missing = mainShop ? own.filter(inNone) : [];
+        if (missing.length > 1) {
+            const note = el('div', 'le-shop-missing');
+            note.append(el('p', 'le-hint le-hint--warn', `${missing.length} of your products are not in “${mainShop.title}”, so your shop page does not show them.`));
+            const all = button('le-btn-outline le-wide', `Show all ${missing.length} on your shop page`);
+            all.addEventListener('click', () => { all.disabled = true; void showIn(missing.map((product) => product.id)).catch((error) => { all.disabled = false; notify(error.message); }); });
+            note.append(all);
+            part.append(note);
+        }
         for (const product of own) {
             const remove = button('le-link-btn le-shop-remove', 'Remove', `Remove ${product.name} from your shop`);
             remove.addEventListener('click', () => removeProduct(product));
-            row(product.name, drawn.get(product.id), [remove]);
+            const extra = [remove];
+            if (mainShop && inNone(product)) {
+                const said = el('p', 'le-hint le-hint--warn le-shop-unlisted', `Not on your shop page: it is not in “${mainShop.title}”.`);
+                const show = button('le-link-btn le-shop-show', 'Show it', `Show ${product.name} on your shop page`);
+                show.addEventListener('click', () => { show.disabled = true; void showIn([product.id]).catch((error) => { show.disabled = false; notify(error.message); }); });
+                extra.unshift(show);
+                extra.push(said);
+            }
+            row(product.name, drawn.get(product.id), extra);
         }
         if (!total) ul.append(el('li', 'le-hint', 'No products yet.'));
         part.append(ul);

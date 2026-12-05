@@ -942,7 +942,9 @@ const bootLiveEdit = () => {
                 // a form's send button: without it the form cannot be sent (it offered "Delete this button")
                 && !(element.closest('form') && element.matches('button[type="submit"], button:not([type]), input[type="submit"]'))
                 // a question that opens its answer: its card's Delete takes both (an FAQ offered "Delete this button" too)
-                && !(element.closest('summary, [aria-expanded]') && element.closest('[data-edit-item]'));
+                && !(element.closest('summary, [aria-expanded]') && element.closest('[data-edit-item]'))
+                // a table's cell: its row's Delete is the way (a school's fee cell offered "Delete this text" beside it)
+                && !element.closest('td, th, caption');
             if (mayGo) {
                 /*
                  * Named by what it is (paragraph, heading, button, picture), not by the name the template's designer
@@ -4463,7 +4465,7 @@ const bootLiveEdit = () => {
                 const asIcon = element.dataset.editAs === 'icon';
                 const textField = asIcon
                     ? fieldInput('icon', 'Icon', element.dataset.editValue ?? '', 1, false)
-                    : fieldInput('value', separatedWords.length ? 'Text around formatted words' : 'Text', text, 6, richSetting);
+                    : fieldInput('value', separatedWords.length ? 'Words' : 'Text', text, 6, richSetting);
                 drawerFields.append(textField);
                 /*
                  * A price is a price, not a sentence: called Price, one line, figures aligned, and
@@ -6647,7 +6649,7 @@ const bootLiveEdit = () => {
                 const wrap = document.createElement('label');
                 wrap.className = 'le-field';
                 // Named by what the design calls it (data-field "car": Car), never "Text" twice.
-                wrap.append(node.dataset.editLabel ?? (node.hasAttribute('data-sample-note') ? 'Sample note' : nameForWords(describeElement(node), was)));
+                wrap.append(node.dataset.editLabel ?? (node.hasAttribute('data-sample-note') ? 'Sample note' : nameForWords(describeElement(node), was, node)));
                 const box = document.createElement('textarea');
                 box.className = 'le-input le-textarea le-item-word';
                 box.rows = was.length > 60 ? 3 : 1;

@@ -144,3 +144,24 @@ describe('names in a panel', () => {
         expect(itemNoun(list('<li data-edit-item="t1">A</li>', 'Reviews'))).toBe('review');
     });
 });
+
+describe('a date written in parts', () => {
+    it('names each part inside its date, and leaves a bare number elsewhere alone', () => {
+        const time = document.createElement('time');
+        time.innerHTML = '<span>7</span><span>Sep</span><span>Mon</span><span>to 23 Oct</span>';
+        const [d, m, w, range] = time.children;
+        expect(nameForWords('“7”', '7', d)).toBe('Day');
+        expect(nameForWords('“Sep”', 'Sep', m)).toBe('Month');
+        expect(nameForWords('“Mon”', 'Mon', w)).toBe('Weekday');
+        expect(nameForWords('“to 23 Oct”', 'to 23 Oct', range)).toBe('Date');
+        expect(nameForWords('“12”', '12', document.createElement('span'))).toBe('Words');
+    });
+});
+
+describe('a product the shop page does not show', () => {
+    it('is said in the Shop tab, with the press that shows it', () => {
+        const shop = source('resources/js/shop.js');
+        expect(shop).toContain('const inNone = (product) => listed.length > 0 && !mainShop?.has.includes(product.id);');
+        expect(shop).toContain('`Show all ${missing.length} on your shop page`');
+    });
+});

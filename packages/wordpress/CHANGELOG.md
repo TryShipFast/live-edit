@@ -1,5 +1,14 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.50 (5 Dec 2026)
+
+- A product of the owner's own that is not in the shop page's collection is said so in the Shop tab ("Not on your
+  shop page: it is not in “Car care shop”"), with Show it, and Show all when there are several (owner: "there are 11
+  products in shop but shop is showing only 7"; products added before 0.23.39 with no collection ticked went into none).
+- A school's walk: a table's cell has its row's Delete only (a fee cell offered "Delete this text" too); a date written
+  in parts names its boxes Day, Month and Weekday; words around a marked word are "Words", never "Text around
+  formatted words".
+
 ## 0.23.49 (5 Dec 2026)
 
 - A site's own bar lifted clear of the editor's (a phone's Book and Call bar) stays lifted: it is moved without its own

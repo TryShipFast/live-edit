@@ -678,11 +678,17 @@ export const looksLikeAConsentNote = (node, { position, height, viewportHeight }
  * quote the words themselves, “₦26,000” over a box holding ₦26,000 (first-time owner walk on Maren Salon, 4 Dec 2026).
  * A name the design gives, or one that is not a quote of the words, is kept.
  */
-export const nameForWords = (name, words) => {
+export const nameForWords = (name, words, node = null) => {
     if (!/^“[\s\S]*”$/.test(String(name ?? '').trim())) return name;
     const said = String(words ?? '').replace(/\s+/g, ' ').trim();
     if (/^(?:[\p{Sc}]\s?\d|\d[\d.,\s]*\s?[\p{Sc}])/u.test(said) || /^(?:NGN|USD|GBP|EUR|KES|GHS|ZAR)\s?\d/i.test(said)) return 'Price';
     if (/^\d+(?:[.,]\d+)?\s?(?:min|mins|minutes|hr|hrs|hour|hours|h|days?|weeks?)\b/i.test(said)) return 'Time';
+    // a date written in parts, inside its <time> (a school calendar's "7", "Sep", "Mon" were three boxes called Words)
+    const inADate = Boolean(node?.closest?.('time'));
+    if (inADate && /^(?:[1-9]|[12]\d|3[01])$/.test(said)) return 'Day';
+    if (inADate && /^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?$/i.test(said)) return 'Month';
+    if (inADate && /^(?:mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)[a-z]*\.?$/i.test(said)) return 'Weekday';
+    if (inADate) return 'Date';
 
     return 'Words';
 };
