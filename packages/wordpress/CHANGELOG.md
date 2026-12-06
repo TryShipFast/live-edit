@@ -1,5 +1,11 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.53 (6 Dec 2026)
+
+- Adding a product with a name the shop already has asks first ("You already have “Foam cannon”. Add another one
+  anyway?"), as Shopify warns of a duplicate (owner: "i see two products added twice": products that did not show on
+  the shop page were added again).
+
 ## 0.23.52 (6 Dec 2026)
 
 - A shop's products are the same everywhere after its samples are deleted (owner: "the shop and edit products are not

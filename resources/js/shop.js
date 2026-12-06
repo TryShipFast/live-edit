@@ -990,6 +990,14 @@ export const renderShopPanel = ({
         form.addEventListener('submit', async (event) => {
             event.preventDefault();
             const chosen = ticks.filter((t) => t.checked).map((t) => t.value);
+            /*
+             * The same name twice is almost always the same product added again, because it did not show where the
+             * owner looked (6 Dec 2026: a car wash's Shop tab listed two products twice). Asked first, as Shopify
+             * warns of a duplicate; the owner can still add a second one.
+             */
+            const same = (one) => String(one ?? '').trim().toLowerCase() === name.value.trim().toLowerCase();
+            const twin = [...own, ...designed].find((one) => same(one.name));
+            if (twin && ask && !await ask({ title: `You already have “${twin.name}”`, subtitle: 'Your shop already has a product with this name. Add another one anyway?', yes: 'Add another', no: 'Cancel' })) return;
             go.disabled = true;
             go.textContent = 'Adding…';
             try {
