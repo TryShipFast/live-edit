@@ -742,6 +742,19 @@ export const applyOrder = (root, settings) => {
             rekeyRepeatedItem(clone, String(id), partnerIds(root, container), from);
             container.appendChild(clone);
         }
+        /*
+         * A shop's product list the server draws from a collection's ticks (data-kit-ticked): the ticks decide which
+         * products it shows, the saved order only their order. A product added after the order was saved (a card the
+         * server drew for it, "p-<id>") goes after the others instead of being dropped (6 Dec 2026: on a bought Car
+         * Wash, sample cards deleted, then products added from the Shop tab were on the published page and in the
+         * Shop tab, and missing from the shop page in the editor).
+         */
+        if (container.hasAttribute('data-kit-ticked')) {
+            const named = new Set(orderedIds);
+            for (const [id, child] of items) {
+                if (!named.has(id) && id.startsWith('p-')) container.appendChild(child);
+            }
+        }
 
         moved++;
         carouselOrderChanged ||= Boolean(container.querySelector('[data-slide]'));

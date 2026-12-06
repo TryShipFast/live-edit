@@ -4966,6 +4966,29 @@ const bootLiveEdit = () => {
          * this item?" says nothing about the page, and the page is the part
          * still published and still in the sitemap if it is left behind.
          */
+        /** The owner's own product whose page this is (WhatTheOwnerArranged::CATALOGUE, drawn at products/<id>), or null. */
+        const ownProductOfPage = (page) => {
+            const catalogue = window.liveEditPages?.catalogue;
+            const at = pathOf(page?.href ?? '') || String(page?.id ?? '');
+            const drawn = (catalogue?.drawn ?? []).find((one) => (pathOf(one.href) || '') === at || pathOf(one.href).endsWith(`/${String(page?.id ?? '').replace(/^\/+|\/+$/g, '')}`));
+
+            return drawn ? (catalogue.items ?? []).find((product) => product.id === drawn.id) ?? null : null;
+        };
+        /** Out of the shop: out of the catalogue and out of every collection that ticks it (shop.js removeProduct). */
+        const removeOwnProduct = async (product) => {
+            const catalogue = window.liveEditPages.catalogue;
+            const left = (catalogue.items ?? []).filter((one) => one.id !== product.id);
+            await saveSetting(catalogue.key, JSON.stringify(left), `${product.name} removed from your shop`);
+            catalogue.items.splice(0, catalogue.items.length, ...left);
+            for (const collection of window.liveEditPages?.categories ?? []) {
+                if (collection.productsKey && Array.isArray(collection.has) && collection.has.includes(product.id)) {
+                    const has = collection.has.filter((id) => id !== product.id);
+                    await saveSetting(collection.productsKey, JSON.stringify(has), `products in ${collection.title}`);
+                    collection.has.splice(0, collection.has.length, ...has);
+                }
+            }
+        };
+
         const deleteCardAndMaybeItsPage = async ({ item, page, builder, deleteCard }) => {
             const cardName = cardNameOf(item) || 'this item';
             const kind = deletablePage(page, builder);
@@ -5016,7 +5039,13 @@ const bootLiveEdit = () => {
             const both = kind ? button('Delete the card and its page', 'le-btn-danger', async () => {
                 busy(true);
                 try {
-                    await deletePage({ page, builder, save: saveSetting });
+                    // One of the owner's own products (the Shop tab's Add a product): its page is the product's, so
+                    // the product leaves the shop, as Remove does in the Shop tab. The server deletes only the design's
+                    // pages and pages the owner made, and said "That is not a page of this website that can be
+                    // deleted" to a first-time owner pressing this (6 Dec 2026).
+                    const own = ownProductOfPage(page);
+                    if (own) await removeOwnProduct(own);
+                    else await deletePage({ page, builder, save: saveSetting });
                 } catch (error) {
                     busy(false);
                     notify(error.message);
@@ -5820,7 +5849,22 @@ const bootLiveEdit = () => {
                     remove.className = 'le-btn-danger';
                     remove.textContent = `Delete this ${itemNoun(list) ?? 'card'}`;
                     remove.disabled = lowest;
-                    const deleteCard = (message) => saveOrder(currentOrder().filter((id) => id !== item.dataset.editItem), message);
+                    const deleteCard = async (message) => {
+                        // a product's card in a list a collection's ticks draw: the product is unticked there too, or
+                        // the page would draw it again (content.js applyOrder keeps ticked products the order omits)
+                        const ticks = list.getAttribute('data-kit-ticked');
+                        const gone = item.querySelector('[data-kit-product]')?.getAttribute('data-kit-product') ?? item.getAttribute('data-kit-product');
+                        if (ticks && gone) {
+                            // only this product leaves: the collection's ticks, or the products this list shows
+                            const collection = (window.liveEditPages?.categories ?? []).find((one) => one.productsKey === ticks);
+                            const had = Array.isArray(collection?.has) ? collection.has : [...list.querySelectorAll('[data-kit-product]')].map((one) => one.getAttribute('data-kit-product'));
+                            const left = [...new Set(had)].filter((id) => id && id !== gone);
+                            await saveSetting(ticks, JSON.stringify(left), 'products on this page');
+                            if (Array.isArray(collection?.has)) collection.has.splice(0, collection.has.length, ...left);
+                        }
+
+                        return saveOrder(currentOrder().filter((id) => id !== item.dataset.editItem), message);
+                    };
                     remove.dataset.act = 'remove';
                     remove.addEventListener('click', remove.leRun = async () => {
                         // A card that opens a page of its own offers that page too; a page other

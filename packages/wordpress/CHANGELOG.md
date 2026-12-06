@@ -1,5 +1,17 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.52 (6 Dec 2026)
+
+- A shop's products are the same everywhere after its samples are deleted (owner: "the shop and edit products are not
+  same"; "should customer who bought a new template delete existing products and adding new ones affects their
+  showing on the shop"). Deleting a sample's card saved the shop page's list of cards, and that list then dropped
+  every product added afterwards: they were in the Shop tab and Edit products and missing from the shop page. A
+  product list drawn from a collection's ticks (`data-kit-ticked`, from the host) now keeps a ticked product the saved
+  order does not name, after the others, on the server (MarkupScanner) and in the editor (content.js applyOrder).
+- Delete on a product's card unticks it from the collection too, so it does not come back.
+- "Delete the card and its page" on a product the owner added removes that product from the shop, as Remove does in
+  the Shop tab. It said "That is not a page of this website that can be deleted" and deleted nothing.
+
 ## 0.23.51 (6 Dec 2026)
 
 - A calendar card's date is picked once (owner: "let's go"): a card holding a date gets a Date picker at the top of its

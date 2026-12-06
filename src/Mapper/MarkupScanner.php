@@ -497,6 +497,21 @@ class MarkupScanner
                     $container->appendChild($clone);
                 }
             }
+            /*
+             * A shop's product list drawn from a collection's ticks (data-kit-ticked): the ticks decide which products
+             * it shows, the saved order only their order. A product added after the order was saved (its card "p-<id>",
+             * drawn by the host for a ticked product) goes after the others instead of being dropped (6 Dec 2026: on a
+             * bought Car Wash, sample cards deleted, then products added from the Shop tab never reached the shop
+             * page). Same rule as content.js applyOrder.
+             */
+            if ($container->hasAttribute('data-kit-ticked')) {
+                $named = array_flip(array_map('strval', $order));
+                foreach ($items as $id => $item) {
+                    if (! isset($named[(string) $id]) && str_starts_with((string) $id, 'p-')) {
+                        $container->appendChild($item);
+                    }
+                }
+            }
             }
         }
         foreach ($xpath->query('//*[@'.$processedListAttribute.']') ?: [] as $container) {
