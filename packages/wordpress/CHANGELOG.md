@@ -1,5 +1,13 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.51 (6 Dec 2026)
+
+- A calendar card's date is picked once (owner: "let's go"): a card holding a date gets a Date picker at the top of its
+  panel, which writes the new day into every box that says it, in that box's own style ("7" → "8", "Mon" → "Tue",
+  "Mon 7 Sep 2026" → "Tue 8 Sep 2026"); the page follows, and Save changes saves it. It starts from the day the
+  card's words say. A card showing a span ("19 Oct to 23 Oct") keeps its boxes as the way to change it.
+- Discard in a card's panel puts the page back: the words typed (and a picked date) stayed on the page until a reload.
+
 ## 0.23.50 (5 Dec 2026)
 
 - A product of the owner's own that is not in the shop page's collection is said so in the Shop tab ("Not on your

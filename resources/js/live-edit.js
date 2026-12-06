@@ -57,7 +57,7 @@ import { addressFromTheRoot } from './site-address.js';
 import { biggestThatFits, howMuchSurvives, inSourcePixels, movedWithin, whatIsThereNow } from './fitting.js';
 import { attrsWorthSending, creditWorthSending } from './only-what-changed.js';
 import { confirm as confirmChange, expectChange, takeExpected } from './verify.js';
-import { apiRequestFor, attributeOf, backgroundImageOf, classListWith, declaredStyleProps, displayedValue, iconNamesIn, isJsonResponse, looksLikeAPicture, orderedIcons, ownTextOf, parseEditKey, requestInit, stylePropsFor, interactiveTarget, nameOfControl, givesUpAfter, ranOutOfTime, WAITS_AT_MOST, wordsEditedElsewhere, PUTS_BACK, worthReverting, shownWords, heardNotSeen, styledWordsIn, looksLikeAConsentNote, nameForWords } from './support.js';
+import { apiRequestFor, attributeOf, backgroundImageOf, classListWith, declaredStyleProps, displayedValue, iconNamesIn, isJsonResponse, looksLikeAPicture, orderedIcons, ownTextOf, parseEditKey, requestInit, stylePropsFor, interactiveTarget, nameOfControl, givesUpAfter, ranOutOfTime, WAITS_AT_MOST, wordsEditedElsewhere, PUTS_BACK, worthReverting, shownWords, heardNotSeen, styledWordsIn, looksLikeAConsentNote, nameForWords, withAnotherDate, dateShownIn } from './support.js';
 
 /**
  * "Keep all of it", as distinct from "no choice was made".
@@ -6678,6 +6678,54 @@ const bootLiveEdit = () => {
 
                 return { node, key, was, box, linkPeers, builder };
             }).filter(Boolean);
+            /*
+             * The card's date, picked once (owner, 6 Dec 2026, "let's go" to one picker for a date written in four places):
+             * a school calendar's card says one day as "7", "Sep", "Mon" and "Mon 7 Sep 2026". Picking a day writes it into
+             * each of those boxes in the style it has (support.js withAnotherDate); the page follows, and Save changes
+             * saves it like any other words. Not offered for a span ("19 Oct to 23 Oct"): its boxes stay the way to change it.
+             */
+            /*
+             * Discard puts the page back: the card shows its words as they are typed (and a picked date), and nothing
+             * undid that, so a discarded card kept showing the discarded words until a reload (6 Dec 2026). Each part's
+             * words as they were when the panel opened.
+             */
+            const before = new Map(fields.map((field) => [field.node, field.node.textContent]));
+            const when = item.querySelector('time[datetime]');
+            const whenBefore = when?.getAttribute('datetime') ?? null;
+            const restoreBefore = current.restore;
+            current.restore = () => {
+                before.forEach((words, node) => { if (node.isConnected && !node.children.length && node.textContent !== words) node.textContent = words; });
+                if (when?.isConnected && whenBefore !== null) when.setAttribute('datetime', whenBefore);
+                restoreBefore?.();
+            };
+            // its parts' words apart ("<span>19</span><span>Oct</span><span>to 23 Oct</span>" is not "19Octto 23 Oct")
+            const whenWords = [...(when?.querySelectorAll('*') ?? [])].filter((node) => !node.children.length).map((node) => node.textContent).join(' ').replace(/\s+/g, ' ').trim() || (when?.textContent ?? '').trim();
+            // the day its words say, as publishing reads it (the machine date is the template's until a publish)
+            const firstDay = when ? dateShownIn(whenWords, when.getAttribute('datetime')) : null;
+            if (when && firstDay && fields.some((field) => when.contains(field.node)) && !/(?:\bto\b|[–—]|\d\s*-\s*\d)/i.test(whenWords)) {
+                const wrap = document.createElement('label');
+                wrap.className = 'le-field le-item-date';
+                wrap.append('Date');
+                const pick = document.createElement('input');
+                pick.type = 'date';
+                pick.className = 'le-input';
+                pick.value = firstDay;
+                let shown = firstDay;
+                pick.addEventListener('change', () => {
+                    if (!/^\d{4}-\d{2}-\d{2}$/.test(pick.value) || pick.value === shown) return;
+                    for (const field of fields) {
+                        const next = withAnotherDate(field.box.value, shown, pick.value, { alone: when.contains(field.node) });
+                        if (next !== field.box.value) {
+                            field.box.value = next;
+                            field.box.dispatchEvent(new Event('input', { bubbles: true }));
+                        }
+                    }
+                    when.setAttribute('datetime', pick.value);
+                    shown = pick.value;
+                });
+                wrap.append(pick, el('p', 'le-hint', 'Pick the day: its day, month and weekday change everywhere this card says them. Then Save changes.'));
+                hint.after(wrap);
+            }
             // Its photos, each replaced from here.
             const photos = [...item.querySelectorAll('img[data-edit-img]')].filter((img) => img.getBoundingClientRect().width > 0 && !fromTheLink(img));
             photos.forEach((img, i) => {

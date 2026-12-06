@@ -693,6 +693,72 @@ export const nameForWords = (name, words, node = null) => {
     return 'Words';
 };
 
+/*
+ * A date said again in another style: each box of a calendar card that says the old date (its "7", its "Sep", its
+ * "Mon", its "Mon 7 Sep 2026") written for the new one, in the style it already has (owner, 6 Dec 2026: an owner moved a
+ * date in four places; one picker now moves them all). Words that are not about this date are left as they are.
+ */
+const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const DAYS_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const partsOf = (iso) => {
+    const [y, m, d] = String(iso).split('-').map(Number);
+    const day = new Date(Date.UTC(y, m - 1, d));
+
+    return { y, m, d, w: day.getUTCDay() };
+};
+const sameCase = (was, word) => (was === was.toUpperCase() ? word.toUpperCase() : was === was.toLowerCase() ? word.toLowerCase() : word);
+
+/** The day a date's own words say ("8 Sep Tue", "14 Mon Sep 2026"), the rest from `fallback` (YYYY-MM-DD); null if none. */
+export const dateShownIn = (words, fallback) => {
+    const base = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(fallback ?? ''));
+    if (!base) return null;
+    let [y, m, d] = [Number(base[1]), Number(base[2]), Number(base[3])];
+    const said = String(words ?? '');
+    const month = said.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*/i);
+    if (month) m = MONTHS_LONG.findIndex((name) => name.slice(0, 3).toLowerCase() === month[1].toLowerCase()) + 1;
+    const year = said.match(/\b(\d{4})\b/);
+    if (year) y = Number(year[1]);
+    const day = said.match(/(?<!\d)([12]?\d|3[01])(?!\d)/);
+    if (day) d = Number(day[1]);
+    const real = new Date(Date.UTC(y, m - 1, d));
+
+    return real.getUTCMonth() === m - 1 && real.getUTCDate() === d ? `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` : null;
+};
+
+/** `text` with the date `from` (YYYY-MM-DD) said as `to`, in the words' own style; `alone`: the box is inside the date itself. */
+export const withAnotherDate = (text, from, to, { alone = false } = {}) => {
+    const a = partsOf(from);
+    const b = partsOf(to);
+    if (![a.y, a.m, a.d, b.y, b.m, b.d].every(Number.isFinite)) return text;
+    const said = String(text ?? '');
+    const longM = MONTHS_LONG[a.m - 1];
+    const monthRe = new RegExp(`\\b(${longM}|${longM.slice(0, 3)}\\.?|${longM.slice(0, 4)}\\.?)(?![a-z])`, 'i');
+    const longW = DAYS_LONG[a.w];
+    const weekdayRe = new RegExp(`\\b(${longW}|${longW.slice(0, 3)}\\.?|${longW.slice(0, 4)}\\.?)(?![a-z])`, 'i');
+    const hasMonth = monthRe.test(said);
+    // only words about this date: inside the date itself, or naming its month (a sentence "Mon 7 Sep 2026")
+    if (!alone && !hasMonth) return said;
+    const newMonth = (was) => {
+        const long = MONTHS_LONG[b.m - 1];
+        const word = /^[a-z]+$/i.test(was) && was.length > 4 ? long : was.replace(/\.$/, '').length === 4 ? long.slice(0, 4) : long.slice(0, 3);
+        return sameCase(was.replace(/\.$/, ''), word) + (was.endsWith('.') ? '.' : '');
+    };
+    const newWeekday = (was) => {
+        const long = DAYS_LONG[b.w];
+        const bare = was.replace(/\.$/, '');
+        const word = bare.length > 4 ? long : bare.length === 4 ? long.slice(0, 4) : long.slice(0, 3);
+        return sameCase(bare, word) + (was.endsWith('.') ? '.' : '');
+    };
+    let out = said.replace(monthRe, (was) => newMonth(was)).replace(weekdayRe, (was) => newWeekday(was));
+    // the day: the box is the day ("7"), or the day beside its month ("7 Sep", "Sep 7")
+    const dayNear = new RegExp(`(^|[^\\d])${a.d}(?=(?:st|nd|rd|th)?\\s+${newMonth(MONTHS_LONG[a.m - 1].slice(0, 3)).slice(0, 3)}|(?:st|nd|rd|th)?\\s+${MONTHS_LONG[b.m - 1].slice(0, 3)})|(${MONTHS_LONG[b.m - 1].slice(0, 3)}[a-z]*\\.?\\s+)${a.d}(?![\\d])`, 'i');
+    if (alone && /^\s*\d{1,2}\s*$/.test(out) && Number(out) === a.d) out = out.replace(String(a.d), String(b.d));
+    else out = out.replace(dayNear, (all, before = '', month = '') => (month ? `${month}${b.d}` : `${before}${b.d}`));
+    if (a.y !== b.y) out = out.replace(new RegExp(`(^|[^\\d])${a.y}(?![\\d])`), `$1${b.y}`);
+
+    return out;
+};
+
 export const wordsEditedElsewhere = (element, longest = 24) =>
     [...(element?.children ?? [])]
         .map((child) => (child.textContent ?? '').replace(/\s+/g, ' ').trim())
