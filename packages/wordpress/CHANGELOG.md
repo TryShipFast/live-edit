@@ -1,5 +1,13 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.54 (6 Dec 2026)
+
+- Changing a card's size or other words no longer renames the page the card opens. A card's word box renamed that
+  page whenever the box sat inside the card's link, so a product card's "Small · Medium" line, edited, became the
+  product page's title, and a link edited on Hearthwell's Home 3 came back under another name after a reload. Only
+  the words that name the page (the ones that match its title, else the first words in the link) rename it now
+  (`namesItsPage`, pages.js).
+
 ## 0.23.53 (6 Dec 2026)
 
 - Adding a product with a name the shop already has asks first ("You already have “Foam cannon”. Add another one

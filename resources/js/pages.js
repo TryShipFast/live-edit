@@ -1312,6 +1312,22 @@ export function pageOfLink(link, pages = [], base = 'http://localhost/') {
     return best ?? byName;
 }
 
+/**
+ * Whether these words name the page their link opens, so renaming them renames the page: the words in the link that
+ * read as the page's title, or, where none does, the first words in the link. A link's other words (a piece's size,
+ * a gift's price) never rename it (Hearthwell, 6 Dec 2026: "27 cm across" renamed the dinner plate's page).
+ */
+export function namesItsPage(node, link, words = [], page = null) {
+    if (!node || !link) return false;
+    const inLink = words.filter((word) => word === link || link.contains(word));
+    if (!inLink.includes(node)) return false;
+    const norm = (text) => String(text ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+    const title = norm(page?.title);
+    const titled = title ? inLink.find((word) => norm(word.textContent) === title) : null;
+
+    return (titled ?? inLink[0]) === node;
+}
+
 /** An address not yet taken, from a title: "Fig Archive" → fig-archive, then fig-archive-2. */
 export function freeAddress(title, taken = []) {
     const first = slugFor(title) || 'new-page';
