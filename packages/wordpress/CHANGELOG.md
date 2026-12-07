@@ -11,6 +11,9 @@
 - A list's own panel no longer takes the section around it for one of its cards: a team grid's panel offered "Delete
   this person" and "Move later" for its whole section. It now offers the list's own actions, and is called by the
   list's name ("People"), not "List".
+- Ask AI sees each section's, each list's and each card's own style (its spacing, background, corners and the space
+  between its cards), so "make the timeline's gap smaller", "no space under the heading" or "a shorter hero" is
+  changed by chat and voice exactly as the drawer changes it.
 - One of "People" is "a person" ("+ Add a person", not "+ Add a people"); also children, men, women, staff and team.
 
 ## 0.23.54 (6 Dec 2026)

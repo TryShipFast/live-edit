@@ -137,6 +137,21 @@ const MARKERS = [
     ['data-edit-slide-caption', 'text'],
 ];
 
+/*
+ * What a part's own Style panel offers, for a part that is a box rather than words (a section, a card, a button's box, a
+ * list's spacing): the same choices, so Ask AI can do what a press on it does and no more (owner, 7 Dec 2026: "make
+ * sure live edit plug-in can edit them 100%"; 13 Nov 2026: "clicks, chat and voice: one product"). Null when its panel
+ * offers none.
+ */
+const boxStyle = (element, doc) => {
+    const key = element?.getAttribute?.('data-style');
+    if (!key) return null;
+    const style = stylePropsFor(element, declaredStyleProps(element.getAttribute('data-style-props'), doc.defaultView?.liveEditStyleProps))
+        .filter((prop) => prop !== 'backgroundImage' && prop !== 'hidden').slice(0, 12);
+
+    return style.length ? { style_key: key, style } : null;
+};
+
 const kindOf = (element) => {
     if (element.hasAttribute('data-edit-img')) return 'image';
     if (element.hasAttribute('data-edit-bg')) return 'background image';
@@ -363,7 +378,7 @@ export function pageForTheChat(root = document) {
         const id = element.getAttribute('data-edit-section');
         if (!id || sections.length >= 80) continue;
         // named, so the owner's words ("the reviews") find it; taken away with the sections list's Delete, as a press does
-        sections.push({ id, label: cut(sectionName(element, 80), 80) });
+        sections.push({ id, label: cut(sectionName(element, 80), 80), ...(boxStyle(element, doc) ?? {}) });
     }
 
     const containerBlocks = [];
@@ -435,6 +450,8 @@ export function pageForTheChat(root = document) {
             id: item.getAttribute('data-edit-item'),
             label: cut((ofSections && sectionName(item.matches('[data-edit-section], [data-edit-section-label]') ? item : item.querySelector('[data-edit-section], [data-edit-section-label]') ?? item, 80))
                 || item.getAttribute('data-edit-item-label') || spacedWords(item), 80),
+            // its own box: a card's or a button's ("The whole card: colour and spacing"), a section's (its Style)
+            ...(boxStyle(item, doc) ?? {}),
         })).filter((item) => item.id);
         if (items.length === 0) continue;
         if (ofSections) sectionsList = key;
@@ -446,6 +463,8 @@ export function pageForTheChat(root = document) {
             max: Number.isInteger(max) && max > 0 ? max : null,
             pair: element.getAttribute('data-edit-list-pair') || null,
             items,
+            // the space between its cards ("Space between the people")
+            ...(ofSections ? {} : (boxStyle(element, doc) ?? {})),
             // which section it is in: a page can have six lists called Buttons
             ...(!ofSections && sectionOf(element) ? { section: sectionOf(element) } : {}),
         });
