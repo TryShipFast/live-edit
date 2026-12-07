@@ -1328,6 +1328,23 @@ export function namesItsPage(node, link, words = [], page = null) {
     return (titled ?? inLink[0]) === node;
 }
 
+/**
+ * Whether the design draws two or more cards in this card's list that open the same page, so that page is not any
+ * one card's own: each offer's "Request this offer" leads to the booking form (Aurelia, 7 Dec 2026: retyping an
+ * offer's button renamed Contact & reservations, and the published contact page became "Page moved"). Such words
+ * never rename the page. A card the owner copied is not counted: a copy shares its original's page until it is given
+ * its own, and renaming the copy is how it gets one.
+ */
+export function pageSharedByCards(item, page, pages = [], base = 'http://localhost/') {
+    const list = item?.parentElement;
+    if (!list || !page?.id) return false;
+    const copied = (el) => /^n[0-9a-z]+(?:_[A-Za-z0-9-]+)?$/.test(el.dataset?.editItem ?? '');
+    const opening = [...list.children].filter((other) => other.dataset?.editItem && !copied(other)
+        && [...other.querySelectorAll('a[href]')].some((a) => pageOfLink(a, pages, base)?.id === page.id));
+
+    return opening.length > 1;
+}
+
 /** An address not yet taken, from a title: "Fig Archive" → fig-archive, then fig-archive-2. */
 export function freeAddress(title, taken = []) {
     const first = slugFor(title) || 'new-page';
