@@ -52,6 +52,7 @@ class StyleTest extends TestCase
             'backgroundImage' => 'url',
             'paddingY' => 'px',
             'columnGap' => 'px',
+            'gap' => 'px',
             'columnRatio' => 'ratio',
             'contentWidth' => 'measure',
             'contentAlign' => 'position',
@@ -144,6 +145,14 @@ class StyleTest extends TestCase
         $this->assertStringContainsString('column-gap:24px !important;', $css);
         $this->assertStringContainsString('margin-top:16px !important;margin-bottom:16px !important;', $css);
         $this->assertStringContainsString('fill:#123456 !important;', $css);
+    }
+
+    public function test_the_space_between_a_lists_cards_is_saved_and_rendered(): void
+    {
+        $response = $this->postJson($this->url(), ['key' => 'team-gap', 'props' => ['gap' => '0']], $this->as($this->session));
+
+        $response->assertOk();
+        $this->assertStringContainsString('gap:0px !important;', StyleCss::render([], ['team-gap' => ['gap' => '0']]));
     }
 
     public function test_container_width_and_column_ratio_are_saved_as_responsive_layout_controls(): void

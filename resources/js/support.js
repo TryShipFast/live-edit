@@ -581,6 +581,7 @@ export const PUTS_BACK = {
     fontSize: 'font-size',
     radius: 'border-radius',
     columnGap: 'column-gap',
+    gap: 'gap',
     columnRatio: 'grid-template-columns',
     contentWidth: 'max-width',
     contentAlign: 'margin-left',
@@ -867,6 +868,12 @@ export const stylePropsFor = (element, declared) => {
             if (Number(element.style.getPropertyValue('--kit-layout-count') || 0) === 2) allowed.push('columnRatio');
         }
         if (element.matches('.kit-map__pin')) allowed.push('pinColor');
+        /*
+         * The space between a list's cards (owner, 7 Dec 2026: "the right drawer has no way to reset those margin and
+         * padding"; "make sure live edit plug-in can edit them 100%"): a grid of cards or a row of buttons whose design
+         * spaces them declares "gap", and its "As designed" is that space.
+         */
+        if (element.hasAttribute('data-edit-list')) allowed.push('gap');
         if (element.matches('.kit-layout, .kit-layout__column')) allowed.push('marginX', 'marginY');
     }
 

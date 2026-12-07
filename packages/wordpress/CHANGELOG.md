@@ -1,5 +1,18 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.55 (7 Dec 2026)
+
+- The space between a list's cards can be changed (owner: "the right drawer has no way to reset those margin and
+  padding"; "make sure live edit plug-in can edit them 100%"). A press lands on a card, never on the gap, so a team
+  grid's, a timeline's or a row of buttons' spacing could not be reached. A list whose design declares `gap` (with its
+  own `data-style`) now offers "Space between the people" beside any card's Move and Delete; it opens the list's panel
+  with "Space between them": As designed, None (0) and the usual steps. Saved, rendered (StyleCss) and cleared like
+  any other spacing; Ask AI's change cards say it too.
+- A list's own panel no longer takes the section around it for one of its cards: a team grid's panel offered "Delete
+  this person" and "Move later" for its whole section. It now offers the list's own actions, and is called by the
+  list's name ("People"), not "List".
+- One of "People" is "a person" ("+ Add a person", not "+ Add a people"); also children, men, women, staff and team.
+
 ## 0.23.54 (6 Dec 2026)
 
 - Changing a card's size or other words no longer renames the page the card opens. A card's word box renamed that

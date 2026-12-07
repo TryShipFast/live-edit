@@ -186,6 +186,7 @@ return [
         'paddingY' => 'px',
         'paddingX' => 'px',
         'columnGap' => 'px',
+        'gap' => 'px',
         'columnRatio' => 'ratio',
         'contentWidth' => 'measure',
         'contentAlign' => 'position',

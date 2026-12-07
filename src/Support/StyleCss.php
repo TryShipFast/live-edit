@@ -65,6 +65,7 @@ class StyleCss
                     'marginX' => "margin-left:{$value}px !important;margin-right:{$value}px !important;",
                     'marginY' => "margin-top:{$value}px !important;margin-bottom:{$value}px !important;",
                     'columnGap' => "column-gap:{$value}px !important;",
+                    'gap' => "gap:{$value}px !important;",
                     'contentWidth' => 'width:100% !important;max-width:'.($value === 'full' ? 'none' : $value.'px').' !important;margin-inline:auto !important;',
                     'contentAlign' => match ($value) {
                         'left' => 'margin-left:0 !important;margin-right:auto !important;',

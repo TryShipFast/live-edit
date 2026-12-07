@@ -1324,6 +1324,7 @@ export const styleRules = (key, props) => {
             marginX: `margin-left:${value}px !important;margin-right:${value}px !important;`,
             marginY: `margin-top:${value}px !important;margin-bottom:${value}px !important;`,
             columnGap: `column-gap:${value}px !important;`,
+            gap: `gap:${value}px !important;`,
             contentWidth: `width:100% !important;max-width:${value === 'full' ? 'none' : `${value}px`} !important;margin-inline:auto !important;`,
             contentAlign: value === 'left' ? 'margin-left:0 !important;margin-right:auto !important;' : value === 'right' ? 'margin-left:auto !important;margin-right:0 !important;' : value === 'center' ? 'margin-left:auto !important;margin-right:auto !important;' : '',
             columnRatio: '',

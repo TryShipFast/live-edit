@@ -590,6 +590,7 @@ const bootLiveEdit = () => {
             paddingY: 'Space inside, top and bottom',
             paddingX: 'Space inside, left and right',
             columnGap: 'Space between columns',
+            gap: 'Space between them',
             columnRatio: 'Column widths',
             contentWidth: 'Content width',
             contentAlign: 'Content placement',
@@ -808,7 +809,7 @@ const bootLiveEdit = () => {
                 });
                 input.value = value ?? '';
                 wrap.append(input);
-            } else if (name === 'fontSize' || type === 'lineHeight' || ['paddingX', 'paddingY', 'marginX', 'marginY', 'columnGap', 'radius'].includes(name)) {
+            } else if (name === 'fontSize' || type === 'lineHeight' || ['paddingX', 'paddingY', 'marginX', 'marginY', 'columnGap', 'gap', 'radius'].includes(name)) {
                 /*
                  * Steps of a scale, not any number: a size typed freely ("17", "23") drifts a site
                  * off its own design, and "default" in an empty number box says nothing about what
@@ -870,6 +871,7 @@ const bootLiveEdit = () => {
             paddingX: 'px',
             paddingY: 'px',
             columnGap: 'px',
+            gap: 'px',
             columnRatio: 'ratio',
             contentWidth: 'measure',
             contentAlign: 'position',
@@ -1031,6 +1033,7 @@ const bootLiveEdit = () => {
                         marginX: `margin-left:${value}px !important;margin-right:${value}px !important;`,
                         marginY: `margin-top:${value}px !important;margin-bottom:${value}px !important;`,
                         columnGap: `column-gap:${value}px !important;`,
+                        gap: `gap:${value}px !important;`,
                         contentWidth: `width:100% !important;max-width:${value === 'full' ? 'none' : `${value}px`} !important;margin-inline:auto !important;`,
                         contentAlign: value === 'left' ? 'margin-left:0 !important;margin-right:auto !important;' : value === 'right' ? 'margin-left:auto !important;margin-right:0 !important;' : value === 'center' ? 'margin-left:auto !important;margin-right:auto !important;' : '',
                         columnRatio: '',
@@ -5613,7 +5616,12 @@ const bootLiveEdit = () => {
         };
 
         const listControlsFor = (element, as = null) => {
-            const item = as === 'list' ? null : as === 'item' ? element : element.closest?.('[data-edit-item]');
+            /*
+             * The list itself chosen is the list, not a card of the list around it: a team grid's own panel took its
+             * section for one of its people and offered "Delete this person" for the section (7 Dec 2026).
+             */
+            const isTheList = as === null && element.matches?.('[data-edit-list]') && element.dataset?.editItem === undefined;
+            const item = as === 'list' || isTheList ? null : as === 'item' ? element : element.closest?.('[data-edit-item]');
             // Either an item was clicked, or the list itself was.
             const list = as === 'item' ? element.parentElement : element.matches?.('[data-edit-list]')
                 ? element
@@ -5890,6 +5898,18 @@ const bootLiveEdit = () => {
             const block = document.createElement('div');
             block.className = 'le-item-actions';
             block.append(heading, row);
+            /*
+             * The space between them, from any one of them (owner, 7 Dec 2026: "make sure live edit plug-in can edit
+             * them 100%"): a press lands on a card, never on the gap, so the list's own spacing is offered where its
+             * cards are, as "The whole card" is in its Style. Only a list whose design spaces its cards ("gap").
+             */
+            if (!sections && item && list.dataset.style && stylePropsFor(list, declaredStyleProps(list.dataset.styleProps, window.liveEditStyleProps)).includes('gap')) {
+                const spacing = el('button', 'le-chip-btn', `Space between the ${(list.dataset.editListLabel || 'cards').toLowerCase()}`);
+                spacing.type = 'button';
+                spacing.dataset.act = 'list-spacing';
+                spacing.addEventListener('click', () => editStyle(list));
+                row.append(spacing);
+            }
             /*
              * The page's sections panel: every section on the page, in order, each
              * opening its own panel (move, duplicate, hide, add one below it). The
@@ -8334,7 +8354,8 @@ const bootLiveEdit = () => {
             current = { kind: 'style' };
             // A chip carries data-style-edit; a styleable element carries data-style.
             const styleKey = element.dataset.styleEdit ?? element.dataset.style;
-            drawerTitle.textContent = element.dataset.editLabel ?? describeElement(element);
+            // a list is called what its design calls it ("People"), never "List"
+            drawerTitle.textContent = element.dataset.editLabel ?? (element.dataset.editList !== undefined ? element.dataset.editListLabel : null) ?? describeElement(element);
             drawerFields.replaceChildren();
             drawerDelete.classList.add('le-hidden');
             finishPanel(element, { styleKey });

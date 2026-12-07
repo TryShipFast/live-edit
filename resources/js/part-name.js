@@ -110,6 +110,9 @@ export const itemNoun = (list) => {
     if (listed.length && listed.every((node) => node.matches('[data-kit-product]') || node.querySelector('[data-kit-product]'))) return 'product';
     // a list named after where it sits ("Footer": its opening hours offered "+ Add a footer") names nothing it holds
     const PLACES = ['items', 'footer', 'header', 'section', 'sections', 'page', 'group', 'list', 'main', 'content', 'menu', 'nav'];
+    // said as one of them: "People" holds a person ("+ Add a people", panel audit, 7 Dec 2026)
+    const ONE_OF = { people: 'person', children: 'child', men: 'man', women: 'woman', staff: 'staff member', team: 'team member' };
+    if (ONE_OF[label]) return ONE_OF[label];
     if (/^[a-z]+$/.test(label) && !PLACES.includes(label)) return label.endsWith('ies') ? `${label.slice(0, -3)}y` : label.endsWith('s') ? label.slice(0, -1) : label;
     // unnamed, by what its items are: a hero's two buttons were "Card 1 of 2" with "Delete this card" (panel audit,
     // 5 Dec 2026); a list of links or buttons, or a table's rows, says so

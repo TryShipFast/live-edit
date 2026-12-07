@@ -209,6 +209,7 @@ class ListChanges
             'paddingY' => 'Space inside, top and bottom',
             'paddingX' => 'Space inside, left and right',
             'columnGap' => 'Space between columns',
+            'gap' => 'Space between them',
             'pinColor' => 'Map marker colour',
             'marginY' => 'Space around it, above and below',
             'marginX' => 'Space around it, left and right',
