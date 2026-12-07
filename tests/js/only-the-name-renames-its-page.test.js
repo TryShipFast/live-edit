@@ -70,3 +70,27 @@ describe('a page several cards open', () => {
         expect(pageSharedByCards(copy, pages[1], pages, 'http://localhost/offers/')).toBe(false);
     });
 });
+
+// Aurelia, 7 Dec 2026: a room card's name and its "View room" button both open the room; retyping the button
+// renamed the room's page to /rooms/view-room/.
+describe('a card with two links to its page', () => {
+    const card = () => {
+        document.body.innerHTML = '<li><h3><a href="../deluxe-twin/"><span data-edit="t">Deluxe Twin Room</span></a></h3><p data-edit="t">Two beds</p><a href="../deluxe-twin/" data-edit="t">View room</a></li>';
+        const [name, words, button] = document.querySelectorAll('[data-edit]');
+        const links = [...document.querySelectorAll('a')];
+        return { name, words, button, links, all: [name, words, button] };
+    };
+    const page = { id: 'rooms/deluxe-twin', title: 'Something renamed' };
+
+    it('is renamed by the card\'s name, never by the button', () => {
+        const { name, button, links, all } = card();
+        expect(namesItsPage(button, links[1], all, page, links)).toBe(false);
+        expect(namesItsPage(name, links[0], all, page, links)).toBe(true);
+    });
+
+    it('is renamed by the button\'s words when they are the page title', () => {
+        const { name, button, links, all } = card();
+        expect(namesItsPage(button, links[1], all, { ...page, title: 'View room' }, links)).toBe(true);
+        expect(namesItsPage(name, links[0], all, { ...page, title: 'View room' }, links)).toBe(false);
+    });
+});

@@ -7,6 +7,9 @@
   published contact page became "Page moved" with none of the owner's changes on it. A page two or more of the
   design's cards in one list open is no card's own, so their words never rename it; a card the owner copied is not
   counted, so renaming a copy still gives it a page of its own (`pageSharedByCards`, pages.js).
+- A card with two links to its page (a room's name and its "View room" button) is renamed by its name. Retyping
+  the button renamed the room's page to /rooms/view-room/. The words that name the page are looked for in every
+  link in the card that opens it: the ones matching its title, else the card's heading, else the first words.
 
 ## 0.23.54 (6 Dec 2026)
 
