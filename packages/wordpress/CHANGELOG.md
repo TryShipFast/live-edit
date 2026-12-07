@@ -1,5 +1,13 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.55 (7 Dec 2026)
+
+- Retyping a card's button no longer renames a page every card opens. Each offer on Aurelia's Offers page has a
+  "Request this offer" button that opens the one booking form; retyping it renamed Contact & reservations, and the
+  published contact page became "Page moved" with none of the owner's changes on it. A page two or more of the
+  design's cards in one list open is no card's own, so their words never rename it; a card the owner copied is not
+  counted, so renaming a copy still gives it a page of its own (`pageSharedByCards`, pages.js).
+
 ## 0.23.54 (6 Dec 2026)
 
 - Changing a card's size or other words no longer renames the page the card opens. A card's word box renamed that

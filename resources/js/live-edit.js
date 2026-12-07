@@ -34,7 +34,7 @@ import { renderSeoPanel } from './seo.js';
 import { attachADownload, downloadAttachedWords, renderShopPanel, withWhatsappNumber } from './shop.js';
 import { renderCsvImport, renderNewCollection, renderSearchPanel, renderTableEditor } from './collections-panel.js';
 import { renderImport, undoTheLastImport, UNDO_KEY } from './catalogue.js';
-import { AT_THE_TOP, aChartOrTable, addedWith, besidePlace, describeStructure, hrefTo, legalPageCopy, namesItsPage, newAddedId, nounFor, orderWith, pageBase, pageOfLink, renderCategoryProducts, renderNewCategory, renderNewPage, renderSectionBrowser, renamedPageAddress } from './pages.js';
+import { AT_THE_TOP, aChartOrTable, addedWith, besidePlace, describeStructure, hrefTo, legalPageCopy, namesItsPage, newAddedId, pageSharedByCards, nounFor, orderWith, pageBase, pageOfLink, renderCategoryProducts, renderNewCategory, renderNewPage, renderSectionBrowser, renamedPageAddress } from './pages.js';
 import { legalPageStart, menuOrder, renderPagesList, startsOffered } from './pages-list.js';
 import { LEAVE_QUESTION, guardLeaving } from './unsaved.js';
 import { insertionNear, sectionName, sectionUnder, shownSectionLists, shownSections } from './section-inserter.js';
@@ -6651,7 +6651,10 @@ const bootLiveEdit = () => {
                 // "27 cm across" under its name renamed its page to /products/27-cm-across/ (editor walk, Hearthwell,
                 // 6 Dec 2026). The words matching the page's title name it; else the first words in the link.
                 const pageOfThisLink = link ? pageOfLink(link, builder.pages ?? [], pageBase(builder, document.baseURI)) : null;
-                const linkedPage = pageOfThisLink && namesItsPage(node, link, words, pageOfThisLink) ? pageOfThisLink : null;
+                // and never a page the design opens from several cards: each offer's "Request this offer" leads to
+                // the one booking form (Aurelia, 7 Dec 2026), so retyping it renamed Contact & reservations
+                const linkedPage = pageOfThisLink && namesItsPage(node, link, words, pageOfThisLink)
+                    && !pageSharedByCards(item, pageOfThisLink, builder.pages ?? [], pageBase(builder, document.baseURI)) ? pageOfThisLink : null;
                 const previousRename = linkedPage
                     ? Object.entries(builder.pageSlugs ?? {}).find(([, change]) => change.to === linkedPage.id)
                     : null;
