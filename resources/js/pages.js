@@ -1317,15 +1317,20 @@ export function pageOfLink(link, pages = [], base = 'http://localhost/') {
  * read as the page's title, or, where none does, the first words in the link. A link's other words (a piece's size,
  * a gift's price) never rename it (Hearthwell, 6 Dec 2026: "27 cm across" renamed the dinner plate's page).
  */
-export function namesItsPage(node, link, words = [], page = null) {
+export function namesItsPage(node, link, words = [], page = null, links = [link]) {
     if (!node || !link) return false;
-    const inLink = words.filter((word) => word === link || link.contains(word));
+    // every link in the card that opens this page, not only the one pressed: a room card's name and its "View room"
+    // button both open the room, and the button's words renamed it to /rooms/view-room/ (Aurelia, 7 Dec 2026)
+    const all = links.includes(link) ? links : [link, ...links];
+    const inLink = words.filter((word) => all.some((l) => word === l || l.contains(word)));
     if (!inLink.includes(node)) return false;
     const norm = (text) => String(text ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
     const title = norm(page?.title);
     const titled = title ? inLink.find((word) => norm(word.textContent) === title) : null;
+    // else the card's heading, where a link holds it, then the first words in a link
+    const headed = inLink.find((word) => word.closest?.('h1, h2, h3, h4, h5, h6') || word.querySelector?.('h1, h2, h3, h4, h5, h6'));
 
-    return (titled ?? inLink[0]) === node;
+    return (titled ?? headed ?? inLink[0]) === node;
 }
 
 /**

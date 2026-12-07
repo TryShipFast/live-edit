@@ -6673,7 +6673,8 @@ const bootLiveEdit = () => {
                 const pageOfThisLink = link ? pageOfLink(link, builder.pages ?? [], pageBase(builder, document.baseURI)) : null;
                 // and never a page the design opens from several cards: each offer's "Request this offer" leads to
                 // the one booking form (Aurelia, 7 Dec 2026), so retyping it renamed Contact & reservations
-                const linkedPage = pageOfThisLink && namesItsPage(node, link, words, pageOfThisLink)
+                const sameLinks = pageOfThisLink ? [...item.querySelectorAll('a[href]')].filter((a) => pageOfLink(a, builder.pages ?? [], pageBase(builder, document.baseURI))?.id === pageOfThisLink.id) : [];
+                const linkedPage = pageOfThisLink && namesItsPage(node, link, words, pageOfThisLink, sameLinks)
                     && !pageSharedByCards(item, pageOfThisLink, builder.pages ?? [], pageBase(builder, document.baseURI)) ? pageOfThisLink : null;
                 const previousRename = linkedPage
                     ? Object.entries(builder.pageSlugs ?? {}).find(([, change]) => change.to === linkedPage.id)

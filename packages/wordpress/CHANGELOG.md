@@ -1,5 +1,11 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.57 (7 Dec 2026)
+
+- A card with two links to its page (a room's name and its "View room" button) is renamed by its name. Retyping
+  the button renamed the room's page to /rooms/view-room/. The words that name the page are looked for in every
+  link in the card that opens it: the ones matching its title, else the card's heading, else the first words.
+
 ## 0.23.56 (7 Dec 2026)
 
 - Retyping a card's button no longer renames a page every card opens. Each offer on Aurelia's Offers page has a
