@@ -219,12 +219,63 @@ export const renderProductForm = ({
     /* ---------------- Its words ---------------- */
     const wordsPart = section('Name and price', null, 'words');
     const priceBox = text(draft.price, (value) => { draft.price = value; drawPrices(); }, { placeholder: '₦15,000' });
+    const wordsPrice = el('div');
+    const wordsPriceField = field('Price', priceBox, 'As shoppers see it, with the currency: ₦15,000.');
     wordsPart.append(
         field('Name', text(draft.name, (value) => { draft.name = value; })),
-        field('Price', priceBox, 'As shoppers see it, with the currency: ₦15,000.'),
+        wordsPrice,
         field('SKU (optional)', text(draft.sku, (value) => { draft.sku = value; }, { placeholder: 'CWA-1010' }), 'Your own code for it, on orders. Letters, numbers and dashes.'),
         field('Description', text(draft.desc, (value) => { draft.desc = value; }, { kind: 'area' }), 'What it is, what it is for and why customers will like it. A new line starts a new line on its page.'),
     );
+
+    /* ---------------- Sizes and prices ---------------- */
+    /*
+     * Owner, 9 Dec 2026: "too many steps just to update product variation price"; "it should be dead simple". A row a
+     * size, its name and its price, and + Add a size: the record's first option and each choice's price, written as the
+     * rows say. The first size's price is the product's. Colour and the rest stay in Options, behind a link.
+     */
+    const sizesFirst = product.priced !== false && draft.options.length <= 1;
+    const sizeName = draft.options[0]?.name || 'Size';
+    const sizes = sizesFirst ? (draft.options[0]?.values ?? []).map((value) => ({ name: value, price: draft.prices[value]?.price || draft.price, sku: draft.prices[value]?.sku ?? '' })) : [];
+    const sizesPart = section('Sizes and prices', 'One row for each size, with its price. Leave it empty if it comes in one size.', 'sizes');
+    const sizeRows = el('div', 'le-product-sizes');
+    const addSize = button('le-btn-outline le-wide le-product-size-add', '+ Add a size');
+    const sizesToDraft = () => {
+        const named = sizes.filter((size) => size.name.trim());
+        if (!named.length) {
+            draft.options = [];
+            draft.prices = {};
+        } else {
+            draft.options = [{ name: draft.options[0]?.name || sizeName, hint: draft.options[0]?.hint ?? '', values: named.map((size) => size.name.trim()) }];
+            draft.prices = Object.fromEntries(named.map((size) => [size.name.trim(), { price: size.price.trim(), sku: size.sku }]));
+            draft.price = named[0].price.trim();
+            priceBox.value = draft.price;
+        }
+        wordsPrice.hidden = named.length > 0;
+    };
+    const drawSizes = () => {
+        sizeRows.replaceChildren();
+        sizes.forEach((size, n) => {
+            const row = el('div', 'le-row le-product-size');
+            const name = text(size.name, (value) => { size.name = value; sizesToDraft(); gone.setAttribute('aria-label', `Delete size ${value.trim() || n + 1}`); }, { placeholder: n === 0 ? '1L' : '2L', label: `Size ${n + 1}` });
+            const price = text(size.price, (value) => { size.price = value; sizesToDraft(); }, { placeholder: '₦5,000', label: `Price of size ${n + 1}` });
+            name.classList.add('le-product-size-name');
+            price.classList.add('le-product-size-price');
+            const gone = button('le-chip-x le-product-size-remove', '×', `Delete size ${size.name || n + 1}`);
+            gone.addEventListener('click', () => { sizes.splice(n, 1); sizesToDraft(); drawSizes(); });
+            row.append(name, price, gone);
+            sizeRows.append(row);
+        });
+        addSize.hidden = sizes.length >= limits.combinations;
+    };
+    addSize.addEventListener('click', () => {
+        // a new size starts at the last one's price: most sizes cost about the same
+        sizes.push({ name: '', price: sizes[sizes.length - 1]?.price ?? draft.price, sku: '' });
+        drawSizes();
+        sizeRows.querySelector('.le-product-size:last-child input')?.focus();
+    });
+    const moreChoices = button('le-link-btn le-product-more-choices', 'More choices, like colour');
+    sizesPart.append(sizeRows, addSize, moreChoices);
 
     /* ---------------- Options ---------------- */
     const optionsPart = section('Options', product.priced === false
@@ -330,6 +381,17 @@ export const renderProductForm = ({
         }
     };
     optionsPart.append(optionsList, addOption, pricesPart);
+    // Options in full (several options, a price for each combination): where the sizes cannot say it
+    optionsPart.hidden = sizesFirst;
+    sizesPart.hidden = !sizesFirst;
+    moreChoices.addEventListener('click', () => {
+        sizesToDraft();
+        sizesPart.hidden = true;
+        optionsPart.hidden = false;
+        wordsPrice.hidden = false;
+        drawOptions();
+        optionsPart.scrollIntoView?.({ block: 'start' });
+    });
 
     /* ---------------- Where it shows ---------------- */
     const wherePart = section('Where it shows', null, 'where');
@@ -362,7 +424,12 @@ export const renderProductForm = ({
     const foot = el('div', 'le-row le-product-foot');
     const saveButton = button('le-btn le-product-save', 'Save product');
     const saveNow = async () => {
-        const answer = productToSave(draft, { join, limits });
+        // every size named and priced: a size with no price would sell at another's
+        const unpriced = sizesPart.hidden ? null : sizes.find((size) => size.name.trim() && !readsAsAPrice(size.price.trim()));
+        const unnamed = sizesPart.hidden ? null : sizes.find((size) => !size.name.trim() && size.price.trim());
+        const answer = unpriced ? { error: `Give ${unpriced.name.trim()} a price, like ₦5,000.` }
+            : unnamed ? { error: 'Give each size a name, like 1L.' }
+            : productToSave(draft, { join, limits });
         if (answer.error) {
             said.textContent = answer.error;
             said.hidden = false;
@@ -417,9 +484,12 @@ export const renderProductForm = ({
         foot.append(gone);
     }
 
-    form.append(said, photosPart, wordsPart, optionsPart, wherePart, foot);
+    form.append(said, photosPart, wordsPart, sizesPart, optionsPart, wherePart, foot);
     container.append(form);
+    wordsPrice.append(wordsPriceField);
+    wordsPrice.hidden = !sizesPart.hidden && sizes.length > 0;
     drawPhotos();
+    drawSizes();
     drawOptions();
 
     return { isChanged, saveNow, form };

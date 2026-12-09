@@ -629,6 +629,10 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-product-value { display: inline-flex; align-items: center; gap: 2px; padding: 0 2px 0 12px; min-height: 36px; border-radius: 999px; background: var(--le-soft); border: 1px solid var(--le-line); font-size: 13px; color: var(--le-ink); }
 .le-chip-x { border: 0; background: transparent; min-width: 32px; min-height: 32px; border-radius: 999px; font-size: 16px; line-height: 1; color: var(--le-muted); cursor: pointer; }
 .le-chip-x:hover { background: var(--le-line); color: var(--le-danger); }
+.le-product-form .le-product-sizes { display: grid; gap: 8px; margin-bottom: 10px; }
+.le-product-form .le-product-size { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.le-product-form .le-product-size .le-input { width: 100%; min-width: 0; box-sizing: border-box; }
+.le-product-form .le-product-more-choices { margin-top: 10px; }
 .le-product-form .le-product-value-new { gap: 6px; flex-wrap: nowrap; }
 .le-product-form .le-product-value-new input { flex: 1 1 auto; width: auto; min-width: 0; }
 .le-product-option-remove { justify-self: start; color: var(--le-danger); }

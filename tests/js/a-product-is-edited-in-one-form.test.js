@@ -118,6 +118,70 @@ describe('a product is edited in one form', () => {
         expect(said.prices).toEqual({ M: { price: '₦50,000', sku: '' } });
     });
 
+    it('gives each size its price in one row, the first size\'s price the product\'s (owner, 9 Dec 2026: "dead simple")', async () => {
+        const container = document.createElement('div');
+        const saved = [];
+        const start = product();
+        start.record.options = [];
+        start.record.prices = {};
+        renderProductForm({ container, product: start, save: async (key, value) => saved.push([key, value]) });
+
+        expect(container.querySelector('.le-product-part-sizes').hidden).toBe(false);
+        expect(container.querySelector('.le-product-part-options').hidden).toBe(true);
+        pressed(container, '+ Add a size').click();
+        type(input(container, 'Size 1'), '1L');
+        type(input(container, 'Price of size 1'), '₦5,000');
+        pressed(container, '+ Add a size').click();
+        expect(input(container, 'Price of size 2').value).toBe('₦5,000');
+        type(input(container, 'Size 2'), '2L');
+        type(input(container, 'Price of size 2'), '₦9,000');
+        expect(input(container, 'Price').closest('div[hidden]')).not.toBeNull();
+        pressed(container, 'Save product').click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        const said = JSON.parse(saved[0][1]);
+        expect(said.price).toBe('₦5,000');
+        expect(said.options).toEqual([{ name: 'Size', hint: '', values: ['1L', '2L'] }]);
+        expect(said.prices).toEqual({ '2L': { price: '₦9,000', sku: '' } });
+    });
+
+    it('shows the sizes a product has, renames one with its price, and asks for a price a size lacks', async () => {
+        const container = document.createElement('div');
+        const saved = [];
+        renderProductForm({ container, product: product(), save: async (key, value) => saved.push([key, value]) });
+
+        expect([...container.querySelectorAll('.le-product-size-name')].map((box) => box.value)).toEqual(['Small', 'Large']);
+        expect([...container.querySelectorAll('.le-product-size-price')].map((box) => box.value)).toEqual(['₦45,000', '₦60,000']);
+        type(input(container, 'Size 2'), 'Big');
+        pressed(container, '+ Add a size').click();
+        type(input(container, 'Size 3'), 'Trade');
+        type(input(container, 'Price of size 3'), '');
+        pressed(container, 'Save product').click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(saved).toEqual([]);
+        expect(container.querySelector('.le-product-error').textContent).toBe('Give Trade a price, like ₦5,000.');
+
+        pressed(container, 'Delete size Trade').click();
+        pressed(container, 'Save product').click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(JSON.parse(saved[0][1]).prices).toEqual({ Big: { price: '₦60,000', sku: 'CC-L' } });
+    });
+
+    it('keeps colour and the rest in Options, behind a link, and opens there for a product that has them', () => {
+        const container = document.createElement('div');
+        const start = product();
+        start.record.options.push({ name: 'Colour', hint: '', values: ['Red', 'Blue'] });
+        renderProductForm({ container, product: start, save: async () => {} });
+        expect(container.querySelector('.le-product-part-sizes').hidden).toBe(true);
+        expect(container.querySelector('.le-product-part-options').hidden).toBe(false);
+
+        const plain = document.createElement('div');
+        renderProductForm({ container: plain, product: product(), save: async () => {} });
+        pressed(plain, 'More choices, like colour').click();
+        expect(plain.querySelector('.le-product-part-options').hidden).toBe(false);
+        expect([...plain.querySelectorAll('.le-product-value span')].map((one) => one.textContent)).toEqual(['Small', 'Large']);
+    });
+
     it('hides the price table where the design shows one price for every choice', () => {
         const container = document.createElement('div');
         renderProductForm({ container, product: { ...product(), priced: false }, save: async () => {} });
