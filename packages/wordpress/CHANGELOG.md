@@ -1,5 +1,12 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.66 (9 Dec 2026)
+
+- The Shop tab says its actions with icons: a pencil to rename a collection or edit a product, a red bin to delete
+  one, each named on hover. Each collection is a card, its name and count with the pencil and bin beside it and its
+  other actions below; the shop's own collection says it is your shop page. Every product row has a bin, the
+  samples' too.
+
 ## 0.23.65 (9 Dec 2026)
 
 - Gift cards are listed in Your products, each opening its own page, with Delete, so every sample can go.

@@ -3,7 +3,7 @@
 /**
  * Plugin Name: ShipFast Live Edit
  * Description: Edit the words and pictures on this site in place, without a dashboard.
- * Version: 0.23.65
+ * Version: 0.23.66
  * Author: ShipFast
  * Author URI: https://tryshipfast.com
  * Requires PHP: 8.1
