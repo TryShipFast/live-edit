@@ -1,5 +1,11 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.65 (9 Dec 2026)
+
+- Gift cards are listed in Your products, each opening its own page, with Delete, so every sample can go.
+- A new product is never made like a gift card unless you ask for one.
+- Renaming a product, or changing its price, in its form changes it in the Shop tab too.
+
 ## 0.23.64 (9 Dec 2026)
 
 - "Start with an empty shop" in the Shop tab deletes every product and collection in one go, the samples too, so you
