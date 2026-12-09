@@ -1,3 +1,4 @@
+import { productChangeSaid } from './product-said.js';
 /**
  * History, said the way people already read it (owner, 8 Nov 2026: "published changes needs to be fixed too, it's
  * confusing"; Google Docs' Version history, Wix's Site history, Shopify's timeline).
@@ -78,6 +79,9 @@ export const listSaid = (list, noun = 'card') => {
 
 /** One change in words: "Price: “₦25,000” → “₦28,000”", "Heading: “Spring sale”", "Removed a section". */
 export const changeSaid = (line) => {
+    // a product's record: its name and what changed ("Car wash: Price: 3,000 → 3,500"), never printed as stored
+    const product = productChangeSaid(line.key, line.before, line.after);
+    if (product) return `${product.label.replace(/^Product: /, '')}: ${product.lines.join('; ')}`;
     if (line.list) return listSaid(line.list, String(line.unit ?? '').startsWith('arrangement:') ? 'section' : 'card');
     if (line.kind === 'style') return 'Changed how it looks';
     const what = capital(String(line.what ?? '').replace(/^the /, '')) || 'Words';

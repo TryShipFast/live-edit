@@ -79,6 +79,7 @@ class EmbedController
         'glyphs.js' => 'glyphs.js',
         'shop.js' => 'shop.js',
         'product-form.js' => 'product-form.js',
+        'product-said.js' => 'product-said.js',
         'catalogue.js' => 'catalogue.js',
         'help.js' => 'help.js',
         'section-inserter.js' => 'section-inserter.js',

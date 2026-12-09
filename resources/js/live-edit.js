@@ -187,15 +187,26 @@ const bootLiveEdit = () => {
     if (document.body.hasAttribute('data-admin')) {
         const csrf = document.body.dataset.csrf;
 
-        // Saves reload the page; keep the editor where they were working.
+        /*
+         * Saves reload the page; keep the editor where they were working. Where the page fades from one page to the
+         * next (an editor page that asks for it: style[data-editor-fade], @view-transition), the page is asked again
+         * as a navigation to itself, which the browser fades across with no flash, rather than a reload, which it
+         * does not (owner, 9 Dec 2026: "the reload is a bug"). Anywhere else, a reload as before.
+         */
         const reloadPreservingScroll = () => {
             sessionStorage.setItem('tb_scroll', String(window.scrollY));
+            if (document.querySelector('style[data-editor-fade]')) {
+                window.location.replace(window.location.href.split('#')[0]);
+
+                return;
+            }
             window.location.reload();
         };
         const savedScroll = sessionStorage.getItem('tb_scroll');
         if (savedScroll !== null) {
             sessionStorage.removeItem('tb_scroll');
-            window.scrollTo(0, Number(savedScroll));
+            // at once: a design that scrolls smoothly (html { scroll-behavior: smooth }) glided down from the top
+            window.scrollTo({ top: Number(savedScroll), behavior: 'instant' });
         }
 
         // The editor's UI is the package's own overlay in a shadow root, so the
@@ -1762,6 +1773,9 @@ const bootLiveEdit = () => {
 
                     return;
                 }
+                // back at the Shop tab, where the owner was
+                sessionStorage.setItem('tb_editing', '1');
+                try { sessionStorage.setItem('le-open-tab', 'Shop'); } catch { /* a convenience */ }
                 reloadWithToast(message);
             },
             categories: window.liveEditPages?.categories ?? [],
@@ -2290,10 +2304,13 @@ const bootLiveEdit = () => {
 
                 // The old words struck through, the new ones under them. A
                 // change you cannot read is a change you cannot check.
-                if (change.before) {
+                // (a change said in words may have nothing to strike through: a product just added)
+                const said = arrangement(change);
+                const beforeWords = said ? said.before : trim(change.before);
+                if (change.before && beforeWords) {
                     const before = document.createElement('p');
                     before.className = 'le-change-before';
-                    before.textContent = arrangement(change)?.before ?? trim(change.before);
+                    before.textContent = beforeWords;
                     row.append(before);
                 }
 
@@ -2480,6 +2497,12 @@ const bootLiveEdit = () => {
 
             // The brand's own fields and colours, by the names the Brand panel gives them, never "Text".
             if (BRAND_NAMES[change.key]) return BRAND_NAMES[change.key];
+            // The SEO tab's fields, by the names the tab gives them: a page title read "Text" in Changes (owner, 9 Dec 2026)
+            const seo = window.liveEditSeo;
+            if (seo && change.key) {
+                const named = { [seo.title?.key]: 'Page title (SEO)', [seo.descriptionKey]: 'Search description (SEO)', [seo.imageKey]: 'Share picture (SEO)', [seo.siteNameKey]: 'Website name (SEO)' };
+                if (named[change.key]) return named[change.key];
+            }
             if (COLOUR_KEYS.includes(change.key)) return `Colour: ${{ ink: 'headings', accent: 'links and buttons', surface: 'page', raised: 'cards', body: 'text', muted: 'captions', line: 'borders' }[change.key.slice(6)] ?? 'colour'}`;
             if (TYPE_KEYS.includes(change.key)) return change.key.endsWith('display') ? 'Font for headings' : 'Font for text';
 
@@ -7889,6 +7912,7 @@ const bootLiveEdit = () => {
             return recordsAsked;
         };
         const productFormsHere = () => Boolean(window.liveEditShop?.records);
+        let productFormFrom = null;
         /** Out of the shop: the owner's own product as the Shop tab's Remove does; a design's, its page removed. */
         const deleteProduct = async (product) => {
             const builder = window.liveEditPages;
@@ -7916,6 +7940,10 @@ const bootLiveEdit = () => {
             }
         };
         const openProductForm = async (productId, { pressed = null } = {}) => {
+            // where the owner opened it from, to be back there after Save or Delete product: Your products, the Shop tab
+            const from = current?.kind === 'products-list' ? 'Your products'
+                : (current?.kind === 'product' ? productFormFrom : (drawer.classList.contains('is-open') && drawerTab === 'Shop' ? 'Shop' : null));
+            productFormFrom = from;
             current = { kind: 'product', id: productId };
             const opened = current;
             if (pressed) lastOpened = pressed;
@@ -7978,15 +8006,30 @@ const bootLiveEdit = () => {
                 },
                 ask: askTo,
                 notify,
+                // The page is drawn again by the design's own script (its prices, sale badges, filters, counts), so it
+                // is asked again, faded across where the page allows it, and the owner is back where they were.
                 done: (message) => {
                     savedTogether([...new Set(saved)], 'Product');
                     sessionStorage.setItem('tb_editing', '1');
+                    if (from) try { sessionStorage.setItem('le-open-tab', from); } catch { /* a convenience */ }
                     reloadWithToast(message);
                 },
                 remove: async () => {
                     await deleteProduct(product);
+                    const said = `${product.record?.name || 'The product'} is deleted from your shop.`;
                     sessionStorage.setItem('tb_editing', '1');
-                    reloadWithToast(`${product.record?.name || 'The product'} is deleted from your shop.`);
+                    if (from) try { sessionStorage.setItem('le-open-tab', from); } catch { /* a convenience */ }
+                    // on its own page, which is gone with it: to the shop, which shows what is left
+                    const shop = product.href && pathOf(product.href) === pathOf(window.location.href)
+                        ? (builder?.categories ?? []).find((one) => one.id === 'shop')?.href ?? builder?.editorBase ?? null
+                        : null;
+                    if (shop) {
+                        sessionStorage.setItem('tb_toast', said);
+                        window.location.href = shop;
+
+                        return;
+                    }
+                    reloadWithToast(said);
                 },
                 join: answer.join,
                 limits: answer.limits,
@@ -13003,7 +13046,12 @@ const bootLiveEdit = () => {
             try { back = sessionStorage.getItem('le-open-tab'); sessionStorage.removeItem('le-open-tab'); } catch { /* a convenience */ }
             if (back === 'Search' && drawerTabs.Search) { showTab('Search'); openDrawer(); }
             // back from Add a product: the Shop tab, where the owner was
+            // back at the Shop tab, or Your products, after a product was added, saved or deleted: the panel already
+            // open, as it was, rather than sliding in again
+            if (back === 'Shop' || back === 'Your products') drawer.classList.add('le-still');
             if (back === 'Shop' && drawerTabs.Shop) { if (!document.body.classList.contains('editing')) setEditing(true); showTab('Shop'); openDrawer(); }
+            if (back === 'Your products' && productFormsHere()) { if (!document.body.classList.contains('editing')) setEditing(true); void openProductsList(); }
+            if (back === 'Shop' || back === 'Your products') setTimeout(() => drawer.classList.remove('le-still'), 600);
             // back from saving a grid: the grid again, where the owner was (owner, 5 Dec 2026: no reload should lose
             // their place; the grids reload because a sale is drawn by the design's own script as the page loads)
             // back from adding a container: at it, with its first column chosen in the Page builder

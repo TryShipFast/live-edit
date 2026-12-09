@@ -238,6 +238,8 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   border-radius: 16px; box-shadow: 0 30px 80px -20px rgba(11,12,15,.3); overflow: hidden;
 }
 .le-drawer.is-open { display: flex; animation: le-slide .28s cubic-bezier(.2,.7,.2,1); }
+/* Back where the owner was after the page is asked again (a product saved): already open, not sliding in. */
+.le-drawer.is-open.le-still { animation: none !important; }
 @keyframes le-slide { from { transform: translateX(16px); opacity: 0; } to { transform: none; opacity: 1; } }
 /* Opened from a menu's trigger whose menu is on the right, so the menu stays reachable beside it. */
 .le-drawer.is-left { right: auto; left: 12px; }
@@ -2105,6 +2107,18 @@ const el = (tag, className, text) => {
     return node;
 };
 
+/*
+ * Where the editor page asks for it (style[data-editor-fade], written by the host), a save that asks for the page
+ * again fades across to it rather than flashing (owner, 9 Dec 2026: "the reload is a bug"). Only the whole page
+ * fades: a design's own named transitions, which the browser dropped halfway in the editor ("Transition was aborted
+ * because of invalid state"), stay off.
+ */
+export const FADE_CSS = `
+@view-transition { navigation: auto; }
+* { view-transition-name: none !important; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .18s; }
+`;
+
 /**
  * Mount the overlay and return every element the editor drives.
  */
@@ -2112,7 +2126,7 @@ export function createChrome() {
     // Page-level affordances live in the document; the UI lives in the shadow.
     const pageStyle = document.createElement('style');
     pageStyle.id = 'live-edit-page-css';
-    pageStyle.textContent = PAGE_CSS;
+    pageStyle.textContent = PAGE_CSS + (document.querySelector('style[data-editor-fade]') ? FADE_CSS : '');
     document.head.append(pageStyle);
 
     const root = document.createElement('div');

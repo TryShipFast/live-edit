@@ -140,15 +140,16 @@ export const renderSeoPanel = ({ container, config, save, done, notify, pickImag
     cancel.addEventListener('click', () => { restore(); done(''); });
     saveButton.addEventListener('click', async () => {
         const fields = [];
-        if (titleConfig.key && pending.title !== initial.title) fields.push([titleConfig.key, pending.title]);
-        if (config?.descriptionKey && pending.description !== initial.description) fields.push([config.descriptionKey, pending.description]);
-        if (config?.imageKey && pending.image !== initial.image) fields.push([config.imageKey, pending.image === (config?.defaultImage ?? '') ? '' : pending.image]);
-        if (config?.siteNameKey && pending.siteName !== initial.siteName) fields.push([config.siteNameKey, pending.siteName]);
+        if (titleConfig.key && pending.title !== initial.title) fields.push([titleConfig.key, pending.title, 'the page title']);
+        if (config?.descriptionKey && pending.description !== initial.description) fields.push([config.descriptionKey, pending.description, 'the search description']);
+        if (config?.imageKey && pending.image !== initial.image) fields.push([config.imageKey, pending.image === (config?.defaultImage ?? '') ? '' : pending.image, 'the share picture']);
+        if (config?.siteNameKey && pending.siteName !== initial.siteName) fields.push([config.siteNameKey, pending.siteName, 'the website name']);
         if (!fields.length) return;
         saveButton.disabled = true;
         saveButton.textContent = 'Saving…';
         try {
-            for (const [key, value] of fields) await save(key, value);
+            // each named, so History says "Page title: …" rather than "Words: …"
+            for (const [key, value, what] of fields) await save(key, value, what);
             // kept as what the tab starts from next time, so it is drawn again without reloading the page (owner,
             // 5 Dec 2026: "make sure no reload happens when on drawer changing anything"); the page's head already says it
             if (config) {

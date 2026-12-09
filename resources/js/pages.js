@@ -13,6 +13,7 @@
  * makes is still one its designer drew.
  */
 
+import { productChangeSaid } from './product-said.js';
 import { KINDS } from './data-kit.js';
 import { anEmbed, askedInTheAddWindow, embedSays, refusalFor } from './embeds.js';
 import { playerFor } from './embed-links.js';
@@ -316,6 +317,9 @@ const parsed = (value, fallback) => {
  * Returns null for any other key, which the caller describes as it always did.
  */
 export function describeStructure(key, before, after, { library = [], pages = [] } = {}) {
+    // A product's record (its name, price, photos, choices) said as what changed, never printed as stored.
+    const product = productChangeSaid(key, before, after);
+    if (product) return product;
     // The add window's own label carries how many are left ("Table · 1 left"); a change names the section only.
     const named = (from) => String((library.find((section) => section.from === from) ?? {}).label ?? from).replace(/\s*·\s*(\d+|None) left$/i, '');
     const sectionsIn = (value) => Object.values(parsed(value, { added: {} }).added ?? {}).map(named);
