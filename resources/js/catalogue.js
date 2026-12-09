@@ -135,7 +135,11 @@ export function readRows(rows, { categories = [], likes = [], catalogue = [], ta
         let like = likeName ? likeByName.get(likeName.toLowerCase()) : null;
         if (likeName && !like) says.push(`the shop has no product "${likeName}" to make it like`);
         const first = categories.find((c) => c.id === inCategories[0]);
-        like ??= likes.find((l) => (first?.has ?? []).includes(l.product)) ?? likes[0];
+        // never a gift card's page unless asked for: it sells an amount picked, not a product at a price (owner, 9 Dec
+        // 2026: the other samples deleted, a product added was drawn as a gift card)
+        const plain = likes.filter((l) => !l.gift);
+        const pool = plain.length ? plain : likes;
+        like ??= pool.find((l) => (first?.has ?? []).includes(l.product)) ?? pool[0];
         if (!like) says.push('the shop has no product page to make it like');
 
         if (says.length) {

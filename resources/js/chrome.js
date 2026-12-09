@@ -659,6 +659,8 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-products-list > .le-shop-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .le-products-list-open { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; min-height: 56px; padding: 4px 8px 4px 4px; border: 1px solid var(--le-line); border-radius: 12px; background: #fff; font: inherit; font-size: 14px; color: var(--le-ink); text-align: left; cursor: pointer; }
 .le-products-list-open:hover { border-color: var(--le-ink); }
+.le-products-list-gift { display: flex; gap: 8px; align-items: center; }
+.le-products-list-gift .le-products-list-open { flex: 1; }
 .le-products-list .le-products-list-row { padding: 0; border: 0; background: none; }
 .le-product-prices > h4, .le-product-prices > .le-hint { margin: 0; }
 .le-products-list-open .le-shop-name { overflow-wrap: anywhere; }

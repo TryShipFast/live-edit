@@ -499,7 +499,7 @@ export const renderProductForm = ({
  * Every product, as the Products list: its first photo, name and price, each opening its form (`open(product)`), and
  * + Add a product (`add`, where the host can add one).
  */
-export const renderProductsList = ({ container, products, open, add = null, alike = [], photoBase = '', doc = document }) => {
+export const renderProductsList = ({ container, products, open, add = null, alike = [], photoBase = '', giftCards = [], removeGift = null, doc = document }) => {
     const el = (tag, className, text) => {
         const node = doc.createElement(tag);
         if (className) node.className = className;
@@ -531,7 +531,29 @@ export const renderProductsList = ({ container, products, open, add = null, alik
         li.append(press);
         ul.append(li);
     }
-    if (!products.length) ul.append(el('li', 'le-hint', 'No products yet.'));
+    /*
+     * A gift card has no form: it sells an amount the shopper picks, edited on its own page. Listed all the same, with
+     * Delete, or the samples could never all go from here (owner, 9 Dec 2026, Car Wash Auto: the two gift cards stayed).
+     */
+    for (const gift of giftCards) {
+        const li = el('li', 'le-shop-row le-products-list-row le-products-list-gift');
+        const press = el('button', 'le-products-list-open');
+        press.type = 'button';
+        press.dataset.product = gift.id;
+        press.setAttribute('aria-label', `Open ${gift.name ?? gift.id}, its page`);
+        press.append(el('span', 'le-products-list-photo is-empty', ''), el('span', 'le-shop-name', gift.name ?? gift.id), el('span', 'le-products-list-price', 'Gift card'));
+        press.addEventListener('click', () => open(gift));
+        li.append(press);
+        if (removeGift) {
+            const gone = el('button', 'le-link-btn le-danger le-products-list-delete', 'Delete');
+            gone.type = 'button';
+            gone.setAttribute('aria-label', `Delete ${gift.name ?? gift.id}`);
+            gone.addEventListener('click', () => removeGift(gift));
+            li.append(gone);
+        }
+        ul.append(li);
+    }
+    if (!products.length && !giftCards.length) ul.append(el('li', 'le-hint', 'No products yet.'));
     box.append(ul);
     if (add) {
         const more = el('button', 'le-btn-outline le-wide le-products-list-add', '+ Add a product');

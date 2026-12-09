@@ -8190,6 +8190,7 @@ const bootLiveEdit = () => {
                 save: async (key, value) => {
                     await saveSetting(key, value, product.record?.name ?? 'the product');
                     saved.push(key);
+                    await theShopListSays(key, value);
                 },
                 upload: async (file) => {
                     const body = new FormData();
@@ -8230,6 +8231,24 @@ const bootLiveEdit = () => {
                 photoBase: answer.photoBase ?? '',
             });
         };
+        /*
+         * An own product's name and price, as its record now says them, in the shop's own list too: the Shop tab reads
+         * that list (owner, 9 Dec 2026: renamed "Scratch out", the shop page said so and the Shop tab "Scratch out 2").
+         */
+        const theShopListSays = async (key, value) => {
+            const catalogue = window.liveEditPages?.catalogue;
+            const id = String(key).startsWith('shop.product:') ? String(key).slice('shop.product:'.length) : null;
+            const item = id && catalogue?.key ? (catalogue.items ?? []).find((one) => one.id === id) : null;
+            let record = null;
+            try { record = JSON.parse(value); } catch { return; }
+            if (!item || !record) return;
+            const name = String(record.name ?? '').trim();
+            const price = String(record.price ?? '').trim();
+            if ((!name || name === item.name) && (!price || price === item.price)) return;
+            const items = catalogue.items.map((one) => (one.id === id ? { ...one, ...(name ? { name } : {}), ...(price ? { price } : {}) } : one));
+            await saveSetting(catalogue.key, JSON.stringify(items), `${name || item.name} in your shop`);
+            catalogue.items.splice(0, catalogue.items.length, ...items);
+        };
         /** Every product with its first photo, name and price (Edit products in the Shop tab), each opening its form. */
         const openProductsList = async () => {
             current = { kind: 'products-list' };
@@ -8266,6 +8285,21 @@ const bootLiveEdit = () => {
                 add: window.liveEditPages?.catalogue?.key && (window.liveEditPages.catalogue.likes ?? []).length ? () => { showTab('Shop'); openDrawer(); window.setTimeout(() => drawerFields.querySelector('.le-shop-add-product')?.click(), 0); } : null,
                 alike: answer.alike ?? [],
                 photoBase: answer.photoBase ?? '',
+                giftCards: (window.liveEditShop?.products ?? []).filter((one) => one.gift && !(answer.products ?? []).some((record) => record.id === one.id)),
+                removeGift: async (gift) => {
+                    const name = gift.name || 'This gift card';
+                    if (!await askTo({ title: `Delete “${name}”?`, subtitle: 'Its page goes, and its card in your shop. Nothing changes on your live website until you publish.', yes: 'Delete gift card', no: 'Keep it' })) return;
+                    try {
+                        await deleteProduct(gift);
+                    } catch (error) {
+                        notify(error.message);
+
+                        return;
+                    }
+                    sessionStorage.setItem('tb_editing', '1');
+                    try { sessionStorage.setItem('le-open-tab', 'Your products'); } catch { /* a convenience */ }
+                    reloadWithToast(`${name} is deleted from your shop.`);
+                },
             });
         };
         /** The product a click on the page is about: its record's parts, else a card, or the name, price or photos on its page. */
