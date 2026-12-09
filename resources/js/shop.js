@@ -269,7 +269,7 @@ export const renderShopPanel = ({
             const has = [...mainShop.has, ...ids.filter((id) => !mainShop.has.includes(id))];
             await save(mainShop.productsKey, JSON.stringify(has));
             mainShop.has.splice(0, mainShop.has.length, ...has);
-            done?.(ids.length === 1 ? `It is on your shop page now, in “${mainShop.title}”.` : `${ids.length} products are on your shop page now, in “${mainShop.title}”.`);
+            done?.(ids.length === 1 ? `It is on your shop page now, in “${mainShop.title}”.` : `${ids.length} products are on your shop page now, in “${mainShop.title}”.`, { products: true });
         };
         const missing = mainShop ? own.filter(inNone) : [];
         if (missing.length > 1) {
@@ -879,7 +879,7 @@ export const renderShopPanel = ({
     }
 
     /* Shared by the Shop form and Ask AI, so both use import validation and the same catalogue/category writes. */
-    async function addProduct({ name, price, sku = '', collections = [], photo = null, fromForm = false } = {}) {
+    async function addProduct({ name, price, sku = '', collections = [], photo = null } = {}) {
         if (!catalogue?.key) throw new Error('This website has no product catalogue.');
         let known = [];
         try { known = await knownSkus(); } catch { known = []; }
@@ -929,7 +929,7 @@ export const renderShopPanel = ({
             pages.pages.push({ id: page, title: product.name, href, kind: 'record', made: true, added: true });
         }
         const message = `${product.name} is added. Press Edit beside it to add its description and more photos.`;
-        if (productAdded) productAdded(product, message, { fromForm });
+        if (productAdded) await productAdded(product, message);
         else done?.(message);
         return product;
     }
@@ -1010,7 +1010,7 @@ export const renderShopPanel = ({
             go.disabled = true;
             go.textContent = 'Adding…';
             try {
-                await addProduct({ name: name.value, price: price.value, sku: sku.value.trim(), collections: chosen, photo, fromForm: true });
+                await addProduct({ name: name.value, price: price.value, sku: sku.value.trim(), collections: chosen, photo });
             } catch (error) {
                 notify(error.message);
                 go.disabled = false;
@@ -1032,7 +1032,7 @@ export const renderShopPanel = ({
                     await save(category.productsKey, JSON.stringify(category.has.filter((id) => id !== product.id)));
                 }
             }
-            done?.(`${product.name} is removed from your shop.`);
+            done?.(`${product.name} is removed from your shop.`, { products: true });
         } catch (error) {
             notify(error.message);
         }

@@ -347,6 +347,69 @@ const bootLiveEdit = () => {
                 return false;
             }
         };
+        /*
+         * The page's products drawn again where they are, with no reload (owner, 9 Dec 2026: "the reload is a bug";
+         * "save product shouldn't reload nothing"). The host draws a product's cards and what its record shows, so this
+         * page is asked for again and read, not run: each section showing products takes its new self's place (one
+         * that now shows none goes, one that shows some again comes back where it was), and each part a record draws
+         * elsewhere ([data-kit-record]) too. The editor's shop and pages settings come with it, so its tabs list what
+         * the page shows. False when the page could not be read; nothing on the page changed then.
+         */
+        const redrawProductsInPlace = async () => {
+            let fresh;
+            try {
+                const response = await fetch(window.location.href, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'text/html' } });
+                if (!response.ok) return false;
+                fresh = new DOMParser().parseFromString(await response.text(), 'text/html');
+            } catch {
+                return false;
+            }
+            const showsProducts = (section) => Boolean(section?.querySelector('[data-list] > [data-item] [data-kit-product], [data-list] > [data-item][data-kit-product]'));
+            const sectionsOf = (root) => [...root.querySelectorAll('[data-edit-section]')].filter((one) => !one.parentElement?.closest('[data-edit-section]') && !one.closest('#live-edit-ui'));
+            const keyOf = (section) => section.getAttribute('data-edit-item') || section.getAttribute('data-edit-section') || '';
+            const before = new Map(sectionsOf(document).map((one) => [keyOf(one), one]));
+            const after = sectionsOf(fresh);
+            const afterKeys = new Set(after.map(keyOf));
+            const swapped = [];
+            after.forEach((section, at) => {
+                const old = before.get(keyOf(section));
+                if (!showsProducts(section) && !showsProducts(old)) return;
+                const made = document.importNode(section, true);
+                if (old) {
+                    old.replaceWith(made);
+                } else {
+                    // back where it was: after the nearest section before it that is on the page
+                    const earlier = after.slice(0, at).reverse().map((one) => before.get(keyOf(one))).find(Boolean);
+                    const later = after.slice(at + 1).map((one) => before.get(keyOf(one))).find(Boolean);
+                    if (earlier) earlier.after(made);
+                    else if (later) later.before(made);
+                    else return;
+                }
+                swapped.push(made);
+            });
+            for (const [key, old] of before) {
+                if (!afterKeys.has(key) && showsProducts(old)) old.remove();
+            }
+            // what a record draws outside those sections (a product page's name, price and photos): in the same order
+            const outside = (root, inside) => [...root.querySelectorAll('[data-kit-record]')].filter((node) => !node.closest('#live-edit-ui') && !inside.some((one) => one.contains(node)));
+            const freshSwapped = after.filter((one) => showsProducts(one));
+            const now = outside(document, swapped);
+            const then = outside(fresh, freshSwapped);
+            if (now.length === then.length) now.forEach((node, n) => node.replaceWith(document.importNode(then[n], true)));
+            // the editor's own lists (the Shop tab's products, the collections' ticks), as the page now has them
+            for (const name of ['liveEditShop', 'liveEditPages']) {
+                const script = [...fresh.querySelectorAll('script')].find((one) => one.textContent.startsWith(`window.${name}=`));
+                try {
+                    const value = script ? JSON.parse(script.textContent.slice(`window.${name}=`.length).replace(/;\s*$/, '')) : null;
+                    if (value && window[name]) Object.assign(window[name], value);
+                } catch { /* the settings already held stay */ }
+            }
+            await refreshInPlace();
+            // the products a click opens a form for are read again (a product just added has one now)
+            document.dispatchEvent(new CustomEvent('live-edit:products-drawn'));
+
+            return true;
+        };
         const settle = async (message, key = null, value = null, forceContentRefresh = false) => {
             tellTheCard();
             const bridge = window.__liveEditReact;
@@ -1755,8 +1818,15 @@ const bootLiveEdit = () => {
             notify,
             // "Save shop details": the page brought up to date in place and the tab drawn again from what was saved;
             // adding or removing a delivery choice or a product changes the checkout's lists, so those still reload
-            done: async (message, { inPlace = false } = {}) => {
+            done: async (message, { inPlace = false, products = false } = {}) => {
                 if (inPlace && await refreshInPlace()) {
+                    renderShop();
+                    ui.toast(message);
+
+                    return;
+                }
+                // a product removed or put on the shop page: the page's products drawn again where they are
+                if (products && await redrawProductsInPlace()) {
                     renderShop();
                     ui.toast(message);
 
@@ -1788,20 +1858,9 @@ const bootLiveEdit = () => {
             },
             // A download's file, kept by the host (window.liveEditShop.downloads): private, never on the published site.
             attachFile: window.liveEditShop?.downloads?.attach ? (product, file, progress) => attachADownload(product, file, window.liveEditShop, progress) : null,
-            productAdded: (product, message, { fromForm = false } = {}) => {
-                /*
-                 * The Shop tab's Add a product: the page is asked again, as Delete product does, because its card is
-                 * the host's to draw (owner, 9 Dec 2026, Car Wash Auto: every card deleted, then a product added from
-                 * the Shop tab "doesn't show up on the shop"; it showed only after a reload). Back at the Shop tab.
-                 * Ask AI adds through the same call and keeps its conversation: it is not reloaded here.
-                 */
-                if (fromForm && current?.kind !== 'products') {
-                    try { sessionStorage.setItem('le-open-tab', 'Shop'); } catch { /* a convenience */ }
-                    sessionStorage.setItem('tb_editing', '1');
-                    reloadWithToast(message);
-
-                    return;
-                }
+            productAdded: async (product, message) => {
+                // its card is the host's to draw: the page's products drawn again in place, no reload
+                if (!await redrawProductsInPlace()) message += ' Reload the page to see it there.';
                 if (current?.kind === 'products') void editProducts({ pressed: lastOpened });
                 else if (drawerTabs.Shop?.classList.contains('is-on')) {
                     renderShop();
@@ -7889,6 +7948,11 @@ const bootLiveEdit = () => {
             return recordsAsked;
         };
         const productFormsHere = () => Boolean(window.liveEditShop?.records);
+        document.addEventListener('live-edit:products-drawn', () => {
+            recordsAsked = null;
+            recordIds = null;
+            if (productFormsHere()) void productRecords().catch(() => {});
+        });
         /** Out of the shop: the owner's own product as the Shop tab's Remove does; a design's, its page removed. */
         const deleteProduct = async (product) => {
             const builder = window.liveEditPages;
@@ -7978,15 +8042,30 @@ const bootLiveEdit = () => {
                 },
                 ask: askTo,
                 notify,
-                done: (message) => {
+                // Save and Delete change the page where it is: no reload (owner, 9 Dec 2026)
+                done: async (message) => {
                     savedTogether([...new Set(saved)], 'Product');
-                    sessionStorage.setItem('tb_editing', '1');
-                    reloadWithToast(message);
+                    recordsAsked = null;
+                    const drawn = await redrawProductsInPlace();
+                    ui.toast(drawn ? message : `${message} Reload the page to see it there.`);
+                    if (current === opened) void openProductForm(productId);
                 },
                 remove: async () => {
                     await deleteProduct(product);
-                    sessionStorage.setItem('tb_editing', '1');
-                    reloadWithToast(`${product.record?.name || 'The product'} is deleted from your shop.`);
+                    recordsAsked = null;
+                    const said = `${product.record?.name || 'The product'} is deleted from your shop.`;
+                    // its own page is gone: to the shop, which shows what is left
+                    if (product.href && pathOf(product.href) === pathOf(window.location.href)) {
+                        sessionStorage.setItem('tb_editing', '1');
+                        sessionStorage.setItem('tb_toast', said);
+                        const shop = (builder?.categories ?? []).find((one) => one.id === 'shop')?.href ?? builder?.editorBase;
+                        window.location.href = shop || builder?.editorBase || '/';
+
+                        return;
+                    }
+                    const drawn = await redrawProductsInPlace();
+                    ui.toast(drawn ? said : `${said} Reload the page to see it there.`);
+                    if (current === opened) void openProductsList();
                 },
                 join: answer.join,
                 limits: answer.limits,
@@ -13002,8 +13081,6 @@ const bootLiveEdit = () => {
             let back = null;
             try { back = sessionStorage.getItem('le-open-tab'); sessionStorage.removeItem('le-open-tab'); } catch { /* a convenience */ }
             if (back === 'Search' && drawerTabs.Search) { showTab('Search'); openDrawer(); }
-            // back from Add a product: the Shop tab, where the owner was
-            if (back === 'Shop' && drawerTabs.Shop) { if (!document.body.classList.contains('editing')) setEditing(true); showTab('Shop'); openDrawer(); }
             // back from saving a grid: the grid again, where the owner was (owner, 5 Dec 2026: no reload should lose
             // their place; the grids reload because a sale is drawn by the design's own script as the page loads)
             // back from adding a container: at it, with its first column chosen in the Page builder
