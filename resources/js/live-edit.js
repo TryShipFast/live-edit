@@ -1780,6 +1780,9 @@ const bootLiveEdit = () => {
             },
             categories: window.liveEditPages?.categories ?? [],
             newCategory: window.liveEditPages ? openNewCategory : null,
+            // Rename and Delete a collection where it is listed (shops step 3 slice 3)
+            renameCategory: window.liveEditPages ? (category, title) => renameCollection(category, title, { back: 'Shop' }) : null,
+            deleteCategory: window.liveEditPages ? (category) => askToDeleteCollection(category, { back: 'Shop' }) : null,
             categoryProducts: window.liveEditPages && window.liveEditShop?.products?.length ? openCategoryProducts : null,
             importProducts: window.liveEditPages?.catalogue ? openImport : null,
             undoImport: window.liveEditPages?.catalogue && (() => { try { return sessionStorage.getItem(UNDO_KEY); } catch { return null; } })() ? undoImport : null,
@@ -7783,6 +7786,122 @@ const bootLiveEdit = () => {
         };
 
         // Collection names and removal belong beside product management, in a compact table in the drawer.
+        /*
+         * A collection renamed or deleted, from the products grid's Manage collections or from the Shop tab (shops step
+         * 3 slice 3, owner 9 Dec 2026: "can i delete collections now?"). `back`: the tab to open again after the page
+         * is asked again ('Shop' from the Shop tab).
+         */
+        const renameCollection = async (category, title, { back = null } = {}) => {
+            const builder = window.liveEditPages;
+            if (category.made) {
+                const next = (builder.made ?? []).map((page) => page.id === category.id ? { ...page, title } : page);
+                await saveSetting(builder.pagesKey, JSON.stringify(next), `the ${title} collection name`);
+                builder.made = next;
+            } else {
+                if (!builder.pageSlugsKey) throw new Error('Collection addresses cannot be updated on this page.');
+                const previous = builder.pageSlugs?.[category.id];
+                const currentId = previous?.to ?? category.id;
+                const occupied = (builder.taken ?? []).filter((id) => id !== category.id && id !== currentId);
+                const address = renamedPageAddress(category.id, title, occupied)
+                    ?? (currentId !== category.id ? { to: currentId } : renamedPageAddress(category.id, `${title} collection`, occupied));
+                if (!address) throw new Error('That collection name cannot be used as an address.');
+                const nextId = address.to;
+                const changes = { ...(builder.pageSlugs ?? {}), [category.id]: { to: nextId, title } };
+                await saveSetting(builder.pageSlugsKey, JSON.stringify(changes), `the ${title} collection name and address`);
+                builder.pageSlugs = changes;
+            }
+            savedTogether([category.made ? builder.pagesKey : builder.pageSlugsKey], 'Collection');
+            sessionStorage.setItem('tb_editing', '1');
+            if (back) try { sessionStorage.setItem('le-open-tab', back); } catch { /* a convenience */ }
+            reloadWithToast(`Collection renamed to ${title}. Its old address will keep working.`);
+        };
+        /*
+         * The products only this collection holds: a product also in another collection is never deleted with it.
+         * The shop's own collection (every product) and the collections this one sits inside do not count as another.
+         */
+        const onlyInCollection = (category) => {
+            const all = window.liveEditPages?.categories ?? [];
+            const others = all.filter((other) => other !== category && other.id !== 'shop'
+                && !String(category.id).startsWith(`${other.id}/`) && Array.isArray(other.has));
+            const has = Array.isArray(category.has) ? category.has : [];
+
+            return {
+                alone: has.filter((id) => !others.some((other) => other.has.includes(id))),
+                shared: has.filter((id) => others.some((other) => other.has.includes(id))),
+                elsewhere: (id) => others.find((other) => other.has.includes(id))?.title ?? '',
+            };
+        };
+        const productNamed = (id) => (window.liveEditShop?.products ?? []).find((one) => one.id === id)?.name
+            ?? (window.liveEditPages?.catalogue?.items ?? []).find((one) => one.id === id)?.name ?? id;
+        const deleteCollection = async (category, { products = false, back = null } = {}) => {
+            const builder = window.liveEditPages;
+            const { alone } = onlyInCollection(category);
+            let gone = 0;
+            if (products && alone.length) {
+                const records = await productRecords().catch(() => ({ products: [] }));
+                for (const id of alone) {
+                    const product = (records.products ?? []).find((one) => one.id === id)
+                        ?? (window.liveEditShop?.products ?? []).find((one) => one.id === id)
+                        ?? { id };
+                    await deleteProduct(product);
+                    gone += 1;
+                }
+            }
+            await deletePage({ page: { id: category.id, title: category.title }, builder, save: saveSetting });
+            if (category.productsKey) await saveSetting(category.productsKey, '[]', `products in ${category.title}`);
+            if (!category.made && builder.pageSlugs?.[category.id] && builder.pageSlugsKey) {
+                const changes = { ...builder.pageSlugs };
+                delete changes[category.id];
+                await saveSetting(builder.pageSlugsKey, Object.keys(changes).length ? JSON.stringify(changes) : '', `the address for ${category.title}`);
+                builder.pageSlugs = changes;
+            }
+            savedTogether([category.made ? builder.pagesKey : builder.removedKey, category.productsKey, (!category.made && builder.pageSlugsKey) ? builder.pageSlugsKey : null].filter(Boolean), 'Collection');
+            sessionStorage.setItem('tb_editing', '1');
+            if (back) try { sessionStorage.setItem('le-open-tab', back); } catch { /* a convenience */ }
+            reloadWithToast(gone
+                ? `“${category.title}” and ${gone === 1 ? 'its product are' : `its ${gone} products are`} deleted.`
+                : `“${category.title}” deleted. Its products are still in your shop.`);
+        };
+        /* Asked first: keep its products (as it starts) or delete them too; one also in another collection always stays. */
+        const askToDeleteCollection = async (category, { back = null } = {}) => {
+            const { alone, shared, elsewhere } = onlyInCollection(category);
+            let products = false;
+            const shows = el('div', 'le-collection-delete');
+            if (alone.length) {
+                const choice = (value, words) => {
+                    const label = el('label', 'le-check le-collection-delete-choice');
+                    const radio = el('input');
+                    radio.type = 'radio';
+                    radio.name = 'le-collection-products';
+                    radio.checked = !value;
+                    radio.addEventListener('change', () => { products = value; });
+                    label.append(radio, document.createTextNode(` ${words}`));
+
+                    return label;
+                };
+                const named = alone.length <= 3 ? `: ${alone.map(productNamed).join(', ')}` : '';
+                shows.append(
+                    choice(false, 'Keep its products in your shop'),
+                    choice(true, `Delete ${alone.length === 1 ? 'its product' : `its ${alone.length} products`} too${named}`),
+                );
+            }
+            if (shared.length) {
+                shows.append(el('p', 'le-hint', shared.length === 1
+                    ? `${productNamed(shared[0])} is also in ${elsewhere(shared[0])}, so it stays.`
+                    : `${shared.length} of its products are also in another collection, so they stay.`));
+            }
+            const yes = await askTo({
+                title: `Delete “${category.title}”?`,
+                subtitle: alone.length || shared.length ? 'Its page and the links to it go when you publish.' : 'It has no products. Its page and the links to it go when you publish.',
+                yes: 'Delete collection',
+                no: 'Keep it',
+                shows: shows.childNodes.length ? shows : null,
+            });
+            if (!yes) return;
+            try {
+                await deleteCollection(category, { products, back });
+            } catch (error) { notify(error?.message || 'The collection could not be deleted.'); }
+        };
         const renderCollectionManager = (grid, manager) => {
             const builder = window.liveEditPages;
             const categories = builder?.categories ?? [];
@@ -7835,26 +7954,7 @@ const bootLiveEdit = () => {
                         if (!title) { notify('Enter a collection name.'); input.focus(); return; }
                         if (title === category.title) { renderCollectionManager(grid, manager); return; }
                         try {
-                            if (category.made) {
-                                const next = (builder.made ?? []).map((page) => page.id === category.id ? { ...page, title } : page);
-                                await saveSetting(builder.pagesKey, JSON.stringify(next), `the ${title} collection name`);
-                                builder.made = next;
-                            } else {
-                                if (!builder.pageSlugsKey) throw new Error('Collection addresses cannot be updated on this page.');
-                                const previous = builder.pageSlugs?.[category.id];
-                                const currentId = previous?.to ?? category.id;
-                                const occupied = (builder.taken ?? []).filter((id) => id !== category.id && id !== currentId);
-                                const address = renamedPageAddress(category.id, title, occupied)
-                                    ?? (currentId !== category.id ? { to: currentId } : renamedPageAddress(category.id, `${title} collection`, occupied));
-                                if (!address) throw new Error('That collection name cannot be used as an address.');
-                                const nextId = address.to;
-                                const changes = { ...(builder.pageSlugs ?? {}), [category.id]: { to: nextId, title } };
-                                await saveSetting(builder.pageSlugsKey, JSON.stringify(changes), `the ${title} collection name and address`);
-                                builder.pageSlugs = changes;
-                            }
-                            savedTogether([category.made ? builder.pagesKey : builder.pageSlugsKey], 'Collection');
-                            sessionStorage.setItem('tb_editing', '1');
-                            reloadWithToast(`Collection renamed to ${title}. Its old address will keep working.`);
+                            await renameCollection(category, title);
                         } catch (error) { notify(error?.message || 'The collection name could not be saved.'); }
                     });
                     const cancel = el('button', 'le-link-btn', 'Cancel');
@@ -7867,22 +7967,7 @@ const bootLiveEdit = () => {
                 const remove = el('button', 'le-btn-danger', 'Delete');
                 remove.type = 'button';
                 remove.setAttribute('aria-label', `Delete ${category.title}`);
-                remove.addEventListener('click', async () => {
-                    if (!await askTo({ title: `Delete “${category.title}”?`, subtitle: 'Products stay in your shop, but leave this collection. The collection page and its links will be removed when you publish.', yes: 'Delete collection', no: 'Keep collection' })) return;
-                    try {
-                        await deletePage({ page: { id: category.id, title: category.title }, builder, save: saveSetting });
-                        if (category.productsKey) await saveSetting(category.productsKey, '[]', `products in ${category.title}`);
-                        if (!category.made && builder.pageSlugs?.[category.id] && builder.pageSlugsKey) {
-                            const changes = { ...builder.pageSlugs };
-                            delete changes[category.id];
-                            await saveSetting(builder.pageSlugsKey, Object.keys(changes).length ? JSON.stringify(changes) : '', `the address for ${category.title}`);
-                            builder.pageSlugs = changes;
-                        }
-                        savedTogether([category.made ? builder.pagesKey : builder.removedKey, category.productsKey, (!category.made && builder.pageSlugsKey) ? builder.pageSlugsKey : null].filter(Boolean), 'Collection');
-                        sessionStorage.setItem('tb_editing', '1');
-                        reloadWithToast(`“${category.title}” deleted. Its products are still in your shop.`);
-                    } catch (error) { notify(error?.message || 'The collection could not be deleted.'); }
-                });
+                remove.addEventListener('click', () => void askToDeleteCollection(category));
                 actions.append(rename, remove);
                 row.append(name, address, actions);
                 tbody.append(row);

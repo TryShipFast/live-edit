@@ -167,7 +167,7 @@ const kindOf = (field) => {
  */
 export const renderShopPanel = ({
     container, config, save, done, notify = () => {}, doc = document,
-    categories = [], newCategory = null, categoryProducts = null, importProducts = null, undoImport = null,
+    categories = [], newCategory = null, renameCategory = null, deleteCategory = null, categoryProducts = null, importProducts = null, undoImport = null,
     catalogue = null, upload = null, taken = [], flashSale = null, ask = null, products = null, knownSkus = async () => [],
     attachFile = null, productAdded = null, openProduct = null,
 }) => {
@@ -348,6 +348,49 @@ export const renderShopPanel = ({
             open.href = category.href;
             open.setAttribute('aria-label', `Open the ${category.title} page`);
             actions.append(open);
+            // Rename and Delete where it is listed (owner, 9 Dec 2026: "can i delete collections now?"); never the
+            // shop's own collection, which is the shop page and every product
+            const theShop = category === mainShopCollection(categories);
+            if (renameCategory && !theShop) {
+                const rename = button('le-link-btn le-category-rename', 'Rename', `Rename ${category.title}`);
+                rename.addEventListener('click', () => {
+                    const input = el('input', 'le-input le-category-name');
+                    input.value = category.title;
+                    input.maxLength = 120;
+                    input.setAttribute('aria-label', `New name for ${category.title}`);
+                    const keep = button('le-link-btn le-category-rename-save', 'Save');
+                    const cancel = button('le-link-btn', 'Cancel');
+                    const shownBefore = [...li.childNodes];
+                    const back = () => li.replaceChildren(...shownBefore);
+                    keep.addEventListener('click', async () => {
+                        const title = input.value.trim();
+                        if (!title) { notify('Give the collection a name.'); input.focus(); return; }
+                        if (title === category.title) { back(); return; }
+                        keep.disabled = true;
+                        keep.textContent = 'Saving…';
+                        try {
+                            await renameCategory(category, title);
+                        } catch (error) {
+                            notify(error?.message || 'The collection name could not be saved.');
+                            keep.disabled = false;
+                            keep.textContent = 'Save';
+                        }
+                    });
+                    cancel.addEventListener('click', back);
+                    input.addEventListener('keydown', (event) => { if (event.key === 'Enter') keep.click(); if (event.key === 'Escape') cancel.click(); });
+                    const row = el('span', 'le-shop-actions');
+                    row.append(keep, cancel);
+                    li.replaceChildren(input, row);
+                    input.focus();
+                    input.select();
+                });
+                actions.append(rename);
+            }
+            if (deleteCategory && !theShop) {
+                const remove = button('le-link-btn le-danger le-category-delete', 'Delete', `Delete ${category.title}`);
+                remove.addEventListener('click', () => deleteCategory(category));
+                actions.append(remove);
+            }
             li.append(actions);
             rows.append(li);
         }

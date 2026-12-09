@@ -571,6 +571,10 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-products-columns { display: grid; gap: 6px; margin: 0; padding: 10px 12px; border: 1px solid var(--le-line); border-radius: 10px; }
 .le-products-columns .le-check { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 13px; color: var(--le-body); }
 .le-products-columns .le-check.is-off { color: var(--le-muted); }
+.le-collection-delete { display: grid; gap: 8px; margin-top: 4px; }
+.le-collection-delete-choice { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; color: var(--le-body); line-height: 1.4; cursor: pointer; }
+.le-collection-delete-choice input { margin-top: 3px; }
+.le-shop-category .le-category-name { flex: 1 1 auto; min-width: 0; }
 .le-products-columns .le-check .le-hint { flex-basis: 100%; margin: 0 0 0 24px; }
 .le-products-collection-manager { margin: 0 0 12px; }
 .le-products-collections-scroll { max-height: 280px; min-height: 0; }
