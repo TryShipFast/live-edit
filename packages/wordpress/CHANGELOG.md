@@ -1,5 +1,12 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.61 (9 Dec 2026)
+
+- A product's sizes and their prices are typed in one list in its form: a row for each size, with its name and its
+  price ("1L ₦5,000", "2L ₦9,000"), + Add a size, and × to delete one. The first size's price is the product's price.
+  A size without a price or a name is asked for before saving. Choices like colour are behind "More choices, like
+  colour"; a product with more than one choice opens on them as before.
+
 ## 0.23.60 (9 Dec 2026)
 
 - A product added from the Shop tab shows on the page at once: the page is drawn again with the Shop tab still open. It
