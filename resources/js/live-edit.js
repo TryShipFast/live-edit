@@ -2485,7 +2485,48 @@ const bootLiveEdit = () => {
         );
 
         /** Arranging pages and sections, said in words; null for every other change. */
-        const arrangement = (change) => describeStructure(change.key, change.before, change.value ?? change.after, window.liveEditPages ?? {});
+        /*
+         * A list of products (a collection's, Your products, the home page's) said by the products in it: "Took out
+         * Carnauba paste wax", not "Empty" or "A list of 0 items" (owner, 9 Dec 2026, the Publish review).
+         */
+        const productListSaid = (change) => {
+            const pages = window.liveEditPages ?? {};
+            const key = String(change.key ?? '');
+            const category = (pages.categories ?? []).find((one) => one.productsKey === key);
+            const label = key === pages.catalogue?.key ? 'Your products'
+                : key === pages.featured?.key ? 'Products on your home page'
+                    : category ? `Products in “${category.title}”`
+                        : key.startsWith('structure:products:') ? `Products in “${productListPlace(key.slice('structure:products:'.length))}”` : null;
+            if (!label) return null;
+            const ids = (value) => {
+                let list = null;
+                try { list = JSON.parse(String(value ?? '')); } catch { return null; }
+
+                return Array.isArray(list) ? list.map((one) => (one && typeof one === 'object' ? one.id : one)).filter(Boolean).map(String) : null;
+            };
+            // a deleted product is no longer listed: named from its id ("carnauba-paste-wax" → "Carnauba paste wax")
+            const name = (id) => { const named = productNamed(id); return named === id ? productListPlace(id) : named; };
+            const now = ids(change.value ?? change.after);
+            if (now === null) return null;
+            const was = ids(change.before);
+            // never changed before: the design's list is not known here, so what it shows now, not what was "added"
+            if (was === null) return { label, before: '', after: now.length ? `Shows ${now.map((id) => `“${name(id)}”`).join(', ')}` : 'No products' };
+            const added = now.filter((id) => !was.includes(id)).map(name);
+            const gone = was.filter((id) => !now.includes(id)).map(name);
+            const quoted = (names) => names.map((one) => `“${one}”`).join(', ');
+            const said = [added.length ? `Added ${quoted(added)}` : '', gone.length ? `Took out ${quoted(gone)}` : ''].filter(Boolean).join('. ')
+                || (now.length && now.join() !== was.join() ? 'The order changed' : (now.length ? quoted(now.map(name)) : 'No products'));
+
+            return { label, before: was.length ? quoted(was.map(name)) : '', after: said };
+        };
+        // a collection's address as its name, for one no longer listed (deleted): "shop/gift-cards" → "Gift cards"
+        const productListPlace = (id) => {
+            const last = String(id).split('/').filter(Boolean).pop() ?? id;
+            const words = last.replace(/[-_]+/g, ' ');
+
+            return words.charAt(0).toUpperCase() + words.slice(1);
+        };
+        const arrangement = (change) => describeStructure(change.key, change.before, change.value ?? change.after, window.liveEditPages ?? {}) ?? productListSaid(change);
 
         /* A list's order is one change; the list it belongs to, on this page, when it is here. */
         const listForChange = (change) => document.querySelector(`[data-edit-list="${CSS.escape(change.key)}"]`);
@@ -7873,14 +7914,13 @@ const bootLiveEdit = () => {
                 }
             }
             await deletePage({ page: { id: category.id, title: category.title }, builder, save: saveSetting });
-            if (category.productsKey) await saveSetting(category.productsKey, '[]', `products in ${category.title}`);
             if (!category.made && builder.pageSlugs?.[category.id] && builder.pageSlugsKey) {
                 const changes = { ...builder.pageSlugs };
                 delete changes[category.id];
                 await saveSetting(builder.pageSlugsKey, Object.keys(changes).length ? JSON.stringify(changes) : '', `the address for ${category.title}`);
                 builder.pageSlugs = changes;
             }
-            savedTogether([category.made ? builder.pagesKey : builder.removedKey, category.productsKey, (!category.made && builder.pageSlugsKey) ? builder.pageSlugsKey : null].filter(Boolean), 'Collection');
+            savedTogether([category.made ? builder.pagesKey : builder.removedKey, (!category.made && builder.pageSlugsKey) ? builder.pageSlugsKey : null].filter(Boolean), 'Collection');
             sessionStorage.setItem('tb_editing', '1');
             if (back) try { sessionStorage.setItem('le-open-tab', back); } catch { /* a convenience */ }
             reloadWithToast(gone
