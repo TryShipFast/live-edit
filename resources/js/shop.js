@@ -134,7 +134,7 @@ export const withWhatsappNumber = (href, typed) => {
 };
 
 /** The broadest product collection: all products in Shop, before its nested collections. */
-const mainShopCollection = (categories) => {
+export const mainShopCollection = (categories) => {
     const available = categories.filter((category) => category.productsKey && Array.isArray(category.has));
     const main = available.find((category) => category.id === 'shop');
     if (main) return main;
@@ -167,7 +167,7 @@ const kindOf = (field) => {
  */
 export const renderShopPanel = ({
     container, config, save, done, notify = () => {}, doc = document,
-    categories = [], newCategory = null, renameCategory = null, deleteCategory = null, categoryProducts = null, importProducts = null, undoImport = null,
+    categories = [], newCategory = null, renameCategory = null, deleteCategory = null, startEmpty = null, categoryProducts = null, importProducts = null, undoImport = null,
     catalogue = null, upload = null, taken = [], flashSale = null, ask = null, products = null, knownSkus = async () => [],
     attachFile = null, productAdded = null, openProduct = null,
 }) => {
@@ -319,6 +319,13 @@ export const renderShopPanel = ({
             const back = button('le-link-btn le-undo-import', 'Undo the last spreadsheet import');
             back.addEventListener('click', () => undoImport());
             part.append(back);
+        }
+        // The design's sample products are there so the shop is not empty; an owner selling their own starts from none
+        // (owner, 9 Dec 2026: "sample product are just for templates", "starting afresh ... from ground up")
+        if (startEmpty && total > 0) {
+            const empty = button('le-link-btn le-danger le-shop-start-empty', 'Start with an empty shop');
+            empty.addEventListener('click', () => startEmpty());
+            part.append(empty, el('p', 'le-hint', 'Deletes every product and collection in one go, the samples too, so you can add your own.'));
         }
         parts.push(part);
     }

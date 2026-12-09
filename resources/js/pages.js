@@ -356,12 +356,19 @@ export function describeStructure(key, before, after, { library = [], pages = []
 
     // The design's own pages the owner deleted (the Pages list's Delete): named, not printed as addresses.
     if (key === 'structure:removed') {
-        const named = (value) => (Array.isArray(parsed(value, [])) ? parsed(value, []) : []).map((id) => (pages.find((page) => page.id === id) ?? {}).title ?? `/${id}`);
+        const named = (value) => (Array.isArray(parsed(value, [])) ? parsed(value, []) : []).map((id) => (pages.find((page) => page.id === id) ?? {}).title ?? fromItsAddress(id));
+        // A page the list does not hold (the design's product pages): named from its address, "/products/car-wax" → "Car wax".
+        function fromItsAddress(id) {
+            const last = String(id).split('/').filter(Boolean).pop() ?? '';
+            const words = last.replace(/\.html$/, '').replace(/[-_]+/g, ' ').trim();
+
+            return words ? words.charAt(0).toUpperCase() + words.slice(1) : `/${id}`;
+        }
         const was = named(before);
         const now = named(after);
         const gone = now.filter((title) => !was.includes(title));
         const back = was.filter((title) => !now.includes(title));
-        const said = [gone.length ? `Deleted the page ${listed(gone)}` : '', back.length ? `Brought back ${listed(back)}` : ''].filter(Boolean).join('. ');
+        const said = [gone.length ? `Deleted the page${gone.length > 1 ? 's' : ''} ${listed(gone)}` : '', back.length ? `Brought back ${listed(back)}` : ''].filter(Boolean).join('. ');
 
         return { label: 'Deleted pages', before: was.length ? listed(was) : 'None', after: said || (now.length ? listed(now) : 'None') };
     }

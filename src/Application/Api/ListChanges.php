@@ -61,6 +61,8 @@ class ListChanges
                     'after' => $draft->kind === 'setting'
                         ? $this->readably($payload['value'] ?? '', $published[$draft->subject] ?? null)
                         : $this->describeStyle($payload),
+                    // What is stored, for the editor to say a page's arrangement in words.
+                    'value' => $draft->kind === 'setting' ? ($payload['value'] ?? '') : null,
                     'at' => $draft->updated_at?->toIso8601String(),
                     // Team editing: whose change this is, where, and whether
                     // it goes live when the person looking presses Publish.
@@ -105,6 +107,10 @@ class ListChanges
         $now = count($items);
 
         if ($had === null) {
+            if ($now === 0) {
+                return 'Empty';
+            }
+
             return $now === 1 ? 'A list of 1 item' : "A list of {$now} items";
         }
 

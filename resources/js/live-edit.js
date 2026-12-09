@@ -31,7 +31,7 @@ const shopTermsHere = () => Boolean(window.liveEditShop);
 import { computedOf, computedKind } from './computed.js';
 import { uploadWidget } from './upload.js';
 import { renderSeoPanel } from './seo.js';
-import { attachADownload, downloadAttachedWords, renderShopPanel, withWhatsappNumber } from './shop.js';
+import { attachADownload, downloadAttachedWords, mainShopCollection, renderShopPanel, withWhatsappNumber } from './shop.js';
 import { renderProductForm, renderProductsList } from './product-form.js';
 import { renderCsvImport, renderNewCollection, renderSearchPanel, renderTableEditor } from './collections-panel.js';
 import { renderImport, undoTheLastImport, UNDO_KEY } from './catalogue.js';
@@ -1783,6 +1783,7 @@ const bootLiveEdit = () => {
             // Rename and Delete a collection where it is listed (shops step 3 slice 3)
             renameCategory: window.liveEditPages ? (category, title) => renameCollection(category, title, { back: 'Shop' }) : null,
             deleteCategory: window.liveEditPages ? (category) => askToDeleteCollection(category, { back: 'Shop' }) : null,
+            startEmpty: window.liveEditPages ? () => askToStartWithAnEmptyShop() : null,
             categoryProducts: window.liveEditPages && window.liveEditShop?.products?.length ? openCategoryProducts : null,
             importProducts: window.liveEditPages?.catalogue ? openImport : null,
             undoImport: window.liveEditPages?.catalogue && (() => { try { return sessionStorage.getItem(UNDO_KEY); } catch { return null; } })() ? undoImport : null,
@@ -2470,7 +2471,7 @@ const bootLiveEdit = () => {
         );
 
         /** Arranging pages and sections, said in words; null for every other change. */
-        const arrangement = (change) => describeStructure(change.key, change.before, change.after, window.liveEditPages ?? {});
+        const arrangement = (change) => describeStructure(change.key, change.before, change.value ?? change.after, window.liveEditPages ?? {});
 
         /* A list's order is one change; the list it belongs to, on this page, when it is here. */
         const listForChange = (change) => document.querySelector(`[data-edit-list="${CSS.escape(change.key)}"]`);
@@ -2508,6 +2509,16 @@ const bootLiveEdit = () => {
             }
             if (COLOUR_KEYS.includes(change.key)) return `Colour: ${{ ink: 'headings', accent: 'links and buttons', surface: 'page', raised: 'cards', body: 'text', muted: 'captions', line: 'borders' }[change.key.slice(6)] ?? 'colour'}`;
             if (TYPE_KEYS.includes(change.key)) return change.key.endsWith('display') ? 'Font for headings' : 'Font for text';
+
+            // The shop's own lists, by what they hold: emptying the shop read "Text: A list of 0 items" four times
+            // in the Publish review (owner walk, 9 Dec 2026).
+            const pages = window.liveEditPages;
+            if (pages && change.key) {
+                if (change.key === pages.catalogue?.key) return 'Your products';
+                if (change.key === pages.featured?.key) return 'Products on your home page';
+                const category = (pages.categories ?? []).find((one) => one.productsKey === change.key);
+                if (category) return `Products in “${category.title}”`;
+            }
 
             // A shop's term, by the name the Shop tab gives it (the WhatsApp number read "Text" in the Publish review,
             // first-time owner walk on Oxbow Hem, 4 Dec 2026).
@@ -7901,6 +7912,104 @@ const bootLiveEdit = () => {
             try {
                 await deleteCollection(category, { products, back });
             } catch (error) { notify(error?.message || 'The collection could not be deleted.'); }
+        };
+        /*
+         * Start with an empty shop (owner, 9 Dec 2026: "sample product are just for templates not to be empty"; "there
+         * should be a possibility of starting afresh a new product and collection from ground up"): every product with a
+         * page of its own and every product the owner added go, and every collection but the shop's own, which is left
+         * empty: the shop page stays, ready for the first product. One save for each list, not one for each product. A
+         * product sold as a card on a page shared with others (a gift card on the Gift cards page) stays: its page is
+         * not its own to delete.
+         */
+        const anEmptyShop = async () => {
+            const builder = window.liveEditPages;
+            const categories = builder?.categories ?? [];
+            const main = mainShopCollection(categories);
+            const records = await productRecords().catch(() => ({ products: [] }));
+            const own = builder?.catalogue?.items ?? [];
+            const listed = window.liveEditShop?.products ?? [];
+            const pageOf = (product) => {
+                const record = (records.products ?? []).find((one) => one.id === product.id);
+                const at = pathOf(record?.href ?? product.href ?? '');
+                if (!record?.page && !product.href) return null;
+
+                return (builder?.pages ?? []).find((one) => one.id === record?.page || (at && pathOf(one.href ?? '') === at)) ?? null;
+            };
+            const designed = listed.filter((product) => !own.some((one) => one.id === product.id));
+            const going = designed.map((product) => ({ product, page: pageOf(product) })).filter((one) => one.page);
+            const staying = designed.filter((product) => !going.some((one) => one.product.id === product.id));
+            const collections = categories.filter((category) => category !== main && !String(main?.id ?? '').startsWith(`${category.id}/`));
+
+            return { builder, main, own, going, staying, collections };
+        };
+        const startWithAnEmptyShop = async (plan) => {
+            const { builder, main, own, going, collections } = plan;
+            const keys = [];
+            const saveOnce = async (key, value, what) => { await saveSetting(key, value, what); keys.push(key); };
+            if (own.length && builder.catalogue?.key) {
+                await saveOnce(builder.catalogue.key, '[]', 'your products removed from your shop');
+                builder.catalogue.items.splice(0);
+            }
+            const madeGone = collections.filter((category) => category.made).map((category) => category.id);
+            const designGone = [
+                ...going.map((one) => one.page).filter((page) => deletablePage(page, builder) === 'design').map((page) => page.id),
+                ...collections.filter((category) => !category.made).map((category) => category.id),
+            ];
+            const madePages = going.map((one) => one.page).filter((page) => deletablePage(page, builder) === 'made').map((page) => page.id);
+            if (designGone.length && builder.removedKey) {
+                const removed = [...new Set([...(builder.removed ?? []), ...designGone])];
+                await saveOnce(builder.removedKey, JSON.stringify(removed), 'the sample products and collections deleted');
+                builder.removed = removed;
+            }
+            if ((madeGone.length || madePages.length) && builder.pagesKey) {
+                const gone = new Set([...madeGone, ...madePages]);
+                const made = (builder.made ?? []).filter((entry) => !gone.has(entry.id));
+                await saveOnce(builder.pagesKey, JSON.stringify(made), 'pages deleted with the shop');
+                for (const id of gone) await saveOnce(`structure:page:${id}`, '', 'a page deleted with the shop');
+                builder.made = made;
+            }
+            for (const category of [main].filter((one) => one?.productsKey && Array.isArray(one.has) && one.has.length)) {
+                await saveOnce(category.productsKey, '[]', `products in ${category.title}`);
+                category.has.splice(0);
+            }
+            if (builder.featured?.key && Array.isArray(builder.featured.has) && builder.featured.has.length) {
+                await saveOnce(builder.featured.key, '[]', 'products on your home page');
+                builder.featured.has = [];
+            }
+            const slugs = { ...(builder.pageSlugs ?? {}) };
+            const before = Object.keys(slugs).length;
+            for (const category of collections) delete slugs[category.id];
+            if (builder.pageSlugsKey && Object.keys(slugs).length !== before) {
+                await saveOnce(builder.pageSlugsKey, Object.keys(slugs).length ? JSON.stringify(slugs) : '', 'collection addresses');
+                builder.pageSlugs = slugs;
+            }
+            savedTogether([...new Set(keys)], 'Empty shop');
+            sessionStorage.setItem('tb_editing', '1');
+            try { sessionStorage.setItem('le-open-tab', 'Shop'); } catch { /* a convenience */ }
+            reloadWithToast('Your shop is empty, ready for your own products. Press + Add a product to add the first.');
+        };
+        const askToStartWithAnEmptyShop = async () => {
+            let plan;
+            try { plan = await anEmptyShop(); } catch (error) { notify(error?.message || 'Your shop could not be read.'); return; }
+            const count = plan.going.length + plan.own.length;
+            const shows = el('div', 'le-collection-delete');
+            const many = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+            shows.append(el('p', null, [count ? many(count, 'product') : '', plan.collections.length ? many(plan.collections.length, 'collection') : ''].filter(Boolean).join(' and ') + ' go, with their pages.'));
+            if (plan.main) shows.append(el('p', 'le-hint', `Your shop page (“${plan.main.title}”) stays, empty, ready for your own.`));
+            if (plan.staying.length) {
+                shows.append(el('p', 'le-hint', `${plan.staying.map((product) => product.name).join(', ')} ${plan.staying.length === 1 ? 'stays: it is' : 'stay: they are'} sold on a page shared with other things. Delete ${plan.staying.length === 1 ? 'it' : 'them'} there if you do not sell ${plan.staying.length === 1 ? 'it' : 'them'}.`));
+            }
+            const yes = await askTo({
+                title: 'Start with an empty shop?',
+                subtitle: 'Nothing changes on your live website until you publish.',
+                yes: 'Delete them all',
+                no: 'Keep them',
+                shows,
+            });
+            if (!yes) return;
+            try {
+                await startWithAnEmptyShop(plan);
+            } catch (error) { notify(error?.message || 'Your shop could not be emptied.'); }
         };
         const renderCollectionManager = (grid, manager) => {
             const builder = window.liveEditPages;
