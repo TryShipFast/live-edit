@@ -1,5 +1,12 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.58 (9 Dec 2026)
+
+- A new collection starts with no product ticked: you tick the ones it shows. It used to start with the sample
+  collection's products ticked, and they came with it.
+- It starts like a plain collection with one list of products, not one laid out as an intro, a feature and a pair
+  (Car Wash Auto's "Our picks"), so each product shows once.
+
 ## 0.23.57 (7 Dec 2026)
 
 - A card with two links to its page (a room's name and its "View room" button) is renamed by its name. Retyping

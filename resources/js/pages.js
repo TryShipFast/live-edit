@@ -1428,7 +1428,11 @@ export const firstLike = (categories = []) => {
     const plain = categories.filter((category) => !category.saleOnly);
     const leaves = leafCategories(plain.length ? plain : categories);
     const linked = leaves.filter((category) => category.inMenu);
-    const pool = linked.length ? linked : leaves.length ? leaves : (plain.length ? plain : categories);
+    const any = linked.length ? linked : leaves.length ? leaves : (plain.length ? plain : categories);
+    // One list of products, where the host says how many (9 Dec 2026): a collection made like Car Wash Auto's
+    // "Our picks" (an intro, a feature and a pair) showed one product three ways.
+    const single = any.filter((category) => category.lists === 1);
+    const pool = single.length ? single : any;
 
     return pool.reduce((best, category) => ((category.products ?? 0) > (best?.products ?? 0) ? category : best), pool[0] ?? null);
 };
@@ -1469,17 +1473,16 @@ export function renderNewCategory({ ui, config, from = null, save, go, notify, p
         pick.value = like.id;
         pick.addEventListener('change', () => {
             like = categories.find((category) => category.id === pick.value) ?? like;
-            if (picker && !touched) picker.set(like.has ?? []);
             refresh();
         });
         likeField.append(pick);
         parts.push(likeField);
     }
 
-    // Which products it shows: those of the collection it looks like, until the owner ticks otherwise; made for one
-    // product (the Products grid's + New collection on its row), that product alone.
-    let touched = Boolean(including);
-    const picker = products.length && like.has ? productPicker({ products, ticked: including ? [including] : like.has, onChange: () => { touched = true; refresh(); } }) : null;
+    // Which products it shows: none until the owner ticks them (9 Dec 2026: a new collection started with the
+    // sample's products ticked, and they came with it); made for one product (the Products grid's + New collection
+    // on its row), that product alone; a duplicate, those of the one it copies.
+    const picker = products.length && like.has ? productPicker({ products, ticked: including ? [including] : from ? like.has : [], onChange: () => refresh() }) : null;
     const starts = el('p', 'le-hint le-category-starts');
     const menu = el('label', 'le-switch');
     const menuBox = el('input');

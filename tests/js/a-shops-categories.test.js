@@ -63,6 +63,9 @@ describe("a shop's categories", () => {
             { id: 'shop/picks', title: 'Our picks', copies: ['c'], products: 7, inMenu: false },
         ];
         expect(firstLike(carWash).title).toBe('Our picks');
+        // Where the host says how many lists each has, a plain one-list collection, not "Our picks" (an intro, a feature, a pair).
+        const counted = [...carWash.map((c) => ({ ...c, lists: c.id === 'shop/picks' ? 3 : 1 })), { id: 'shop/paint-and-trim', title: 'Paint and trim', copies: ['d'], products: 3, inMenu: false, lists: 1 }];
+        expect(firstLike(counted).title).toBe('Paint and trim');
         // A flash-sale page lists only what is on sale: never the page a new collection starts like, however full.
         const oyin = [
             { id: 'shop/flash-sale', title: 'Flash sale', copies: ['a'], products: 22, inMenu: true, saleOnly: true },
@@ -157,7 +160,7 @@ describe("a shop's categories", () => {
         expect(said).toContain('1 product');
     });
 
-    it('a new category starts with the products of the one it looks like, and saves the ones ticked', async () => {
+    it('a new category starts with no product ticked, keeps the ticks when it looks like another, and saves the ones ticked', async () => {
         const withProducts = categories.map((c) => ({ ...c, has: c.id === 'shop/speakers' ? ['studio'] : ['arc'] }));
         const ui = fakeModal();
         const saved = [];
@@ -166,8 +169,13 @@ describe("a shop's categories", () => {
         const ticked = () => [...ui.body.querySelectorAll('.le-product-row input')].filter((t) => t.checked).map((t) => t.value);
         const pick = ui.body.querySelector('.le-category-like');
         pick.value = 'shop/speakers';
+        expect(ticked()).toEqual([]);
+        expect(ui.foot.querySelector('.le-create-category').disabled).toBe(true);
         pick.dispatchEvent(new Event('change'));
-        expect(ticked()).toEqual(['studio']);
+        expect(ticked()).toEqual([]);
+        const studio = [...ui.body.querySelectorAll('.le-product-row input')].find((t) => t.value === 'studio');
+        studio.checked = true;
+        studio.dispatchEvent(new Event('change'));
 
         const cable = [...ui.body.querySelectorAll('.le-product-row input')].find((t) => t.value === 'cable');
         cable.checked = true;
