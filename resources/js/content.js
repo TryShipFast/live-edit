@@ -723,6 +723,7 @@ export const applyOrder = (root, settings) => {
         }
 
         const orderedIds = order.map(String);
+        const ticked = container.hasAttribute('data-kit-ticked');
         for (const [position, id] of orderedIds.entries()) {
             const existing = items.get(String(id));
 
@@ -730,6 +731,13 @@ export const applyOrder = (root, settings) => {
                 container.appendChild(existing);
                 continue;
             }
+            /*
+             * A list drawn from a collection's ticks shows the products ticked: a card the order names that is not on
+             * the page is a product no longer ticked (deleted, or taken out of the collection), never one to copy
+             * (owner, 9 Dec 2026, Car Wash Auto: every sample deleted, then one product added showed twice, the second
+             * a copy under a deleted sample's card). Only a card the owner added here ("n…_") is copied.
+             */
+            if (ticked && !/^n[0-9a-z]+_/.test(id)) continue;
 
             // A Page builder id names its chosen block prototype. Use that
             // prototype instead of copying the column's starter heading.

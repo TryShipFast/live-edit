@@ -1788,7 +1788,20 @@ const bootLiveEdit = () => {
             },
             // A download's file, kept by the host (window.liveEditShop.downloads): private, never on the published site.
             attachFile: window.liveEditShop?.downloads?.attach ? (product, file, progress) => attachADownload(product, file, window.liveEditShop, progress) : null,
-            productAdded: (product, message) => {
+            productAdded: (product, message, { fromForm = false } = {}) => {
+                /*
+                 * The Shop tab's Add a product: the page is asked again, as Delete product does, because its card is
+                 * the host's to draw (owner, 9 Dec 2026, Car Wash Auto: every card deleted, then a product added from
+                 * the Shop tab "doesn't show up on the shop"; it showed only after a reload). Back at the Shop tab.
+                 * Ask AI adds through the same call and keeps its conversation: it is not reloaded here.
+                 */
+                if (fromForm && current?.kind !== 'products') {
+                    try { sessionStorage.setItem('le-open-tab', 'Shop'); } catch { /* a convenience */ }
+                    sessionStorage.setItem('tb_editing', '1');
+                    reloadWithToast(message);
+
+                    return;
+                }
                 if (current?.kind === 'products') void editProducts({ pressed: lastOpened });
                 else if (drawerTabs.Shop?.classList.contains('is-on')) {
                     renderShop();
@@ -12989,6 +13002,8 @@ const bootLiveEdit = () => {
             let back = null;
             try { back = sessionStorage.getItem('le-open-tab'); sessionStorage.removeItem('le-open-tab'); } catch { /* a convenience */ }
             if (back === 'Search' && drawerTabs.Search) { showTab('Search'); openDrawer(); }
+            // back from Add a product: the Shop tab, where the owner was
+            if (back === 'Shop' && drawerTabs.Shop) { if (!document.body.classList.contains('editing')) setEditing(true); showTab('Shop'); openDrawer(); }
             // back from saving a grid: the grid again, where the owner was (owner, 5 Dec 2026: no reload should lose
             // their place; the grids reload because a sale is drawn by the design's own script as the page loads)
             // back from adding a container: at it, with its first column chosen in the Page builder

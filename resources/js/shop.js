@@ -879,7 +879,7 @@ export const renderShopPanel = ({
     }
 
     /* Shared by the Shop form and Ask AI, so both use import validation and the same catalogue/category writes. */
-    async function addProduct({ name, price, sku = '', collections = [], photo = null } = {}) {
+    async function addProduct({ name, price, sku = '', collections = [], photo = null, fromForm = false } = {}) {
         if (!catalogue?.key) throw new Error('This website has no product catalogue.');
         let known = [];
         try { known = await knownSkus(); } catch { known = []; }
@@ -929,7 +929,7 @@ export const renderShopPanel = ({
             pages.pages.push({ id: page, title: product.name, href, kind: 'record', made: true, added: true });
         }
         const message = `${product.name} is added. Press Edit beside it to add its description and more photos.`;
-        if (productAdded) productAdded(product, message);
+        if (productAdded) productAdded(product, message, { fromForm });
         else done?.(message);
         return product;
     }
@@ -1010,7 +1010,7 @@ export const renderShopPanel = ({
             go.disabled = true;
             go.textContent = 'Adding…';
             try {
-                await addProduct({ name: name.value, price: price.value, sku: sku.value.trim(), collections: chosen, photo });
+                await addProduct({ name: name.value, price: price.value, sku: sku.value.trim(), collections: chosen, photo, fromForm: true });
             } catch (error) {
                 notify(error.message);
                 go.disabled = false;

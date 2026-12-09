@@ -462,11 +462,17 @@ class MarkupScanner
                 }
             }
 
+            $ticked = $container->hasAttribute('data-kit-ticked');
             foreach ($order as $position => $id) {
                 $id = (string) $id;
                 if (isset($items[$id])) {
                     $container->appendChild($items[$id]);
 
+                    continue;
+                }
+                // A list drawn from a collection's ticks: a card the order names that is not here is a product no
+                // longer ticked, never one to copy; only a card the owner added ("n…_") is (content.js applyOrder).
+                if ($ticked && preg_match('/^n[0-9a-z]+_/', $id) !== 1) {
                     continue;
                 }
 

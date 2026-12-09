@@ -1,5 +1,12 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.60 (9 Dec 2026)
+
+- A product added from the Shop tab shows on the page at once: the page is drawn again with the Shop tab still open. It
+  showed only after a reload, so a shop whose sample cards were all deleted looked empty.
+- A list of a collection's products shows each product once. A deleted product's card no longer comes back as a copy
+  of another product's card.
+
 ## 0.23.59 (9 Dec 2026)
 
 - A product is changed in one form: its photos (add, replace, move, delete), name, price, SKU, description, options
