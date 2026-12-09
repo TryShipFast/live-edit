@@ -169,7 +169,7 @@ export const renderShopPanel = ({
     container, config, save, done, notify = () => {}, doc = document,
     categories = [], newCategory = null, categoryProducts = null, importProducts = null, undoImport = null,
     catalogue = null, upload = null, taken = [], flashSale = null, ask = null, products = null, knownSkus = async () => [],
-    attachFile = null, productAdded = null,
+    attachFile = null, productAdded = null, openProduct = null,
 }) => {
     const el = (tag, className, text) => {
         const node = doc.createElement(tag);
@@ -226,18 +226,27 @@ export const renderShopPanel = ({
     const drawn = new Map((catalogue?.drawn ?? []).map((d) => [d.id, d.href]));
     if (designed.length || own.length || catalogue || importProducts) {
         const total = designed.length + own.length;
-        const part = section(`Your products (${total})`, 'What your shop sells. Edit opens the page a product is on: change its name, price, photos and description there by clicking them.', 'products');
+        const part = section(`Your products (${total})`, openProduct
+            ? 'What your shop sells. Edit opens a product: its photos, name, price, options and collections, in one place.'
+            : 'What your shop sells. Edit opens the page a product is on: change its name, price, photos and description there by clicking them.', 'products');
         // the grid reads one product per page: a product sold as a card on a shared page (`shown`) is edited there
         if (products && (designed.some((product) => product.href) || own.length)) {
             const grid = button('le-btn le-wide le-shop-products-grid', 'Edit products');
             grid.addEventListener('click', () => products());
-            part.append(grid, el('p', 'le-hint', 'Every product and size in one grid: price, SKU, collections, featured and stock.'));
+            part.append(grid, el('p', 'le-hint', openProduct
+                ? 'Every product with its photo and price: press one to change it.'
+                : 'Every product and size in one grid: price, SKU, collections, featured and stock.'));
         }
         const ul = el('ul', 'le-shop-list le-shop-products');
-        const row = (name, href, extra = []) => {
+        const row = (name, href, extra = [], id = null) => {
             const li = el('li', 'le-shop-row le-shop-product');
             li.append(el('span', 'le-shop-name', name));
-            if (href) {
+            // its form (shops step 3): every part of a product in one place; a gift card is still edited on its page
+            if (openProduct && id) {
+                const edit = button('le-link-btn le-shop-edit', 'Edit', `Edit ${name}`);
+                edit.addEventListener('click', () => openProduct(id));
+                li.append(edit);
+            } else if (href) {
                 const edit = el('a', 'le-link-btn le-shop-edit', 'Edit');
                 edit.href = href;
                 edit.setAttribute('aria-label', `Edit ${name}`);
@@ -246,7 +255,7 @@ export const renderShopPanel = ({
             li.append(...extra);
             ul.append(li);
         };
-        for (const product of designed) row(product.name, product.href ?? product.shown, product.download ? [downloadFile(product)] : []);
+        for (const product of designed) row(product.name, product.href ?? product.shown, product.download ? [downloadFile(product)] : [], product.id);
         /*
          * A product of the owner's own in no collection is on no shop page: counted here, shown nowhere (a car wash's
          * "Your products (11)" beside a shop page of 7; products added before 0.23.39 went into no collection). Said on
@@ -282,7 +291,7 @@ export const renderShopPanel = ({
                 extra.unshift(show);
                 extra.push(said);
             }
-            row(product.name, drawn.get(product.id), extra);
+            row(product.name, drawn.get(product.id), extra, product.id);
         }
         if (!total) ul.append(el('li', 'le-hint', 'No products yet.'));
         part.append(ul);

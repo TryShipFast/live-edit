@@ -1,5 +1,13 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.59 (9 Dec 2026)
+
+- A product is changed in one form: its photos (add, replace, move, delete), name, price, SKU, description, options
+  with the price of each choice, its collections and whether the home page shows it, saved together. Edit on a product
+  in the Shop tab opens it, and so does a click on a product's card, photo, name or price on the page. Edit products
+  lists every product with its photo and price, and says when one is in the shop twice. Delete product asks first and
+  takes it out of every collection. Where the website does not give the editor its products' records, nothing changes.
+
 ## 0.23.58 (9 Dec 2026)
 
 - A new collection starts with no product ticked: you tick the ones it shows. It used to start with the sample

@@ -609,6 +609,51 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-product-collections-said { min-width: 0; overflow-wrap: anywhere; }
 .le-product-collections-list { display: grid; gap: 6px; padding: 4px 8px 10px; }
 .le-product-collections-list .le-check { font-size: 13px; color: var(--le-body); }
+/* One product's form (product-form.js, shops step 3) */
+.le-product-back { margin: 0 0 8px; }
+.le-product-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
+.le-product-form .le-product-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.le-product-form .le-product-part > .le-hint { margin: 0; }
+.le-product-form .le-product-photos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.le-product-form .le-product-photo { position: relative; display: grid; gap: 6px; padding: 0; }
+.le-product-form .le-product-photo img { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 10px; border: 1px solid var(--le-line); background: var(--le-soft); }
+.le-product-photo-first { position: absolute; top: 6px; left: 6px; padding: 2px 8px; border-radius: 999px; background: var(--le-ink); color: #fff; font-size: 11px; font-weight: 600; }
+.le-product-photo-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.le-product-photo-tools .le-product-photo-replace { grid-column: 1 / -1; order: 1; }
+.le-product-photo-tools .le-chip-btn { min-height: 36px; min-width: 0; padding: 0 4px; }
+.le-product-photo-remove { color: var(--le-danger); }
+.le-product-no-photo, .le-product-uploading { grid-column: 1 / -1; margin: 0; }
+.le-product-options-list { display: grid; gap: 12px; }
+.le-product-form .le-product-option { display: grid; gap: 8px; margin: 0; padding: 12px; border: 1px solid var(--le-line); border-radius: 12px; min-width: 0; }
+.le-product-values { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.le-product-value { display: inline-flex; align-items: center; gap: 2px; padding: 0 2px 0 12px; min-height: 36px; border-radius: 999px; background: var(--le-soft); border: 1px solid var(--le-line); font-size: 13px; color: var(--le-ink); }
+.le-chip-x { border: 0; background: transparent; min-width: 32px; min-height: 32px; border-radius: 999px; font-size: 16px; line-height: 1; color: var(--le-muted); cursor: pointer; }
+.le-chip-x:hover { background: var(--le-line); color: var(--le-danger); }
+.le-product-form .le-product-value-new { gap: 6px; flex-wrap: nowrap; }
+.le-product-form .le-product-value-new input { flex: 1 1 auto; width: auto; min-width: 0; }
+.le-product-option-remove { justify-self: start; color: var(--le-danger); }
+.le-product-prices { display: grid; gap: 8px; }
+.le-product-form .le-product-price-group { gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+.le-product-price-group strong { flex-basis: 100%; font-size: 13px; color: var(--le-ink); }
+.le-product-price-every { flex: 1 1 120px; min-width: 0; }
+.le-product-price-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.le-product-price-table th { text-align: left; font-weight: 500; color: var(--le-body); padding: 4px 8px 4px 0; overflow-wrap: anywhere; }
+.le-product-price-table td { padding: 4px 0 4px 6px; width: 34%; }
+.le-product-price-table input { width: 100%; min-width: 0; }
+.le-product-collections { display: grid; gap: 4px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.le-product-form .le-product-foot { position: sticky; bottom: 0; z-index: 1; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: nowrap; padding: 12px 0 16px; background: #fff; border-top: 1px solid var(--le-line); }
+/* the Save bar at the very bottom, nothing showing under it */
+.le-fields:has(> .le-product-holder) { padding-bottom: 0; }
+.le-product-error:empty { display: none; }
+.le-products-list { display: grid; gap: 10px; }
+.le-products-list > .le-shop-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.le-products-list-open { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; min-height: 56px; padding: 4px 8px 4px 4px; border: 1px solid var(--le-line); border-radius: 12px; background: #fff; font: inherit; font-size: 14px; color: var(--le-ink); text-align: left; cursor: pointer; }
+.le-products-list-open:hover { border-color: var(--le-ink); }
+.le-products-list .le-products-list-row { padding: 0; border: 0; background: none; }
+.le-product-prices > h4, .le-product-prices > .le-hint { margin: 0; }
+.le-products-list-open .le-shop-name { overflow-wrap: anywhere; }
+.le-products-list-photo { display: block; width: 48px; height: 48px; object-fit: cover; border-radius: 8px; background: var(--le-soft); }
+.le-products-list-price { color: var(--le-muted); font-size: 13px; }
 .le-products-grid td.is-taken .le-figures-cell { color: #b42318; border-color: #b42318; }
 .le-sku-taken { display: block; padding: 0 8px 8px; font-size: 12px; font-weight: 600; color: #b42318; line-height: 1.3; }
 .le-products-grid.is-hide-photo .le-figures tr > :nth-child(1),

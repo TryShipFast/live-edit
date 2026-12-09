@@ -32,6 +32,7 @@ import { computedOf, computedKind } from './computed.js';
 import { uploadWidget } from './upload.js';
 import { renderSeoPanel } from './seo.js';
 import { attachADownload, downloadAttachedWords, renderShopPanel, withWhatsappNumber } from './shop.js';
+import { renderProductForm, renderProductsList } from './product-form.js';
 import { renderCsvImport, renderNewCollection, renderSearchPanel, renderTableEditor } from './collections-panel.js';
 import { renderImport, undoTheLastImport, UNDO_KEY } from './catalogue.js';
 import { AT_THE_TOP, aChartOrTable, addedWith, besidePlace, describeStructure, hrefTo, legalPageCopy, namesItsPage, newAddedId, pageSharedByCards, nounFor, orderWith, pageBase, pageOfLink, renderCategoryProducts, renderNewCategory, renderNewPage, renderSectionBrowser, renamedPageAddress } from './pages.js';
@@ -1774,7 +1775,9 @@ const bootLiveEdit = () => {
             // from the Shop tab: no "back to" the last thing pressed on the page (it read "Women" link, first-time owner
             // walk on Oxbow Hem, 4 Dec 2026)
             flashSale: () => { cameFrom = null; void editFlashSale(); },
-            products: () => void editProducts(),
+            products: () => (window.liveEditShop?.records ? void openProductsList() : void editProducts()),
+            // one form per product where the host gives the records (shops step 3): Edit on a product opens it
+            openProduct: window.liveEditShop?.records ? (id) => void openProductForm(id) : null,
             knownSkus,
             ask: askTo,
             upload: async (file) => {
@@ -7850,6 +7853,195 @@ const bootLiveEdit = () => {
             }
         };
 
+        /*
+         * One product, one form (shops step 3, product-form.js): its record (photos, name, price, SKU, description,
+         * options and the price of each choice), its collections and whether the home page shows it, saved as one
+         * change. The records come from the host (window.liveEditShop.records: every product's saved record, else
+         * the one read off its page), read once and kept until a save reloads the page.
+         */
+        let recordsAsked = null;
+        let recordIds = null;
+        const productRecords = () => {
+            recordsAsked ??= (async () => {
+                // the host's own address, beside the page (as a download's attach is), not the content API's
+                const response = await fetch(window.liveEditShop.records, { credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+                if (!response.ok) throw new Error('Your products could not be read. Reload the page and try again.');
+
+                const answer = await response.json();
+                recordIds = new Set((answer.products ?? []).map((one) => one.id));
+
+                return answer;
+            })().catch((error) => { recordsAsked = null; throw error; });
+
+            return recordsAsked;
+        };
+        const productFormsHere = () => Boolean(window.liveEditShop?.records);
+        /** Out of the shop: the owner's own product as the Shop tab's Remove does; a design's, its page removed. */
+        const deleteProduct = async (product) => {
+            const builder = window.liveEditPages;
+            const own = (builder?.catalogue?.items ?? []).find((one) => one.id === product.id);
+            if (own) {
+                await removeOwnProduct(own);
+            } else {
+                const at = pathOf(product.href ?? '');
+                const page = (builder?.pages ?? []).find((one) => one.id === product.page || (at && pathOf(one.href ?? '') === at))
+                    ?? { id: String(product.page ?? '').replace(/\.html$/, ''), title: product.record?.name ?? '' };
+                await deletePage({ page, builder, save: saveSetting });
+                for (const collection of builder?.categories ?? []) {
+                    if (collection.productsKey && Array.isArray(collection.has) && collection.has.includes(product.id)) {
+                        const has = collection.has.filter((id) => id !== product.id);
+                        await saveSetting(collection.productsKey, JSON.stringify(has), `products in ${collection.title}`);
+                        collection.has.splice(0, collection.has.length, ...has);
+                    }
+                }
+            }
+            const featured = builder?.featured;
+            if (featured?.key && Array.isArray(featured.has) && featured.has.includes(product.id)) {
+                const has = featured.has.filter((id) => id !== product.id);
+                await saveSetting(featured.key, JSON.stringify(has), 'products on your home page');
+                featured.has = has;
+            }
+        };
+        const openProductForm = async (productId, { pressed = null } = {}) => {
+            current = { kind: 'product', id: productId };
+            const opened = current;
+            if (pressed) lastOpened = pressed;
+            drawerTitle.textContent = 'Product';
+            drawerDelete.classList.add('le-hidden');
+            const reading = el('p', 'le-hint', 'Loading the product…');
+            reading.setAttribute('role', 'status');
+            drawerFields.scrollTop = 0;
+            drawerFields.replaceChildren(reading);
+            // no trail of the card's parts: the form is the product, whichever part was pressed
+            setTrail(null);
+            showTab('Edit');
+            ui.drawerFoot.classList.add('le-hidden');
+            openDrawer();
+            let answer;
+            try {
+                answer = await productRecords();
+            } catch (error) {
+                if (current === opened) reading.textContent = error.message;
+
+                return;
+            }
+            if (current !== opened) return;
+            const product = (answer.products ?? []).find((one) => one.id === productId);
+            if (!product) {
+                // a gift card has no record: it is edited on its own page, where the Shop tab's Edit always went
+                const listed = (window.liveEditShop?.products ?? []).find((one) => one.id === productId);
+                const href = listed?.href ?? listed?.shown ?? (window.liveEditPages?.catalogue?.drawn ?? []).find((one) => one.id === productId)?.href;
+                if (href && !pressed) {
+                    window.location.href = href;
+
+                    return;
+                }
+                reading.textContent = 'This product is edited where it is on the page: click its words or photo there.';
+
+                return;
+            }
+            const back = el('button', 'le-link-btn le-product-back', '← Your products');
+            back.type = 'button';
+            back.addEventListener('click', () => void openProductsList());
+            const holder = el('div', 'le-product-holder');
+            drawerFields.replaceChildren(back, holder);
+            const builder = window.liveEditPages;
+            const saved = [];
+            renderProductForm({
+                container: holder,
+                product,
+                collections: choosableCollections(builder?.categories ?? []).map((one) => ({ id: one.id, title: one.title, productsKey: one.productsKey, has: one.has })),
+                featured: builder?.featured?.key ? builder.featured : null,
+                save: async (key, value) => {
+                    await saveSetting(key, value, product.record?.name ?? 'the product');
+                    saved.push(key);
+                },
+                upload: async (file) => {
+                    const body = new FormData();
+                    body.append('file', file);
+                    const response = await request('/live-edit/upload', { method: 'POST', body });
+
+                    return (await response.json()).url;
+                },
+                ask: askTo,
+                notify,
+                done: (message) => {
+                    savedTogether([...new Set(saved)], 'Product');
+                    sessionStorage.setItem('tb_editing', '1');
+                    reloadWithToast(message);
+                },
+                remove: async () => {
+                    await deleteProduct(product);
+                    sessionStorage.setItem('tb_editing', '1');
+                    reloadWithToast(`${product.record?.name || 'The product'} is deleted from your shop.`);
+                },
+                join: answer.join,
+                limits: answer.limits,
+                photoBase: answer.photoBase ?? '',
+            });
+        };
+        /** Every product with its first photo, name and price (Edit products in the Shop tab), each opening its form. */
+        const openProductsList = async () => {
+            current = { kind: 'products-list' };
+            const opened = current;
+            drawerTitle.textContent = 'Products';
+            drawerDelete.classList.add('le-hidden');
+            const reading = el('p', 'le-hint', 'Loading your products…');
+            reading.setAttribute('role', 'status');
+            drawerFields.scrollTop = 0;
+            drawerFields.replaceChildren(reading);
+            setTrail(null);
+            showTab('Edit');
+            ui.drawerFoot.classList.add('le-hidden');
+            openDrawer();
+            let answer;
+            try {
+                answer = await productRecords();
+            } catch (error) {
+                if (current === opened) reading.textContent = error.message;
+
+                return;
+            }
+            if (current !== opened) return;
+            const back = el('button', 'le-link-btn le-product-back', '← Shop');
+            back.type = 'button';
+            back.addEventListener('click', () => { showTab('Shop'); openDrawer(); });
+            const holder = el('div');
+            drawerFields.replaceChildren(back, holder);
+            renderProductsList({
+                container: holder,
+                products: answer.products ?? [],
+                open: (product) => void openProductForm(product.id),
+                // Add a product stays the Shop tab's (a name, a price and a photo, then this form for the rest)
+                add: window.liveEditPages?.catalogue?.key && (window.liveEditPages.catalogue.likes ?? []).length ? () => { showTab('Shop'); openDrawer(); window.setTimeout(() => drawerFields.querySelector('.le-shop-add-product')?.click(), 0); } : null,
+                alike: answer.alike ?? [],
+                photoBase: answer.photoBase ?? '',
+            });
+        };
+        /** The product a click on the page is about: its record's parts, else a card, or the name, price or photos on its page. */
+        const productPressed = (target) => {
+            if (!productFormsHere() || !target?.closest) return null;
+            const marked = target.closest('[data-kit-record]');
+            if (marked) return { id: marked.getAttribute('data-kit-record'), node: marked };
+            const holder = target.closest('[data-kit-product]:not(button):not(a)');
+            if (!holder || holder.closest('[data-gift], [data-giftcard]') || holder.querySelector('[data-gift]')) return null;
+            if (recordIds && !recordIds.has(holder.getAttribute('data-kit-product'))) return null;
+            // a choice, a cart button, a sale's price: theirs, not the record's
+            if (target.closest('[data-kit-variant], [data-variant-row], button, input, select, textarea, label, [data-kit-sale]')) return null;
+            // the link to its page is the card; Add to bag and the rest are not
+            const action = target.closest('[data-kit-action]');
+            if (action && !/(^|\s)commerce\.product(\s|$)/.test(action.getAttribute('data-kit-action') ?? '')) return null;
+            const card = Boolean(holder.closest('[data-item]'));
+            const part = target.closest('[data-kit-name], [data-kit-price], [data-kit-sku], [data-kit-about], img, h1, picture');
+            if (!card && !part) return null;
+
+            return { id: holder.getAttribute('data-kit-product'), node: part ?? holder };
+        };
+        // read as editing starts, so a click on a product knows whether it has a form
+        new MutationObserver(() => {
+            if (productFormsHere() && document.body.classList.contains('editing')) void productRecords().catch(() => {});
+        }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+
         const editProducts = async ({ pressed = null, productId = null } = {}) => {
             current = { kind: 'products' };
             const opened = current;
@@ -10076,6 +10268,14 @@ const bootLiveEdit = () => {
                 // link is not followed either way.
                 const pressed = beneathStretchedLink(event);
                 if (pressed !== event.target) event.preventDefault();
+                // A product's card, photo, name or price: its form, the one place a product changes (shops step 3).
+                const productHere = productPressed(pressed);
+                if (productHere) {
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                    void openProductForm(productHere.id, { pressed: productHere.node });
+                    return;
+                }
                 const target = resolveTarget(pressed);
                 const anchor = pressed.closest?.('a[href]');
                 /*

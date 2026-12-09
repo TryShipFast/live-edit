@@ -1,0 +1,473 @@
+/**
+ * One product, edited in one form (owner, 9 Dec 2026: "create a single source of truth for editing and creating"; "it
+ * should be from the product edit as source of truth"; "let the click send them to the edit product"; "if the product
+ * has collection of images, make it easy for me to replace or delete them"; "nothing should be uneditable").
+ *
+ * The host keeps each product's record (LIVE-EDIT-STRUCTURE.md, "One product, one record"): its name, price, SKU,
+ * description, photos, and its options with a price for each choice, saved under one key (`shop.product:<id>`) and drawn
+ * on its card, its page and checkout. The form is Shopify's product page in the editor's words: Photos first (add, ×,
+ * Replace, move), then the words, then Options ("Size: S, M, L"; every choice with its price and SKU, grouped by the
+ * first option when there are many), then which collections show it and whether the home page features it.
+ *
+ * Nothing is saved until Save product. A collection or the home page's row is saved under its own key, as the Shop tab
+ * saves them, and a product is deleted the way a page is (a design product's page goes on the host's list of removed
+ * pages; one the owner added leaves their catalogue), every collection letting go of it.
+ *
+ * product = { id, key, record: { name, price, sku, desc, photos, options: [{ name, hint, values }], prices }, saved,
+ *             href, page, priced }   // `priced`: the page shows a price for each choice (else options have none)
+ */
+
+export const PRODUCT_FORM_JOIN = ' · ';
+
+/** Every choice of the options, in order: ["S", "M"] × ["Red"] is ["S · Red", "M · Red"]. */
+export const combinationsOf = (options, join = PRODUCT_FORM_JOIN) => options.reduce(
+    (all, option) => (option.values.length ? all.flatMap((before) => option.values.map((value) => (before === null ? value : `${before}${join}${value}`))) : all),
+    [null],
+).filter((one) => one !== null);
+
+/** A price as a shopper reads it, a number in it: what the host accepts (TheProductRecord::read). */
+export const readsAsAPrice = (price) => /\d/.test(String(price ?? '')) && String(price).length <= 40 && !/[<>"]/.test(String(price));
+
+/**
+ * The record as it will be saved, or the sentence that says what to fix (the host checks it again).
+ * `limits` = { photos, options, combinations }.
+ */
+export const productToSave = (draft, { join = PRODUCT_FORM_JOIN, limits = { photos: 12, options: 6, combinations: 300 } } = {}) => {
+    const name = String(draft.name ?? '').replace(/\s+/g, ' ').trim();
+    if (!name) return { error: 'Give the product a name.' };
+    if (name.length > 120) return { error: 'A product’s name can be up to 120 letters.' };
+    const price = String(draft.price ?? '').trim();
+    if (!readsAsAPrice(price)) return { error: `Give ${name} a price, like ₦4,000.` };
+    const sku = String(draft.sku ?? '').trim();
+    if (sku && !/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(sku)) return { error: 'An SKU uses letters, numbers and dashes, like CWA-1010.' };
+    const photos = (draft.photos ?? []).filter(Boolean);
+    if (photos.length > limits.photos) return { error: `A product can have up to ${limits.photos} photos.` };
+    const options = [];
+    for (const option of draft.options ?? []) {
+        const values = [...new Set((option.values ?? []).map((value) => String(value).trim()).filter(Boolean))];
+        const optionName = String(option.name ?? '').trim();
+        if (!values.length && !optionName) continue;
+        if (!optionName) return { error: 'Give each option a name, like Size or Colour.' };
+        if (!values.length) return { error: `Add a choice to ${optionName}, like Small.` };
+        if (values.some((value) => value.includes('·') || /[<>]/.test(value))) return { error: `A choice of ${optionName} cannot have ·, < or > in it.` };
+        options.push({ name: optionName, hint: String(option.hint ?? '').trim(), values });
+    }
+    if (options.length > limits.options) return { error: `A product can have up to ${limits.options} options.` };
+    const combinations = combinationsOf(options, join);
+    if (combinations.length > limits.combinations) return { error: `That makes ${combinations.length} choices; a product can have up to ${limits.combinations}.` };
+    const prices = {};
+    for (const combination of combinations) {
+        const set = draft.prices?.[combination] ?? {};
+        const own = String(set.price ?? '').trim();
+        const code = String(set.sku ?? '').trim();
+        if (own && !readsAsAPrice(own)) return { error: `The price of ${combination} needs a number, like ₦4,000.` };
+        if (code && !/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(code)) return { error: `The SKU of ${combination} uses letters, numbers and dashes.` };
+        if ((own && own !== price) || code) prices[combination] = { price: own === price ? '' : own, sku: code };
+    }
+
+    return { record: { name, price, sku, desc: String(draft.desc ?? '').replace(/\r\n/g, '\n').trim(), photos, options, prices } };
+};
+
+/** Where a photo is shown from: an upload as it is, a design's own photo ("assets/images/wax.jpg") from `photoBase`. */
+export const photoShown = (src, photoBase = '') => (/^(https?:|\/|data:)/.test(String(src)) ? String(src) : `${photoBase}${src}`);
+
+/** Moving one of a list: the copy with the item at `from` now at `to`. */
+export const moved = (list, from, to) => {
+    const copy = [...list];
+    if (to < 0 || to >= copy.length || from === to) return copy;
+    const [item] = copy.splice(from, 1);
+    copy.splice(to, 0, item);
+
+    return copy;
+};
+
+/**
+ * The form, drawn into `container`. Answers { isChanged(), saveNow() }.
+ *
+ * collections = [{ id, title, productsKey, has: [ids] }]   the shop's collections a product can be in
+ * featured    = { key, has: [ids], title } | null          the home page's row of products
+ * remove      = async () => void | null                     deletes the product (the host's way); null where it cannot be
+ */
+export const renderProductForm = ({
+    container, product, collections = [], featured = null, save, upload = null, ask = null, done = () => {}, notify = () => {},
+    remove = null, join = PRODUCT_FORM_JOIN, limits = { photos: 12, options: 6, combinations: 300 }, photoBase = '', doc = document,
+}) => {
+    const start = product.record ?? {};
+    const draft = {
+        name: start.name ?? '', price: start.price ?? '', sku: start.sku ?? '', desc: start.desc ?? '',
+        photos: [...(start.photos ?? [])],
+        options: (start.options ?? []).map((option) => ({ name: option.name, hint: option.hint ?? '', values: [...option.values] })),
+        prices: JSON.parse(JSON.stringify(start.prices ?? {})),
+    };
+    const ticked = new Set(collections.filter((collection) => (collection.has ?? []).includes(product.id)).map((collection) => collection.id));
+    let onHome = Boolean(featured?.has?.includes(product.id));
+    const before = JSON.stringify({ draft, ticked: [...ticked].sort(), onHome });
+    const now = () => JSON.stringify({ draft, ticked: [...ticked].sort(), onHome });
+    const isChanged = () => now() !== before;
+
+    const el = (tag, className, text) => {
+        const node = doc.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+    };
+    const button = (className, text, label) => {
+        const node = el('button', className, text);
+        node.type = 'button';
+        if (label) node.setAttribute('aria-label', label);
+        return node;
+    };
+    let fieldCount = 0;
+    const field = (label, control, hint) => {
+        const wrap = el('div', 'le-field');
+        const tag = el('label', 'le-label', label);
+        control.id = `le-product-${product.id}-${fieldCount += 1}`;
+        tag.htmlFor = control.id;
+        wrap.append(tag, control);
+        if (hint) wrap.append(el('p', 'le-hint', hint));
+        return wrap;
+    };
+    const text = (value, onInput, { placeholder = '', kind = 'text', label = '' } = {}) => {
+        const box = el(kind === 'area' ? 'textarea' : 'input', 'le-input');
+        if (kind !== 'area') box.type = 'text';
+        else box.rows = 5;
+        box.value = value ?? '';
+        if (placeholder) box.placeholder = placeholder;
+        if (label) box.setAttribute('aria-label', label);
+        box.addEventListener('input', () => onInput(box.value));
+        return box;
+    };
+    const section = (title, hint, name) => {
+        const box = el('section', `le-product-part le-product-part-${name}`);
+        box.append(el('h3', 'le-shop-heading', title));
+        if (hint) box.append(el('p', 'le-hint', hint));
+        return box;
+    };
+
+    container.replaceChildren();
+    const form = el('div', 'le-product-form');
+    form.dataset.product = product.id;
+    const said = el('p', 'le-hint le-hint--warn le-product-error');
+    said.setAttribute('role', 'alert');
+    said.hidden = true;
+
+    /* ---------------- Photos ---------------- */
+    const photosPart = section('Photos', 'The first is on its cards. Its page shows them all, in this order.', 'photos');
+    const grid = el('ul', 'le-product-photos');
+    const drawPhotos = () => {
+        grid.replaceChildren();
+        draft.photos.forEach((src, n) => {
+            const li = el('li', 'le-product-photo');
+            const img = el('img');
+            img.src = photoShown(src, photoBase);
+            img.alt = n === 0 ? `${draft.name || 'Product'}, first photo` : `${draft.name || 'Product'}, photo ${n + 1}`;
+            li.append(img);
+            if (n === 0) li.append(el('span', 'le-product-photo-first', 'On cards'));
+            const tools = el('div', 'le-product-photo-tools');
+            const earlier = button('le-chip-btn le-product-photo-earlier', '←', `Move photo ${n + 1} earlier`);
+            earlier.disabled = n === 0;
+            earlier.addEventListener('click', () => { draft.photos = moved(draft.photos, n, n - 1); drawPhotos(); });
+            const later = button('le-chip-btn le-product-photo-later', '→', `Move photo ${n + 1} later`);
+            later.disabled = n === draft.photos.length - 1;
+            later.addEventListener('click', () => { draft.photos = moved(draft.photos, n, n + 1); drawPhotos(); });
+            const replace = button('le-chip-btn le-product-photo-replace', 'Replace', `Replace photo ${n + 1}`);
+            replace.addEventListener('click', () => choose((url) => { draft.photos[n] = url; drawPhotos(); }));
+            const gone = button('le-chip-btn le-product-photo-remove', '×', `Delete photo ${n + 1}`);
+            gone.addEventListener('click', () => { draft.photos.splice(n, 1); drawPhotos(); });
+            tools.append(earlier, later, replace, gone);
+            li.append(tools);
+            grid.append(li);
+        });
+        if (!draft.photos.length) grid.append(el('li', 'le-hint le-product-no-photo', 'No photos yet. Its cards show a plain square until you add one.'));
+        add.hidden = !upload || draft.photos.length >= limits.photos;
+        full.hidden = draft.photos.length < limits.photos;
+    };
+    // one hidden picker: Add and Replace both choose a file, uploaded at once, kept when Save product is pressed
+    const picker = el('input');
+    picker.type = 'file';
+    picker.accept = 'image/*';
+    picker.hidden = true;
+    let chosen = null;
+    picker.addEventListener('change', async () => {
+        const file = picker.files?.[0];
+        picker.value = '';
+        if (!file || !chosen) return;
+        const then = chosen;
+        chosen = null;
+        working.hidden = false;
+        try {
+            then(await upload(file));
+        } catch (error) {
+            notify(error?.message ?? 'That photo could not be uploaded. Try again.');
+        } finally {
+            working.hidden = true;
+        }
+    });
+    const choose = (then) => {
+        if (!upload) return;
+        chosen = then;
+        picker.click();
+    };
+    const add = button('le-btn-outline le-wide le-product-photo-add', '+ Add a photo');
+    add.addEventListener('click', () => choose((url) => { draft.photos.push(url); drawPhotos(); }));
+    const full = el('p', 'le-hint', `That is the most photos a product can have (${limits.photos}). Delete one to add another.`);
+    const working = el('p', 'le-hint le-product-uploading', 'Uploading the photo…');
+    working.setAttribute('role', 'status');
+    working.hidden = true;
+    photosPart.append(grid, add, full, working, picker);
+
+    /* ---------------- Its words ---------------- */
+    const wordsPart = section('Name and price', null, 'words');
+    const priceBox = text(draft.price, (value) => { draft.price = value; drawPrices(); }, { placeholder: '₦15,000' });
+    wordsPart.append(
+        field('Name', text(draft.name, (value) => { draft.name = value; })),
+        field('Price', priceBox, 'As shoppers see it, with the currency: ₦15,000.'),
+        field('SKU (optional)', text(draft.sku, (value) => { draft.sku = value; }, { placeholder: 'CWA-1010' }), 'Your own code for it, on orders. Letters, numbers and dashes.'),
+        field('Description', text(draft.desc, (value) => { draft.desc = value; }, { kind: 'area' }), 'What it is, what it is for and why customers will like it. A new line starts a new line on its page.'),
+    );
+
+    /* ---------------- Options ---------------- */
+    const optionsPart = section('Options', product.priced === false
+        ? 'Choices like colour or size. This design shows one price for every choice.'
+        : 'Choices like size or colour, each with its own price if it costs more or less.', 'options');
+    const optionsList = el('div', 'le-product-options-list');
+    const addOption = button('le-btn-outline le-wide le-product-option-add', '+ Add an option, like Size');
+    addOption.addEventListener('click', () => {
+        draft.options.push({ name: '', hint: '', values: [] });
+        drawOptions();
+        optionsList.querySelector('.le-product-option:last-child input')?.focus();
+    });
+    const pricesPart = el('div', 'le-product-prices');
+    const drawOptions = () => {
+        optionsList.replaceChildren();
+        draft.options.forEach((option, n) => {
+            const box = el('fieldset', 'le-product-option');
+            box.append(el('legend', 'le-label', `Option ${n + 1}`));
+            box.append(field('Name', text(option.name, (value) => { option.name = value; drawPrices(); }, { placeholder: n === 0 ? 'Size' : 'Colour' })));
+            const chips = el('ul', 'le-product-values');
+            const drawValues = () => {
+                chips.replaceChildren();
+                option.values.forEach((value, v) => {
+                    const chip = el('li', 'le-product-value');
+                    chip.append(el('span', null, value));
+                    const gone = button('le-chip-x', '×', `Delete ${value}`);
+                    gone.addEventListener('click', () => { option.values.splice(v, 1); drawValues(); drawPrices(); });
+                    chip.append(gone);
+                    chips.append(chip);
+                });
+            };
+            drawValues();
+            const typed = text('', () => {}, { placeholder: n === 0 ? 'Small, then press Enter' : 'Red, then press Enter', label: `Add a choice to option ${n + 1}` });
+            const addValue = button('le-chip-btn le-product-value-add', 'Add', `Add the choice to option ${n + 1}`);
+            const take = () => {
+                // several at once, as typed or pasted: "S, M, L"
+                const values = typed.value.split(',').map((value) => value.trim()).filter(Boolean);
+                for (const value of values) if (!option.values.includes(value)) option.values.push(value);
+                typed.value = '';
+                drawValues();
+                drawPrices();
+                typed.focus();
+            };
+            typed.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); take(); } });
+            addValue.addEventListener('click', take);
+            const adding = el('div', 'le-row le-product-value-new');
+            adding.append(typed, addValue);
+            box.append(el('p', 'le-label', 'Choices'), chips, adding);
+            box.append(field('Help line (optional)', text(option.hint, (value) => { option.hint = value; }, { placeholder: 'How to choose a size' })));
+            const gone = button('le-link-btn le-product-option-remove', `Delete this option`);
+            gone.addEventListener('click', () => { draft.options.splice(n, 1); drawOptions(); });
+            box.append(gone);
+            optionsList.append(box);
+        });
+        addOption.hidden = draft.options.length >= limits.options;
+        drawPrices();
+    };
+    const drawPrices = () => {
+        pricesPart.replaceChildren();
+        if (product.priced === false) return;
+        const options = draft.options.filter((option) => option.values.length);
+        if (!options.length) return;
+        const combinations = combinationsOf(options, join);
+        pricesPart.append(el('h4', 'le-label', 'Price of each choice'));
+        if (combinations.length > limits.combinations) {
+            pricesPart.append(el('p', 'le-hint le-hint--warn', `That makes ${combinations.length} choices; a product can have up to ${limits.combinations}.`));
+            return;
+        }
+        pricesPart.append(el('p', 'le-hint', `Leave a price empty to sell it at ${draft.price || 'the product’s price'}.`));
+        const groups = options.length > 1 ? options[0].values : [null];
+        for (const group of groups) {
+            const mine = group === null ? combinations : combinations.filter((combination) => combination.startsWith(`${group}${join}`));
+            const table = el('table', 'le-product-price-table');
+            if (group !== null) {
+                const head = el('div', 'le-row le-product-price-group');
+                head.append(el('strong', null, group));
+                const every = text('', () => {}, { placeholder: draft.price || '₦', label: `A price for every ${group}` });
+                every.classList.add('le-product-price-every');
+                const set = button('le-chip-btn', `Set every ${group} to this`);
+                set.addEventListener('click', () => {
+                    for (const combination of mine) draft.prices[combination] = { price: every.value.trim(), sku: draft.prices[combination]?.sku ?? '' };
+                    drawPrices();
+                });
+                head.append(every, set);
+                pricesPart.append(head);
+            }
+            const tbody = el('tbody');
+            for (const combination of mine) {
+                const tr = el('tr', 'le-product-price-row');
+                tr.dataset.choice = combination;
+                tr.append(el('th', null, group === null ? combination : combination.slice(group.length + join.length)));
+                const cost = text(draft.prices[combination]?.price ?? '', (value) => { draft.prices[combination] = { price: value, sku: draft.prices[combination]?.sku ?? '' }; }, { placeholder: draft.price, label: `Price of ${combination}` });
+                const code = text(draft.prices[combination]?.sku ?? '', (value) => { draft.prices[combination] = { price: draft.prices[combination]?.price ?? '', sku: value }; }, { placeholder: 'SKU', label: `SKU of ${combination}` });
+                const a = el('td');
+                a.append(cost);
+                const b = el('td');
+                b.append(code);
+                tr.append(a, b);
+                tbody.append(tr);
+            }
+            table.append(tbody);
+            pricesPart.append(table);
+        }
+    };
+    optionsPart.append(optionsList, addOption, pricesPart);
+
+    /* ---------------- Where it shows ---------------- */
+    const wherePart = section('Where it shows', null, 'where');
+    if (collections.length) {
+        const box = el('fieldset', 'le-product-collections');
+        box.append(el('legend', 'le-label', 'Collections'));
+        for (const collection of collections) {
+            const line = el('label', 'le-check');
+            const tick = el('input');
+            tick.type = 'checkbox';
+            tick.value = collection.id;
+            tick.checked = ticked.has(collection.id);
+            tick.addEventListener('change', () => { if (tick.checked) ticked.add(collection.id); else ticked.delete(collection.id); });
+            line.append(tick, doc.createTextNode(` ${collection.title}`));
+            box.append(line);
+        }
+        wherePart.append(box);
+    }
+    if (featured?.key) {
+        const line = el('label', 'le-check le-product-featured');
+        const tick = el('input');
+        tick.type = 'checkbox';
+        tick.checked = onHome;
+        tick.addEventListener('change', () => { onHome = tick.checked; });
+        line.append(tick, doc.createTextNode(' Show it on your home page'));
+        wherePart.append(line);
+    }
+
+    /* ---------------- Save, delete ---------------- */
+    const foot = el('div', 'le-row le-product-foot');
+    const saveButton = button('le-btn le-product-save', 'Save product');
+    const saveNow = async () => {
+        const answer = productToSave(draft, { join, limits });
+        if (answer.error) {
+            said.textContent = answer.error;
+            said.hidden = false;
+            said.scrollIntoView?.({ block: 'center' });
+
+            return false;
+        }
+        said.hidden = true;
+        saveButton.disabled = true;
+        try {
+            await save(product.key, JSON.stringify(answer.record));
+            for (const collection of collections) {
+                const was = (collection.has ?? []).includes(product.id);
+                if (was === ticked.has(collection.id)) continue;
+                const has = was ? collection.has.filter((id) => id !== product.id) : [...collection.has, product.id];
+                await save(collection.productsKey, JSON.stringify(has));
+                collection.has = has;
+            }
+            if (featured?.key && Boolean(featured.has?.includes(product.id)) !== onHome) {
+                const has = onHome ? [...(featured.has ?? []), product.id] : featured.has.filter((id) => id !== product.id);
+                await save(featured.key, JSON.stringify(has));
+                featured.has = has;
+            }
+            done(`${answer.record.name} is saved: its cards, its page and checkout show it.`);
+
+            return true;
+        } catch (error) {
+            said.textContent = error?.message ?? 'It could not be saved. Try again.';
+            said.hidden = false;
+
+            return false;
+        } finally {
+            saveButton.disabled = false;
+        }
+    };
+    saveButton.addEventListener('click', () => { void saveNow(); });
+    foot.append(saveButton);
+    if (remove) {
+        const gone = button('le-link-btn le-danger le-product-delete', 'Delete product');
+        gone.addEventListener('click', async () => {
+            const name = draft.name || start.name || 'this product';
+            const yes = ask
+                ? await ask({ title: `Delete ${name}?`, subtitle: 'It leaves your shop: its page, its cards and every collection. Undo brings it back.', yes: 'Delete product', no: 'Keep it', danger: true })
+                : (doc.defaultView ?? window).confirm(`Delete ${name}? It leaves your shop: its page, its cards and every collection.`);
+            if (!yes) return;
+            try {
+                await remove();
+            } catch (error) {
+                notify(error?.message ?? 'It could not be deleted. Try again.');
+            }
+        });
+        foot.append(gone);
+    }
+
+    form.append(said, photosPart, wordsPart, optionsPart, wherePart, foot);
+    container.append(form);
+    drawPhotos();
+    drawOptions();
+
+    return { isChanged, saveNow, form };
+};
+
+/**
+ * Every product, as the Products list: its first photo, name and price, each opening its form (`open(product)`), and
+ * + Add a product (`add`, where the host can add one).
+ */
+export const renderProductsList = ({ container, products, open, add = null, alike = [], photoBase = '', doc = document }) => {
+    const el = (tag, className, text) => {
+        const node = doc.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+    };
+    container.replaceChildren();
+    const box = el('div', 'le-products-list');
+    box.append(el('p', 'le-hint', 'Press a product to change its photos, name, price, options and collections.'));
+    for (const ids of alike) {
+        const names = ids.map((id) => products.find((product) => product.id === id)?.record?.name).filter(Boolean);
+        if (names.length) box.append(el('p', 'le-hint le-hint--warn', `“${names[0]}” is in your shop ${ids.length} times. Open each and delete the one you do not want.`));
+    }
+    const ul = el('ul', 'le-shop-list');
+    for (const product of products) {
+        const li = el('li', 'le-shop-row le-products-list-row');
+        const press = el('button', 'le-products-list-open');
+        press.type = 'button';
+        press.dataset.product = product.id;
+        const photo = product.record?.photos?.[0];
+        if (photo) {
+            const img = el('img', 'le-products-list-photo');
+            img.alt = '';
+            img.src = photoShown(photo, photoBase);
+            press.append(img);
+        } else press.append(el('span', 'le-products-list-photo is-empty', ''));
+        press.append(el('span', 'le-shop-name', product.record?.name ?? product.id), el('span', 'le-products-list-price', product.record?.price ?? ''));
+        press.addEventListener('click', () => open(product));
+        li.append(press);
+        ul.append(li);
+    }
+    if (!products.length) ul.append(el('li', 'le-hint', 'No products yet.'));
+    box.append(ul);
+    if (add) {
+        const more = el('button', 'le-btn-outline le-wide le-products-list-add', '+ Add a product');
+        more.type = 'button';
+        more.addEventListener('click', () => add());
+        box.append(more);
+    }
+    container.append(box);
+};
