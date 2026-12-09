@@ -28,7 +28,7 @@ describe('the shop in one place', () => {
 
         expect(container.textContent).toContain('Your products (1)');
         expect(container.querySelector('.le-shop-product .le-shop-name').textContent).toBe('After Rain');
-        expect(container.querySelector('a[href="/edit/products/after-rain"]').textContent).toBe('Edit');
+        expect(container.querySelector('a[href="/edit/products/after-rain"]').getAttribute('aria-label')).toBe('Edit After Rain');
         expect(container.textContent).toContain("Needs the shop's WhatsApp number.");
     });
 
@@ -199,7 +199,7 @@ describe('the shop in one place', () => {
             save: async (key, value) => saved.push([key, value]),
             done: () => {},
         });
-        expect(container.querySelector('a[href="/e/products/kit"]').textContent).toBe('Edit');
+        expect(container.querySelector('a[href="/e/products/kit"]').getAttribute('aria-label')).toMatch(/^Edit /);
         container.querySelector('.le-shop-remove').click();
         await new Promise((r) => setTimeout(r, 0));
         expect(saved).toEqual([['c', '[]'], ['p:shop', JSON.stringify(['wax'])]]);

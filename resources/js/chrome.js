@@ -1101,6 +1101,22 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-shop-row { display: grid; gap: 2px; font-size: 13px; color: var(--le-body); }
 .le-shop-category { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--le-line); }
 .le-shop-category:last-child { border-bottom: 0; }
+.le-shop-category.le-category-card { display: block; }
+.le-shop-product > .le-shop-name { flex: 1 1 0; min-width: 0; }
+.le-shop-product > .le-shop-unlisted { flex-basis: 100%; }
+.le-category-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.le-category-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-top: 4px; }
+.le-category-title .le-shop-count { font-size: 13px; }
+.le-category-icons { display: inline-flex; gap: 2px; flex: none; }
+.le-category-head .le-category-name { flex: 1 1 0; min-width: 0; width: 0; padding: 8px 12px; }
+.le-category-head .le-shop-actions { flex: none; flex-basis: auto; flex-wrap: nowrap; align-items: center; gap: 4px 12px; }
+.le-category-rename-save { padding: 7px 14px; }
+.le-category-actions { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; }
+.le-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--le-ink); cursor: pointer; flex: none; }
+.le-icon-btn:hover { background: rgba(0,0,0,.06); }
+.le-icon-btn:focus-visible { outline: 2px solid var(--le-ink); outline-offset: 1px; }
+.le-icon-btn--danger { color: var(--le-danger); }
+.le-icon-btn--danger:hover { background: rgba(192,57,43,.1); }
 .le-new-category-btn { margin-top: 4px; }
 .le-new-category { display: grid; gap: 14px; }
 .le-category-starts { margin: 0; }
@@ -1113,6 +1129,8 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-shop-download-file { margin: 0; overflow-wrap: anywhere; }
 .le-shop-section .le-link-btn { padding: 6px 2px; color: var(--le-ink); font-size: 13px; font-weight: 600; text-decoration: none; justify-self: start; }
 .le-shop-section .le-link-btn:hover { text-decoration: underline; }
+/* a link that deletes reads as one: red, as the bin is */
+.le-link-btn.le-danger, .le-shop-section .le-link-btn.le-danger { color: var(--le-danger); }
 .le-shop-section .le-shop-remove { color: #A1260D; }
 .le-shop-choice { display: grid; gap: 10px; margin: 0; padding: 12px; border: 1px solid var(--le-line); border-radius: 10px; }
 .le-shop-choice legend { padding: 0 4px; }

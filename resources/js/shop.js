@@ -167,7 +167,7 @@ const kindOf = (field) => {
  */
 export const renderShopPanel = ({
     container, config, save, done, notify = () => {}, doc = document,
-    categories = [], newCategory = null, renameCategory = null, deleteCategory = null, startEmpty = null, categoryProducts = null, importProducts = null, undoImport = null,
+    categories = [], newCategory = null, renameCategory = null, deleteCategory = null, startEmpty = null, deleteListed = null, categoryProducts = null, importProducts = null, undoImport = null,
     catalogue = null, upload = null, taken = [], flashSale = null, ask = null, products = null, knownSkus = async () => [],
     attachFile = null, productAdded = null, openProduct = null,
 }) => {
@@ -181,6 +181,26 @@ export const renderShopPanel = ({
         const node = el('button', className, text);
         node.type = 'button';
         if (label) node.setAttribute('aria-label', label);
+        return node;
+    };
+    /*
+     * An action said by its icon, its name on hover and for screen readers: a pencil to rename, a red bin to delete
+     * (owner, 9 Dec 2026: "delete should be red icon and rename pencil"; Delete as a word wrapped out of sight).
+     */
+    const ICON_PATHS = {
+        pencil: ['M12 20h9', 'M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z'],
+        bin: ['M3 6h18', 'M8 6V4h8v2', 'M19 6l-1 14H6L5 6', 'M10 11v6', 'M14 11v6'],
+    };
+    const iconButton = (className, icon, label, node = button(`le-icon-btn ${className}`, undefined, label)) => {
+        node.title = label;
+        const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        for (const [name, value] of Object.entries({ viewBox: '0 0 24 24', width: '18', height: '18', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) svg.setAttribute(name, value);
+        for (const d of ICON_PATHS[icon]) {
+            const path = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
+            path.setAttribute('d', d);
+            svg.append(path);
+        }
+        node.append(svg);
         return node;
     };
     const section = (title, hint, name) => {
@@ -227,7 +247,7 @@ export const renderShopPanel = ({
     if (designed.length || own.length || catalogue || importProducts) {
         const total = designed.length + own.length;
         const part = section(`Your products (${total})`, openProduct
-            ? 'What your shop sells. Edit opens a product: its photos, name, price, options and collections, in one place.'
+            ? 'What your shop sells. The pencil opens a product: its photos, name, price, options and collections, in one place. The bin deletes it.'
             : 'What your shop sells. Edit opens the page a product is on: change its name, price, photos and description there by clicking them.', 'products');
         // the grid reads one product per page: a product sold as a card on a shared page (`shown`) is edited there
         if (products && (designed.some((product) => product.href) || own.length)) {
@@ -243,19 +263,28 @@ export const renderShopPanel = ({
             li.append(el('span', 'le-shop-name', name));
             // its form (shops step 3): every part of a product in one place; a gift card is still edited on its page
             if (openProduct && id) {
-                const edit = button('le-link-btn le-shop-edit', 'Edit', `Edit ${name}`);
+                const edit = iconButton('le-shop-edit', 'pencil', `Edit ${name}`);
                 edit.addEventListener('click', () => openProduct(id));
                 li.append(edit);
             } else if (href) {
-                const edit = el('a', 'le-link-btn le-shop-edit', 'Edit');
-                edit.href = href;
-                edit.setAttribute('aria-label', `Edit ${name}`);
-                li.append(edit);
+                const link = el('a', 'le-icon-btn le-shop-edit');
+                link.href = href;
+                link.setAttribute('aria-label', `Edit ${name}`);
+                li.append(iconButton('', 'pencil', `Edit ${name}`, link));
             }
-            li.append(...extra);
+            // the pencil and the bin together at the end of the row; a note under it
+            const notes = extra.filter((one) => one.tagName === 'P');
+            li.append(...extra.filter((one) => one.tagName !== 'P'), ...notes);
             ul.append(li);
         };
-        for (const product of designed) row(product.name, product.href ?? product.shown, product.download ? [downloadFile(product)] : [], product.id);
+        // a product of the design's (a sample, a gift card) is deleted here too, as its form's Delete product does
+        const binFor = (product) => {
+            if (!deleteListed) return [];
+            const bin = iconButton('le-icon-btn--danger le-shop-delete-listed', 'bin', `Delete ${product.name}`);
+            bin.addEventListener('click', () => deleteListed(product));
+            return [bin];
+        };
+        for (const product of designed) row(product.name, product.href ?? product.shown, [...(product.download ? [downloadFile(product)] : []), ...binFor(product)], product.id);
         /*
          * A product of the owner's own in no collection is on no shop page: counted here, shown nowhere (a car wash's
          * "Your products (11)" beside a shop page of 7; products added before 0.23.39 went into no collection). Said on
@@ -281,7 +310,7 @@ export const renderShopPanel = ({
             part.append(note);
         }
         for (const product of own) {
-            const remove = button('le-link-btn le-shop-remove', 'Remove', `Remove ${product.name} from your shop`);
+            const remove = iconButton('le-icon-btn--danger le-shop-remove', 'bin', `Remove ${product.name} from your shop`);
             remove.addEventListener('click', () => removeProduct(product));
             const extra = [remove];
             if (mainShop && inNone(product)) {
@@ -336,11 +365,23 @@ export const renderShopPanel = ({
         groups = section('Collections', 'Groups of products, each a page your customers can open. Choose products picks which products a collection shows; nothing is deleted.', 'categories');
         const rows = el('ul', 'le-shop-list le-shop-categories');
         for (const category of categories) {
-            const li = el('li', 'le-shop-row le-shop-category');
+            /*
+             * One card each (owner, 9 Dec 2026: "make the best UI/UX out of it"): the name, its count under it, and a
+             * pencil and a red bin beside the name, never wrapped away; what you do with it on a line of its own below.
+             * The shop's own collection says why it has neither: it is the shop page.
+             */
+            const theShop = category === mainShopCollection(categories);
+            const li = el('li', 'le-shop-row le-shop-category le-category-card');
+            const head = el('div', 'le-category-head');
+            const titled = el('div', 'le-category-title');
             const name = el('span', 'le-shop-name', category.title);
-            const counted = Array.isArray(category.has) ? el('span', 'le-hint le-shop-count', `${category.has.length} ${category.has.length === 1 ? 'product' : 'products'}`) : null;
-            li.append(name, ...(counted ? [counted] : []));
-            const actions = el('span', 'le-shop-actions');
+            const many = Array.isArray(category.has) ? `${category.has.length} ${category.has.length === 1 ? 'product' : 'products'}` : '';
+            const said = [many, theShop ? 'your shop page' : ''].filter(Boolean).join(' · ');
+            titled.append(name, ...(said ? [el('span', 'le-hint le-shop-count', said)] : []));
+            const icons = el('span', 'le-category-icons');
+            head.append(titled, icons);
+            li.append(head);
+            const actions = el('span', 'le-shop-actions le-category-actions');
             if (categoryProducts && category.productsKey && Array.isArray(category.has)) {
                 const choose = button('le-link-btn le-category-products', 'Choose products', `Choose the products in ${category.title}`);
                 choose.addEventListener('click', () => categoryProducts(category));
@@ -357,18 +398,17 @@ export const renderShopPanel = ({
             actions.append(open);
             // Rename and Delete where it is listed (owner, 9 Dec 2026: "can i delete collections now?"); never the
             // shop's own collection, which is the shop page and every product
-            const theShop = category === mainShopCollection(categories);
             if (renameCategory && !theShop) {
-                const rename = button('le-link-btn le-category-rename', 'Rename', `Rename ${category.title}`);
+                const rename = iconButton('le-category-rename', 'pencil', `Rename ${category.title}`);
                 rename.addEventListener('click', () => {
                     const input = el('input', 'le-input le-category-name');
                     input.value = category.title;
                     input.maxLength = 120;
                     input.setAttribute('aria-label', `New name for ${category.title}`);
-                    const keep = button('le-link-btn le-category-rename-save', 'Save');
+                    const keep = button('le-btn le-category-rename-save', 'Save');
                     const cancel = button('le-link-btn', 'Cancel');
-                    const shownBefore = [...li.childNodes];
-                    const back = () => li.replaceChildren(...shownBefore);
+                    const shownBefore = [...head.childNodes];
+                    const back = () => head.replaceChildren(...shownBefore);
                     keep.addEventListener('click', async () => {
                         const title = input.value.trim();
                         if (!title) { notify('Give the collection a name.'); input.focus(); return; }
@@ -387,16 +427,16 @@ export const renderShopPanel = ({
                     input.addEventListener('keydown', (event) => { if (event.key === 'Enter') keep.click(); if (event.key === 'Escape') cancel.click(); });
                     const row = el('span', 'le-shop-actions');
                     row.append(keep, cancel);
-                    li.replaceChildren(input, row);
+                    head.replaceChildren(input, row);
                     input.focus();
                     input.select();
                 });
-                actions.append(rename);
+                icons.append(rename);
             }
             if (deleteCategory && !theShop) {
-                const remove = button('le-link-btn le-danger le-category-delete', 'Delete', `Delete ${category.title}`);
+                const remove = iconButton('le-icon-btn--danger le-category-delete', 'bin', `Delete ${category.title}`);
                 remove.addEventListener('click', () => deleteCategory(category));
-                actions.append(remove);
+                icons.append(remove);
             }
             li.append(actions);
             rows.append(li);

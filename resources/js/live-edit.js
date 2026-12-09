@@ -1784,6 +1784,20 @@ const bootLiveEdit = () => {
             renameCategory: window.liveEditPages ? (category, title) => renameCollection(category, title, { back: 'Shop' }) : null,
             deleteCategory: window.liveEditPages ? (category) => askToDeleteCollection(category, { back: 'Shop' }) : null,
             startEmpty: window.liveEditPages ? () => askToStartWithAnEmptyShop() : null,
+            deleteListed: window.liveEditPages ? async (product) => {
+                const name = product.name || 'this product';
+                if (!await askTo({ title: `Delete “${name}”?`, subtitle: 'It leaves your shop: its page, its cards and every collection. Nothing changes on your live website until you publish.', yes: 'Delete product', no: 'Keep it' })) return;
+                try {
+                    await deleteProduct(product);
+                } catch (error) {
+                    notify(error.message);
+
+                    return;
+                }
+                sessionStorage.setItem('tb_editing', '1');
+                try { sessionStorage.setItem('le-open-tab', 'Shop'); } catch { /* a convenience */ }
+                reloadWithToast(`${name} is deleted from your shop.`);
+            } : null,
             categoryProducts: window.liveEditPages && window.liveEditShop?.products?.length ? openCategoryProducts : null,
             importProducts: window.liveEditPages?.catalogue ? openImport : null,
             undoImport: window.liveEditPages?.catalogue && (() => { try { return sessionStorage.getItem(UNDO_KEY); } catch { return null; } })() ? undoImport : null,
