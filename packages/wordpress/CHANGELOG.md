@@ -1,5 +1,13 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.62 (9 Dec 2026)
+
+- Saving, adding or deleting a product no longer flashes the page: it fades across to the page drawn again, at the
+  same place, with Your products or the Shop tab still open where you were. (Browsers without page fades reload as
+  before, keeping your place.)
+- Changes and History say a product's change in words ("Product: Car wash", "Price 3500" to "Price 4000") rather
+  than printing what is stored. The SEO tab's fields are named (Page title, Search description) rather than "Text".
+
 ## 0.23.61 (9 Dec 2026)
 
 - A product's sizes and their prices are typed in one list in its form: a row for each size, with its name and its
