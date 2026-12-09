@@ -1,5 +1,11 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.63 (9 Dec 2026)
+
+- Each collection in the Shop tab has Rename and Delete (never the shop's own collection). Delete asks first: keep its
+  products in your shop, or delete them too; a product also in another collection always stays. The Shop tab is open
+  again after.
+
 ## 0.23.62 (9 Dec 2026)
 
 - Saving, adding or deleting a product no longer flashes the page: it fades across to the page drawn again, at the
