@@ -1,5 +1,12 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.64 (9 Dec 2026)
+
+- "Start with an empty shop" in the Shop tab deletes every product and collection in one go, the samples too, so you
+  can add your own from nothing. It asks first, says what goes, and keeps your shop page, empty and ready.
+- The Publish review says the shop's lists by name ("Products in “Car care shop”", "Your products") and names the
+  deleted pages, rather than "Text: A list of 0 items" or an address.
+
 ## 0.23.63 (9 Dec 2026)
 
 - Each collection in the Shop tab has Rename and Delete (never the shop's own collection). Delete asks first: keep its
