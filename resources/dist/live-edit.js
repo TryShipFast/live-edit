@@ -1383,14 +1383,16 @@ select.le-input {
 /* ---- toast ---- */
 .le-toast {
   position: fixed; bottom: 86px; left: 50%; transform: translateX(-50%);
-  z-index: 2147483002; border-radius: 999px; background: var(--le-ink); color: #fff;
+  /* above an open dialog's scrim (2147483620): a refusal from New collection was drawn behind it, so never seen
+     ("users don't get the response as toasts", owner, 10 Dec 2026) */
+  z-index: 2147483640; border-radius: 999px; background: var(--le-ink); color: #fff;
   padding: 10px 20px; font-size: 13px; font-weight: 600;
   box-shadow: var(--le-shadow); transition: opacity .5s ease;
   /* words only: a press goes to what is under it (on a phone a "Saved" sat over the site's lifted Book bar) */
   pointer-events: none;
 }
 /* above the Ask AI box, never under it ("\u2026 is added" sat half behind it, first-time owner walk on Oxbow Hem, 4 Dec 2026) */
-.le-ask-dock:not([hidden]) ~ .le-toast { bottom: 150px; z-index: 2147483550; }
+.le-ask-dock:not([hidden]) ~ .le-toast { bottom: 150px; z-index: 2147483640; }
 @media (max-width: 600px) { .le-ask-dock:not([hidden]) ~ .le-toast { bottom: 140px; } }
 
 /* ---- modals ----------------------------------------------------------

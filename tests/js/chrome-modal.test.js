@@ -93,3 +93,30 @@ describe('a dialog over the page', () => {
         expect(ui.shadow.querySelector('.le-modal-sub').hidden).toBe(true);
     });
 });
+
+/*
+ * A refusal from inside a dialog is said over it. The New collection dialog's "You have used the 1 added page your
+ * Free plan includes" was drawn behind the dialog's darkened page, so the owner saw nothing happen (10 Dec 2026).
+ */
+describe('a toast while a dialog is open', () => {
+    const zIndexOf = (css, selector) => {
+        const rule = css.match(new RegExp(`(^|\\n)${selector.replace('.', '\\.')} \\{([^}]*)\\}`));
+
+        return Number(rule?.[2].match(/z-index:\s*(\d+)/)?.[1]);
+    };
+
+    it('is drawn above the dialog and its darkened page', () => {
+        const ui = chrome();
+        ui.modal({ title: 'New collection' });
+        ui.toast('You have used the 1 added page your Free plan includes.');
+
+        const css = [...ui.shadow.querySelectorAll('style')].map((style) => style.textContent).join('\n');
+        const toast = zIndexOf(css, '.le-toast');
+
+        expect(ui.shadow.querySelector('.le-toast')?.textContent).toContain('Free plan');
+        expect(toast).toBeGreaterThan(zIndexOf(css, '.le-scrim'));
+        expect(toast).toBeGreaterThan(zIndexOf(css, '.le-modal') || 0);
+        // and with the Ask AI box open as well
+        expect(Number(css.match(/\.le-ask-dock:not\(\[hidden\]\) ~ \.le-toast \{[^}]*z-index:\s*(\d+)/)?.[1])).toBeGreaterThan(zIndexOf(css, '.le-scrim'));
+    });
+});
