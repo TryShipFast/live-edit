@@ -1799,6 +1799,9 @@ const bootLiveEdit = () => {
                 reloadWithToast(`${name} is deleted from your shop.`);
             } : null,
             categoryProducts: window.liveEditPages && window.liveEditShop?.products?.length ? openCategoryProducts : null,
+            // a shop of cards with no page each (Ann's Kitchen's dishes): Add a product adds a card (shop.js addCardForm)
+            addCard: (spec) => addACard(spec),
+            cardGroups: () => groupsOfCards(),
             importProducts: window.liveEditPages?.catalogue ? openImport : null,
             undoImport: window.liveEditPages?.catalogue && (() => { try { return sessionStorage.getItem(UNDO_KEY); } catch { return null; } })() ? undoImport : null,
             // Add a product and Remove (the owner's own products), written as Import products writes them.
@@ -5222,6 +5225,60 @@ const bootLiveEdit = () => {
             }
         };
 
+        /*
+         * A shop whose products are cards sold where they stand (their own Add to bag, no page of their own: Ann's
+         * Kitchen's dishes). The Shop tab's Add a product adds one: a copy of the group's first such card, saved as
+         * Duplicate saves it, with the owner's name, price and line on it, last in the group (owner, 10 Dec 2026).
+         * Published, a copy is a product of its own (MarkupScanner::rekeyItem gives it `<product>--<copy id>`).
+         */
+        const soldWhereItStands = (item) => Boolean(item?.dataset?.editItem
+            && item.querySelector('[data-kit-name]') && item.querySelector('[data-kit-price]')
+            && (item.matches('[data-kit-action~="commerce.add-to-bag"]') || item.querySelector('[data-kit-action~="commerce.add-to-bag"]'))
+            && !item.querySelector('[data-kit-action~="commerce.product"]'));
+        const groupsOfCards = () => {
+            const seen = new Set();
+
+            return [...document.querySelectorAll('main [data-edit-list]')]
+                .filter((list) => list.dataset.editListKind !== 'sections' && !list.closest('[data-kit-computed]')
+                    && [...list.children].some(soldWhereItStands))
+                .map((list) => ({ key: list.dataset.editList, label: (list.dataset.editListLabel || list.closest('[data-edit-section-label]')?.dataset.editSectionLabel || 'Products').trim() }))
+                .filter((one) => !seen.has(one.key) && seen.add(one.key));
+        };
+        const keyIn = (node) => {
+            const value = node?.getAttribute('data-edit') ?? '';
+
+            return value.startsWith('setting:') ? value.slice('setting:'.length) : null;
+        };
+        const addACard = async ({ name, price, line = '', group }) => {
+            const list = [...document.querySelectorAll('main [data-edit-list]')].find((one) => one.dataset.editList === group);
+            const items = list ? [...list.children].filter((child) => child.dataset.editItem) : [];
+            const source = items.find(soldWhereItStands);
+            if (!source) throw new Error('That group is not on this page any more. Reload the page and try again.');
+            const most = parseInt(list.dataset.editListMax ?? '', 10);
+            if (Number.isFinite(most) && most > 0 && items.length >= most) throw new Error(`This group holds ${most} at most. Choose another group, or delete one first.`);
+            const { copyOfItem } = await import('./content.js');
+            const id = copyId(source.dataset.editItem);
+            const copy = copyOfItem(source, id);
+            const fieldOf = (selector) => keyIn(copy.querySelector(`${selector}[data-edit]`) ?? copy.querySelector(`${selector} [data-edit]`));
+            const nameKey = fieldOf('[data-kit-name]');
+            const priceKey = fieldOf('[data-kit-price]');
+            if (!nameKey || !priceKey) throw new Error('This shop’s cards cannot be named from here. Click a card on the page and press + Add another.');
+            /*
+             * The card's own line: the field the design calls its description, else the first paragraph of words after
+             * its name (never a label above it: a package's "Promos" took the line on the first try).
+             */
+            const words = [...copy.querySelectorAll('p[data-edit], [data-edit][data-field*="desc"]')].filter((node) => !node.closest('[data-kit-name], [data-kit-price], button, a, [data-kit-variant]')
+                && !node.querySelector('[data-kit-name], [data-kit-price]'));
+            const named = copy.querySelector('[data-kit-name]');
+            const described = words.find((node) => /desc|short|summary|blurb/i.test(`${node.dataset.field ?? ''} ${node.className ?? ''}`));
+            const lineKey = keyIn(described ?? words.find((node) => named && (named.compareDocumentPosition(node) & 4)));
+            await storeTheCopysContent(source, id);
+            await patiently(() => saveSetting(nameKey, name));
+            await patiently(() => saveSetting(priceKey, price));
+            if (lineKey && line) await patiently(() => saveSetting(lineKey, line));
+            await saveListOrder(list, [...items.map((child) => child.dataset.editItem), id]);
+        };
+
         /** A list's order saved as its value (and its partner's, for tabs and their panels). */
         // why the last list change was refused, for Ask AI to say in its own words what the toast said
         let listRefusal = null;
@@ -8180,6 +8237,12 @@ const bootLiveEdit = () => {
         let productFormFrom = null;
         /** Out of the shop: the owner's own product as the Shop tab's Remove does; a design's, its page removed. */
         const deleteProduct = async (product) => {
+            // a card the owner added (a copy, TheShopTheyRun::copiesOf): out of its list, as Delete this item does
+            if (product.copy && product.list && Array.isArray(product.order)) {
+                await saveSetting(product.list, JSON.stringify(product.order.filter((id) => id !== product.item)));
+
+                return;
+            }
             const builder = window.liveEditPages;
             const own = (builder?.catalogue?.items ?? []).find((one) => one.id === product.id);
             if (own) {

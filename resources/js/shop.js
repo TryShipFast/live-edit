@@ -149,6 +149,8 @@ export const mainShopCollection = (categories) => {
  * sample prices (pounds, dollars) are never the example a novice copies (owner, 2 Nov 2026: "any default currency
  * should be Naira"; "remove pounds symbol from the placeholders").
  */
+/** Set when Add a product goes to the page of the shop's cards: the form opens there. */
+export const ADD_CARD_OPEN = 'le-shop-add-card-open';
 const example = (naira) => `₦${naira.toLocaleString('en-NG')}`;
 
 /** Free delivery, the code and its discount are terms; any other priced term is a delivery choice. */
@@ -169,7 +171,7 @@ export const renderShopPanel = ({
     container, config, save, done, notify = () => {}, doc = document,
     categories = [], newCategory = null, renameCategory = null, deleteCategory = null, startEmpty = null, deleteListed = null, categoryProducts = null, importProducts = null, undoImport = null,
     catalogue = null, upload = null, taken = [], flashSale = null, ask = null, products = null, knownSkus = async () => [],
-    attachFile = null, productAdded = null, openProduct = null,
+    attachFile = null, productAdded = null, openProduct = null, addCard = null, cardGroups = () => [],
 }) => {
     const el = (tag, className, text) => {
         const node = doc.createElement(tag);
@@ -281,7 +283,8 @@ export const renderShopPanel = ({
         const binFor = (product) => {
             // one with no page of its own (a dish on Ann's Kitchen's menu) is a card on its page: deleted there, where
             // the pencil goes; here it deleted nothing (novice walk, 10 Dec 2026)
-            if (!deleteListed || !product.href) return [];
+            // a product with its own page, or a card the owner added (a copy, taken out of its list)
+            if (!deleteListed || !(product.href || product.copy)) return [];
             const bin = iconButton('le-icon-btn--danger le-shop-delete-listed', 'bin', `Delete ${product.name}`);
             bin.addEventListener('click', () => deleteListed(product));
             return [bin];
@@ -338,6 +341,51 @@ export const renderShopPanel = ({
             });
             add.setAttribute('aria-expanded', 'false');
             part.append(add, form);
+        } else if (addCard && designed.length) {
+            /*
+             * A shop whose products are cards with no page of their own (Ann's Kitchen's dishes): a product added is a
+             * card like the others, in the group the owner picks (owner, 10 Dec 2026: a novice could only add one by
+             * Duplicate, then Give it its own page). Its groups are the page's lists of such cards; elsewhere, Add
+             * goes to the page that shows them and opens this form there.
+             */
+            const add = button('le-btn-outline le-wide le-shop-add-product le-shop-add-card', '+ Add a product');
+            // the page that shows most of the shop's products (Ann's Kitchen's Menu, not the home page's promos)
+            const counted = new Map();
+            for (const one of designed) if (one.shown) counted.set(one.shown, (counted.get(one.shown) ?? 0) + 1);
+            const where = [...counted.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+            const win = doc.defaultView ?? window;
+            const here = (() => { try { return !where || new URL(where, win.location.href).pathname === win.location.pathname; } catch { return true; } })();
+            const groups = here ? cardGroups() : [];
+            const form = groups.length ? addCardForm(groups) : null;
+            if (form) form.hidden = true;
+            add.setAttribute('aria-expanded', 'false');
+            add.addEventListener('click', () => {
+                if (!form) {
+                    if (!where) return notify('Open the page that shows your products, then press Add a product again.');
+                    try {
+                        (doc.defaultView ?? window).sessionStorage.setItem('le-open-tab', 'Shop');
+                        (doc.defaultView ?? window).sessionStorage.setItem(ADD_CARD_OPEN, '1');
+                    } catch { /* the form opens with one more press */ }
+                    (doc.defaultView ?? window).location.assign(where);
+
+                    return;
+                }
+                form.hidden = !form.hidden;
+                add.setAttribute('aria-expanded', String(!form.hidden));
+                if (!form.hidden) form.querySelector('input')?.focus();
+            });
+            part.append(add, ...(form ? [form] : []));
+            if (form) {
+                let asked = false;
+                try {
+                    asked = (doc.defaultView ?? window).sessionStorage.getItem(ADD_CARD_OPEN) === '1';
+                    (doc.defaultView ?? window).sessionStorage.removeItem(ADD_CARD_OPEN);
+                } catch { /* not asked */ }
+                if (asked) {
+                    form.hidden = false;
+                    add.setAttribute('aria-expanded', 'true');
+                }
+            }
         } else if (designed.length) {
             part.append(el('p', 'le-hint', 'To add a product, open your shop page, click a product card, press Duplicate, then Give it its own page on the copy.'));
         }
@@ -1105,6 +1153,64 @@ export const renderShopPanel = ({
             go.textContent = 'Adding…';
             try {
                 await addProduct({ name: name.value, price: price.value, sku: sku.value.trim(), collections: chosen, photo, fromForm: true });
+            } catch (error) {
+                notify(error.message);
+                go.disabled = false;
+                go.textContent = 'Add this product';
+            }
+        });
+
+        return form;
+    }
+
+    /* Add a product to a shop of cards: its name, price and a line about it, in one of the page's groups of cards. */
+    function addCardForm(groups) {
+        const form = el('form', 'le-shop-new-product le-shop-new-card');
+        form.noValidate = true;
+        const labelled = (box, words, hint) => {
+            const wrap = el('div', 'le-field');
+            const tag = el('label', 'le-label', words);
+            tag.htmlFor = box.id;
+            wrap.append(tag, box);
+            if (hint) wrap.append(el('p', 'le-hint', hint));
+            return wrap;
+        };
+        const name = el('input', 'le-input');
+        const price = el('input', 'le-input');
+        const line = el('input', 'le-input');
+        name.id = 'le-shop-card-name';
+        price.id = 'le-shop-card-price';
+        line.id = 'le-shop-card-line';
+        name.type = price.type = line.type = 'text';
+        name.placeholder = designed[0]?.name ? `For example: ${designed[0].name}` : 'Product name';
+        price.placeholder = example(15000);
+        line.maxLength = 200;
+        const group = el('select', 'le-input le-shop-card-group');
+        group.id = 'le-shop-card-group';
+        for (const one of groups) {
+            const option = el('option', null, one.label);
+            option.value = one.key;
+            group.append(option);
+        }
+        form.append(labelled(name, 'Product name'), labelled(price, 'Price', `With its figure, as customers read it: ${example(15000)}.`),
+            labelled(line, 'A line about it (optional)', 'What customers read under its name.'));
+        if (groups.length > 1) form.append(labelled(group, 'Show it in', 'The group on this page it is listed in.'));
+        const go = el('button', 'le-btn le-shop-new-go', 'Add this product');
+        go.type = 'submit';
+        form.append(go);
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            if (!name.value.trim()) return notify('Give the product a name.');
+            if (!/\d/.test(price.value)) return notify(`Give it a price, with its figure: ${example(15000)}.`);
+            const same = (one) => String(one ?? '').trim().toLowerCase() === name.value.trim().toLowerCase();
+            const twin = designed.find((one) => same(one.name));
+            if (twin && ask && !await ask({ title: `You already have “${twin.name}”`, subtitle: 'Your shop already has a product with this name. Add another one anyway?', yes: 'Add another', no: 'Cancel' })) return;
+            const chosen = groups.find((one) => one.key === group.value) ?? groups[0];
+            go.disabled = true;
+            go.textContent = 'Adding…';
+            try {
+                await addCard({ name: name.value.trim(), price: price.value.trim(), line: line.value.trim(), group: chosen.key });
+                done?.(`${name.value.trim()} is added to ${chosen.label}.`);
             } catch (error) {
                 notify(error.message);
                 go.disabled = false;
