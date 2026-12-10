@@ -1451,7 +1451,7 @@ export const firstLike = (categories = []) => {
     return pool.reduce((best, category) => ((category.products ?? 0) > (best?.products ?? 0) ? category : best), pool[0] ?? null);
 };
 
-export function renderNewCategory({ ui, config, from = null, save, go, notify, products = [], including = null }) {
+export function renderNewCategory({ ui, config, from = null, save, discard = null, go, notify, products = [], including = null }) {
     const categories = (config.categories ?? []).filter((category) => (category.copies ?? []).length);
     const taken = config.taken ?? [];
     let like = from ?? firstLike(categories);
@@ -1540,15 +1540,25 @@ export function renderNewCategory({ ui, config, from = null, save, go, notify, p
         create.disabled = true;
         create.textContent = 'Creating…';
         ui.allowDismiss?.(false);
+        /*
+         * Its sections and its products are saved before the list of pages, which may refuse it (a plan's limit). Then
+         * the two saved first are taken back: a refused collection leaves nothing behind (owner's open list, 10 Dec 2026).
+         */
+        const saved = [];
         try {
             const id = address();
             const added = {};
             for (const section of like.copies) added[newAddedId()] = section;
             await save(`structure:page:${id}`, JSON.stringify({ added }));
-            if (config.productsKey && (picker || !from)) await save(`${config.productsKey}${id}`, JSON.stringify(picker ? picker.chosen() : []));
+            saved.push(`structure:page:${id}`);
+            if (config.productsKey && (picker || !from)) {
+                await save(`${config.productsKey}${id}`, JSON.stringify(picker ? picker.chosen() : []));
+                saved.push(`${config.productsKey}${id}`);
+            }
             await save(config.pagesKey, JSON.stringify([...(config.made ?? []), { id, title: name.value.trim(), menu: menuBox.checked }]));
             go(`${config.editorBase}${id}`);
         } catch (error) {
+            for (const key of saved.reverse()) await discard?.(key)?.catch?.(() => { /* left as a draft, unseen */ });
             ui.allowDismiss?.(true);
             notify(error.message);
             create.textContent = from ? 'Duplicate collection' : 'Create collection';

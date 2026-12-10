@@ -1568,6 +1568,8 @@ const bootLiveEdit = () => {
                 from,
                 including,
                 save: saveSetting,
+                // a key saved for a collection that was then refused: its draft taken back
+                discard: (key) => request('/live-edit/changes', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, kind: 'setting' }) }),
                 go: (href) => {
                     sessionStorage.setItem('tb_editing', '1');
                     window.location.href = href;

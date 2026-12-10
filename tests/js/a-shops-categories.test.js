@@ -105,6 +105,34 @@ describe("a shop's categories", () => {
         expect(went).toBe('/e/cables');
     });
 
+    /* Owner's open list, 10 Dec 2026: a New collection the plan refused left its sections and its products saved. */
+    it('takes back what it saved when the list of pages refuses the new collection', async () => {
+        const ui = fakeModal();
+        const saved = [];
+        const discarded = [];
+        const said = [];
+        let went = null;
+        renderNewCategory({
+            ui, config: { ...config, productsKey: 'shop:products:' }, products: [],
+            save: async (key, value) => {
+                if (key === 'structure:pages') throw new Error('Your plan has room for 5 pages.');
+                saved.push(key);
+            },
+            discard: async (key) => discarded.push(key),
+            go: (href) => (went = href), notify: (message) => said.push(message),
+        });
+        const name = ui.body.querySelector('.le-name-title');
+        name.value = 'Cables';
+        name.dispatchEvent(new Event('input'));
+        ui.foot.querySelector('.le-create-category').click();
+        for (let i = 0; i < 5; i++) await tick();
+
+        expect(saved).toEqual(['structure:page:cables', 'shop:products:cables']);
+        expect(discarded).toEqual(['shop:products:cables', 'structure:page:cables']);
+        expect(said).toEqual(['Your plan has room for 5 pages.']);
+        expect(went).toBeNull();
+    });
+
     it('duplicates a category with its products under a new name, and will not take an address in use', async () => {
         const ui = fakeModal();
         const saved = [];
