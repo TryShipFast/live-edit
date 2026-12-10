@@ -1,5 +1,15 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.72 (10 Dec 2026)
+
+- Add a product works again on shops of cards, bookings and vouchers whose products are changed in the product form
+  (Arch Lash, Ann's Kitchen, Lacquer Room, Tolvane and others), and on Quillstack, where a class is added with a page
+  of its own.
+- Add a product is offered only where a product can be added like the others; a clinic's single gift voucher or a
+  blog's e-book says why instead of leading to a page that offers nothing.
+- Changes and the Publish review say an added product in words ("Product “Ofada rice”: added to “Rice meals” at
+  ₦6,500"), a product whose name has a colon is no longer split in two, and a line said twice is shown once.
+
 ## 0.23.71 (10 Dec 2026)
 
 - Typing in the SEO, Brand or Shop tab no longer marks the element you had open as unsaved, so Publish no longer
