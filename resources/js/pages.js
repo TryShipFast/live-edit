@@ -321,7 +321,10 @@ export function describeStructure(key, before, after, { library = [], pages = []
     const product = productChangeSaid(key, before, after);
     if (product) return product;
     // The add window's own label carries how many are left ("Table · 1 left"); a change names the section only.
-    const named = (from) => String((library.find((section) => section.from === from) ?? {}).label ?? from).replace(/\s*·\s*(\d+|None) left$/i, '');
+    // one the add window does not offer by its id's last part, in words: "shop.intro" read raw in the Publish review
+    // (Ewa Jewellers, 10 Dec 2026); "Intro" now
+    const inWords = (from) => { const last = String(from).split('.').pop().replace(/[-_]+/g, ' ').trim(); return last ? last.charAt(0).toUpperCase() + last.slice(1) : String(from); };
+    const named = (from) => String((library.find((section) => section.from === from) ?? {}).label ?? inWords(from)).replace(/\s*·\s*(\d+|None) left$/i, '');
     const sectionsIn = (value) => Object.values(parsed(value, { added: {} }).added ?? {}).map(named);
     const titlesIn = (value) => (Array.isArray(parsed(value, [])) ? parsed(value, []) : []).map((page) => page.title ?? page.id);
 

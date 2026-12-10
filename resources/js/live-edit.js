@@ -8056,6 +8056,13 @@ const bootLiveEdit = () => {
             let plan;
             try { plan = await anEmptyShop(); } catch (error) { notify(error?.message || 'Your shop could not be read.'); return; }
             const count = plan.going.length + plan.own.length;
+            // nothing it could delete: every product a card on a page shared with others (Ann's Kitchen's dishes on
+            // its menu, novice walk, 10 Dec 2026), said instead of a dialog that changed nothing
+            if (!count && !plan.collections.length) {
+                notify('Your products are cards on your pages, not pages of their own. Press a product’s pencil to open its page, then delete its card there.');
+
+                return;
+            }
             const shows = el('div', 'le-collection-delete');
             const many = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
             shows.append(el('p', null, [count ? many(count, 'product') : '', plan.collections.length ? many(plan.collections.length, 'collection') : ''].filter(Boolean).join(' and ') + ' go, with their pages.'));

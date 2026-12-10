@@ -279,7 +279,9 @@ export const renderShopPanel = ({
         };
         // a product of the design's (a sample, a gift card) is deleted here too, as its form's Delete product does
         const binFor = (product) => {
-            if (!deleteListed) return [];
+            // one with no page of its own (a dish on Ann's Kitchen's menu) is a card on its page: deleted there, where
+            // the pencil goes; here it deleted nothing (novice walk, 10 Dec 2026)
+            if (!deleteListed || !product.href) return [];
             const bin = iconButton('le-icon-btn--danger le-shop-delete-listed', 'bin', `Delete ${product.name}`);
             bin.addEventListener('click', () => deleteListed(product));
             return [bin];
