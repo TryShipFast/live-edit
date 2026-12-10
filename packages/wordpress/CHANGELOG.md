@@ -1,5 +1,12 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.71 (10 Dec 2026)
+
+- Typing in the SEO, Brand or Shop tab no longer marks the element you had open as unsaved, so Publish no longer
+  asks "Discard what you typed?" when nothing was typed.
+- A new collection that is refused (a plan's limit) leaves nothing behind.
+- The Publish review says a list of product cards by its products: "Added “Ofada rice”", not "4 rice meals".
+
 ## 0.23.70 (10 Dec 2026)
 
 - Every shop's products are changed in one place, the product form. A click on a product's name, price or photo,
