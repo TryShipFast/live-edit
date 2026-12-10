@@ -19,7 +19,7 @@
  */
 
 import { linkedDetailComponents } from './linked-detail-scope.js';
-import { cardFacts, factTargets, freeAddress, newAddedId, pageOfLink } from './pages.js';
+import { addressProblem, cardFacts, factTargets, freeAddress, newAddedId, pageOfLink } from './pages.js';
 import { freshSkuWrites } from './products.js';
 
 /** The value of `?live-edit=` that loads the editor showing only a page's detail. */
@@ -347,13 +347,13 @@ export function detailFactTargets(doc) {
  *
  * Returns the new page's id.
  */
-export async function copyPageForCard({ page, title, card = null, builder, fetchPage, readContent, save, saveStyle, progress = () => {} }) {
+export async function copyPageForCard({ page, title, card = null, builder, fetchPage, readContent, save, saveStyle, progress = () => {}, beside = false }) {
     const name = String(title ?? '').trim() || String(page.title ?? '').trim() || 'New page';
     const original = await fetchPage(page.id);
     const sections = sectionsToCopy(original, page.id);
     if (!sections.length) throw new Error(`${page.title || 'That page'} has no sections a copy can be made from.`);
 
-    const id = freeAddress(name, builder.taken ?? []);
+    const id = beside ? addressBeside(page.id, name, builder.taken ?? []) : freeAddress(name, builder.taken ?? []);
     const added = {};
     const addedIds = sections.map(({ from }) => {
         let fresh = newAddedId();
@@ -434,6 +434,21 @@ export async function copyPageForCard({ page, title, card = null, builder, fetch
     if (card) {
         await sayWhatTheCardSays({ card, original, copy, settings, save });
     }
+
+    return id;
+}
+
+/**
+ * A free address beside a page, in its folder: a class copied from classes/excel-to-sql is
+ * classes/<its name>, where the design's own scripts look for a class (Quillstack's timetable, its
+ * course cards). A page at the root gets an address at the root.
+ */
+export function addressBeside(pageId, title, taken = []) {
+    const at = String(pageId ?? '').lastIndexOf('/');
+    const folder = at > 0 ? String(pageId).slice(0, at + 1) : '';
+    const slug = freeAddress(title, []);
+    let id = `${folder}${slug}`;
+    for (let n = 2; taken.includes(id) || addressProblem(id, taken); n += 1) id = `${folder}${slug}-${n}`;
 
     return id;
 }

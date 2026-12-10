@@ -349,11 +349,50 @@ export const renderShopPanel = ({
              * goes to the page that shows them and opens this form there.
              */
             const add = button('le-btn-outline le-wide le-shop-add-product le-shop-add-card', '+ Add a product');
+            const win = doc.defaultView ?? window;
+            const isHere = (address) => { try { return new URL(address, win.location.href).pathname.replace(/\/+$/, '') === win.location.pathname.replace(/\/+$/, ''); } catch { return false; } };
+            /*
+             * A shop of several kinds, each listed on its own page and each with a page of its own (Quillstack's classes
+             * on the timetable, its courses, its coaches): the owner picks the kind, and the product is added on the
+             * page that lists that kind, a page of its own made like the others (owner, 10 Dec 2026).
+             */
+            const kinds = [];
+            for (const one of designed) {
+                if (one.listed && !kinds.some((kind) => kind.where === one.listed)) kinds.push({ where: one.listed, label: one.kind || one.listed });
+            }
+            if (kinds.length) {
+                const form = addCardForm([], kinds);
+                form.hidden = true;
+                add.setAttribute('aria-expanded', 'false');
+                add.addEventListener('click', () => {
+                    form.hidden = !form.hidden;
+                    add.setAttribute('aria-expanded', String(!form.hidden));
+                    if (!form.hidden) form.querySelector('select, input')?.focus();
+                });
+                part.append(add, form);
+                // Asked for on another page: added here, once this page is open.
+                let asked = null;
+                try {
+                    asked = JSON.parse(win.sessionStorage.getItem(ADD_CARD_OPEN) ?? 'null');
+                    win.sessionStorage.removeItem(ADD_CARD_OPEN);
+                } catch { asked = null; }
+                if (asked?.name && asked?.where && isHere(asked.where)) {
+                    const kind = kinds.find((one) => one.where === asked.where);
+                    void (async () => {
+                        try {
+                            notify?.(`Adding ${asked.name}…`);
+                            await addCard({ name: asked.name, price: asked.price, line: asked.line ?? '', kind: asked.where });
+                            done?.(`${asked.name} is added to ${kind?.label ?? 'your shop'}. It has a page of its own: open it from the list to add its details.`);
+                        } catch (error) {
+                            notify(error.message);
+                        }
+                    })();
+                }
+            } else {
             // the page that shows most of the shop's products (Ann's Kitchen's Menu, not the home page's promos)
             const counted = new Map();
             for (const one of designed) if (one.shown) counted.set(one.shown, (counted.get(one.shown) ?? 0) + 1);
             const where = [...counted.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
-            const win = doc.defaultView ?? window;
             const here = (() => { try { return !where || new URL(where, win.location.href).pathname === win.location.pathname; } catch { return true; } })();
             const groups = here ? cardGroups() : [];
             const form = groups.length ? addCardForm(groups) : null;
@@ -385,6 +424,7 @@ export const renderShopPanel = ({
                     form.hidden = false;
                     add.setAttribute('aria-expanded', 'true');
                 }
+            }
             }
         } else if (designed.length) {
             part.append(el('p', 'le-hint', 'To add a product, open your shop page, click a product card, press Duplicate, then Give it its own page on the copy.'));
@@ -1164,7 +1204,7 @@ export const renderShopPanel = ({
     }
 
     /* Add a product to a shop of cards: its name, price and a line about it, in one of the page's groups of cards. */
-    function addCardForm(groups) {
+    function addCardForm(groups, kinds = []) {
         const form = el('form', 'le-shop-new-product le-shop-new-card');
         form.noValidate = true;
         const labelled = (box, words, hint) => {
@@ -1192,6 +1232,14 @@ export const renderShopPanel = ({
             option.value = one.key;
             group.append(option);
         }
+        const kind = el('select', 'le-input le-shop-card-kind');
+        kind.id = 'le-shop-card-kind';
+        for (const one of kinds) {
+            const option = el('option', null, one.label);
+            option.value = one.where;
+            kind.append(option);
+        }
+        if (kinds.length) form.append(labelled(kind, 'What are you adding?', 'It is listed with the others of its kind, with a page of its own like theirs.'));
         form.append(labelled(name, 'Product name'), labelled(price, 'Price', `With its figure, as customers read it: ${example(15000)}.`),
             labelled(line, 'A line about it (optional)', 'What customers read under its name.'));
         if (groups.length > 1) form.append(labelled(group, 'Show it in', 'The group on this page it is listed in.'));
@@ -1205,6 +1253,34 @@ export const renderShopPanel = ({
             const same = (one) => String(one ?? '').trim().toLowerCase() === name.value.trim().toLowerCase();
             const twin = designed.find((one) => same(one.name));
             if (twin && ask && !await ask({ title: `You already have “${twin.name}”`, subtitle: 'Your shop already has a product with this name. Add another one anyway?', yes: 'Add another', no: 'Cancel' })) return;
+            if (kinds.length) {
+                const chosenKind = kinds.find((one) => one.where === kind.value) ?? kinds[0];
+                const spec = { name: name.value.trim(), price: price.value.trim(), line: line.value.trim(), where: chosenKind.where };
+                const win = doc.defaultView ?? window;
+                const here = (() => { try { return new URL(spec.where, win.location.href).pathname.replace(/\/+$/, '') === win.location.pathname.replace(/\/+$/, ''); } catch { return false; } })();
+                go.disabled = true;
+                go.textContent = 'Adding…';
+                if (!here) {
+                    // Added on the page that lists its kind, where it shows the moment it is made.
+                    try {
+                        win.sessionStorage.setItem('le-open-tab', 'Shop');
+                        win.sessionStorage.setItem(ADD_CARD_OPEN, JSON.stringify(spec));
+                    } catch { /* asked again there */ }
+                    win.location.assign(spec.where);
+
+                    return;
+                }
+                try {
+                    await addCard({ name: spec.name, price: spec.price, line: spec.line, kind: spec.where });
+                    done?.(`${spec.name} is added to ${chosenKind.label}. It has a page of its own: open it from the list to add its details.`);
+                } catch (error) {
+                    notify(error.message);
+                    go.disabled = false;
+                    go.textContent = 'Add this product';
+                }
+
+                return;
+            }
             const chosen = groups.find((one) => one.key === group.value) ?? groups[0];
             go.disabled = true;
             go.textContent = 'Adding…';

@@ -39,7 +39,7 @@ import { AT_THE_TOP, aChartOrTable, addedWith, besidePlace, describeStructure, h
 import { legalPageStart, menuOrder, renderPagesList, startsOffered } from './pages-list.js';
 import { LEAVE_QUESTION, guardLeaving } from './unsaved.js';
 import { insertionNear, sectionName, sectionUnder, shownSectionLists, shownSections } from './section-inserter.js';
-import { DETAIL_MODE, copiedItemSettings, copiedStyles, copyPageForCard, deletablePage, deletePage, detailAddress, keyMap, linksTo, linksWarning, showOnlyTheDetail } from './card-page.js';
+import { DETAIL_MODE, copiedItemSettings, copiedStyles, copyPageForCard, deletablePage, deletePage, detailAddress, detailFactTargets, keyMap, linksTo, linksWarning, showOnlyTheDetail } from './card-page.js';
 import { renderChoice } from './choice.js';
 import { COL, COLUMNS, SKU_TAKEN, choosableCollections, collectionsCell, collectionsOfCell, collectionsSaid, gridRows, keepSizesInStep, keptRead, priceAsWritten, productsPlan, readProduct, readShownProduct, rowCells, sharedSkus, shownColumns, stockOfSize, watchedBy, stillHolds } from './products.js';
 import { SALE_HEADS, SALE_KINDS, STOCK_HEAD, dayOf, endSaid, flashSalePlan, keepRowInStep, keptProduct, ownPriceOf, ownPricesAmong, readSale, saleLabel, saleLineOf, saleRow, sizeKey, sizesSummary, stockFor, stockPlan, todayIs, withWrites } from './sale.js';
@@ -5249,7 +5249,105 @@ const bootLiveEdit = () => {
 
             return value.startsWith('setting:') ? value.slice('setting:'.length) : null;
         };
-        const addACard = async ({ name, price, line = '', group }) => {
+        /*
+         * A product with a page of its own, listed with others of its kind (Quillstack's classes on the timetable, its
+         * courses, its coaches): the list's first card copied, its page copied beside the one it opens (classes/<name>),
+         * selling itself (the host gives the copy its own product), named and priced by the owner (owner, 10 Dec 2026).
+         */
+        const addAProductWithItsPage = async ({ name, price, line = '' }) => {
+            const builder = window.liveEditPages;
+            if (!builder?.pagesKey) throw new Error('This website cannot have pages added from here.');
+            const pages = builder.pages ?? [];
+            const base = pageBase(builder, window.location.href);
+            // a page of a product's own: classes/excel-to-sql sells excel-to-sql (TheShopASiteSells::readFrom)
+            const sold = new Set((window.liveEditShop?.products ?? []).map((one) => String(one.id ?? '')));
+            const opens = (item) => [...item.querySelectorAll('a[data-edit-href]')].map((a) => ({ a, page: pageOfLink(a, pages, base) }))
+                .find(({ page }) => page && String(page.id).includes('/') && sold.has(String(page.id).split('/').pop()));
+            const list = [...document.querySelectorAll('main [data-edit-list]')].find((one) => one.dataset.editListKind !== 'sections'
+                && !one.closest('[data-kit-computed]') && [...one.children].some((child) => child.dataset.editItem && opens(child)));
+            const items = list ? [...list.children].filter((child) => child.dataset.editItem) : [];
+            const source = items.find((child) => opens(child));
+            if (!source) throw new Error('The list of these is not on this page any more. Reload the page and try again.');
+            const most = parseInt(list.dataset.editListMax ?? '', 10);
+            if (Number.isFinite(most) && most > 0 && items.length >= most) throw new Error(`This list holds ${most} at most. Delete one first.`);
+            const { page } = opens(source);
+            const { copyOfItem } = await import('./content.js');
+            const id = copyId(source.dataset.editItem);
+            const copy = copyOfItem(source, id);
+            const progress = (said) => notify(said);
+            await storeTheCopysContent(source, id);
+            const made = await copyPageForCard({
+                page,
+                title: name,
+                beside: true,
+                builder,
+                fetchPage: (pageId) => fetchEditorPage(builder, pageId),
+                readContent: readSavedContent,
+                save: (key, value) => patiently(() => saveSetting(key, value), progress),
+                saveStyle: (key, props) => patiently(() => request('/live-edit/style', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ key, props }),
+                }), progress),
+                progress,
+            });
+            const itsPage = await fetchEditorPage(builder, made);
+            const facts = detailFactTargets(itsPage);
+            const keyOf = (node) => keyIn(node?.matches?.('[data-edit]') ? node : node?.querySelector?.('[data-edit]'));
+            const wordsIn = (node) => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
+            const was = wordsIn(source.querySelector('[data-kit-name]')) || wordsIn(facts.name);
+            // A person's first name stands for them in a few words ("Book Babajide"): the new one's, there.
+            const firstOf = (said) => (/^[A-Z][a-z'’-]+(?: [A-Z][a-z'’-]+){1,2}$/.test(said) ? said.split(' ')[0] : '');
+            const renamed = (text) => {
+                if (was && text.includes(was)) return text.split(was).join(name);
+                const first = firstOf(was);
+                if (first && text.split(' ').length <= 4 && new RegExp(`\\b${first}\\b`).test(text)) return text.replace(new RegExp(`\\b${first}\\b`, 'g'), name.split(' ')[0]);
+
+                return text;
+            };
+            /*
+             * Its words, on its page and its card: its name, its price wherever the copied page writes the same figure
+             * (a class's "Book the next date, ₦10,000" and its booking form; the first of a course's dates, a coach's
+             * single session), and the words that named the one it was copied from.
+             */
+            const sayIt = async (root, nameNode, priceNode) => {
+                const written = new Map();
+                const nameKey = keyOf(nameNode);
+                if (nameKey) written.set(nameKey, name);
+                const figure = wordsIn(priceNode);
+                for (const node of root.querySelectorAll('[data-edit]')) {
+                    const key = keyIn(node);
+                    if (!key || written.has(key) || node.querySelector('[data-edit]')) continue;
+                    const text = wordsIn(node);
+                    if (figure && text === figure) written.set(key, price);
+                    else if (text && renamed(text) !== text) written.set(key, renamed(text));
+                }
+                for (const [key, value] of written) await patiently(() => saveSetting(key, value), progress);
+            };
+            await sayIt(itsPage.querySelector('main') ?? itsPage.body, facts.name, itsPage.querySelector('main [data-kit-price]') ?? facts.price);
+            await sayIt(copy, copy.querySelector('[data-kit-name]'), copy.querySelector('[data-kit-price]'));
+            // Its card's links to its page, and its line where given.
+            if (line) {
+                const words = [...copy.querySelectorAll('p[data-edit]')].filter((node) => !node.closest('[data-kit-name], [data-kit-price], a, button') && !node.querySelector('[data-kit-name], [data-kit-price], a'));
+                const lineKey = keyIn(words.find((node) => /desc|short|summary|blurb|text|sub/i.test(`${node.dataset.field ?? ''} ${node.className ?? ''}`)) ?? words[0]);
+                if (lineKey) await patiently(() => saveSetting(lineKey, line), progress);
+            }
+            for (const link of [...copy.querySelectorAll('a[data-edit-href]')].filter((a) => pageOfLink(a, pages, base)?.id === page.id)) {
+                // beside the page it was copied from: "../classes/excel-to-sql/" becomes "../classes/<its name>/"
+                const [, path = '', rest = ''] = String(link.getAttribute('href') ?? '').match(/^([^?#]*)(.*)$/) ?? [];
+                const href = `${path.replace(/[^/]+\/?$/, '')}${made.split('/').pop()}/${rest}`;
+                await patiently(() => saveSetting(link.dataset.editHref, addressFromTheRoot(href, link.dataset.editHrefRoot, pageBase(builder, document.baseURI))), progress);
+            }
+            await saveListOrder(list, [...items.map((child) => child.dataset.editItem), id]);
+
+            return made;
+        };
+        const addACard = async ({ name, price, line = '', group, kind }) => {
+            if (kind) {
+                await addAProductWithItsPage({ name, price, line });
+
+                return;
+            }
             const list = [...document.querySelectorAll('main [data-edit-list]')].find((one) => one.dataset.editList === group);
             const items = list ? [...list.children].filter((child) => child.dataset.editItem) : [];
             const source = items.find(soldWhereItStands);
