@@ -30,4 +30,16 @@ describe('the editor never freezes the page it is editing', () => {
         expect(built).toContain('Discard what you typed?');
         expect(built).toContain('Keep editing');
     });
+
+    /*
+     * Owner, 9 Dec 2026: after saving SEO, Publish asked "Discard what you typed?" with nothing typed. The SEO, Brand
+     * and Shop tabs are drawn in the drawer that holds the element being edited; typing in them marked that element.
+     */
+    it('only typing in the Edit tab makes the element it holds unsaved', () => {
+        const source = readFileSync(resolve(process.cwd(), 'resources/js/live-edit.js'), 'utf8');
+        const listeners = source.match(/drawerFields\.addEventListener\('(input|change)', \(\) => \{\n\s*(.*)\n/g) ?? [];
+        expect(listeners).toHaveLength(2);
+        listeners.forEach((listener) => expect(listener).toContain('if (!typedIntoTheElement()) return;'));
+        expect(source).toContain("const typedIntoTheElement = () => drawerTab === 'Edit';");
+    });
 });

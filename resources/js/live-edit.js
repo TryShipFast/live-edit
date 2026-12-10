@@ -1123,12 +1123,20 @@ const bootLiveEdit = () => {
             ui.footStatus.textContent = dirty ? 'Unsaved changes' : '';
             ui.footStatus.classList.toggle('is-dirty', dirty);
         };
+        /*
+         * Typing in the Edit tab is typing into the element it holds. The other tabs (SEO, Brand, Shop...) are drawn in
+         * the same drawer and save themselves: typed there, the element left open before marked itself unsaved, and
+         * Publish asked "Discard what you typed?" with nothing typed (owner, 9 Dec 2026, after saving SEO).
+         */
+        const typedIntoTheElement = () => drawerTab === 'Edit';
         drawerFields.addEventListener('input', () => {
+            if (!typedIntoTheElement()) return;
             if (current) current.dirty = true;
             applyStylePreview();
             sayHowThePanelStands();
         });
         drawerFields.addEventListener('change', () => {
+            if (!typedIntoTheElement()) return;
             if (current) current.dirty = true;
             applyStylePreview();
             sayHowThePanelStands();
