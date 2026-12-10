@@ -2555,6 +2555,9 @@ const bootLiveEdit = () => {
 
         // A change the host made and named itself ("Plans: from api.example.com", a list from a link): said as it named it.
         const namedByTheHost = (change) => {
+            // a product's record is said by what changed in it (product-said.js): the form sends its name as the
+            // headline, and "AI tools at work: prompts that save an hour" was read as a label and words
+            if (String(change.key ?? '').startsWith('shop.product:')) return null;
             const what = typeof change.what === 'string' ? change.what : '';
             const at = what.indexOf(': ');
 
@@ -5279,7 +5282,7 @@ const bootLiveEdit = () => {
             const base = pageBase(builder, window.location.href);
             // a page of a product's own: classes/excel-to-sql sells excel-to-sql (TheShopASiteSells::readFrom)
             const sold = new Set((window.liveEditShop?.products ?? []).map((one) => String(one.id ?? '')));
-            const opens = (item) => [...item.querySelectorAll('a[data-edit-href]')].map((a) => ({ a, page: pageOfLink(a, pages, base) }))
+            const opens = (item) => [...item.querySelectorAll('a[data-edit-href], a[data-kit-record-href]')].map((a) => ({ a, page: pageOfLink(a, pages, base) }))
                 .find(({ page }) => page && String(page.id).includes('/') && sold.has(String(page.id).split('/').pop()));
             const list = [...document.querySelectorAll('main [data-edit-list]')].find((one) => one.dataset.editListKind !== 'sections'
                 && !one.closest('[data-kit-computed]') && [...one.children].some((child) => child.dataset.editItem && opens(child)));
@@ -5328,19 +5331,23 @@ const bootLiveEdit = () => {
              * (a class's "Book the next date, ₦10,000" and its booking form; the first of a course's dates, a coach's
              * single session), and the words that named the one it was copied from.
              */
+            // said in words in Changes and the Publish review, not "Text ₦5,000" three times (novice walk, 10 Dec 2026)
+            const kindLabel = (list.dataset.editListLabel || page.title || 'your shop').trim();
+            let announced = false;
             const sayIt = async (root, nameNode, priceNode) => {
                 const written = new Map();
                 const nameKey = keyOf(nameNode);
-                if (nameKey) written.set(nameKey, name);
+                if (nameKey) written.set(nameKey, [name, announced ? `“${name}”: its name` : `Product “${name}”: Added to “${kindLabel}” at ${price}`]);
+                if (nameKey) announced = true;
                 const figure = wordsIn(priceNode);
                 for (const node of root.querySelectorAll(EDITED)) {
                     const key = keyIn(node);
                     if (!key || written.has(key) || node.querySelector(EDITED)) continue;
                     const text = wordsIn(node);
-                    if (figure && text === figure) written.set(key, price);
-                    else if (text && renamed(text) !== text) written.set(key, renamed(text));
+                    if (figure && text === figure) written.set(key, [price, `Price of “${name}”: ${price}`]);
+                    else if (text && renamed(text) !== text) written.set(key, [renamed(text), `“${name}”: ${renamed(text)}`]);
                 }
-                for (const [key, value] of written) await patiently(() => saveSetting(key, value), progress);
+                for (const [key, [value, what]] of written) await patiently(() => saveSetting(key, value, what), progress);
             };
             await sayIt(itsPage.querySelector('main') ?? itsPage.body, facts.name, itsPage.querySelector('main [data-kit-price]') ?? facts.price);
             await sayIt(copy, copy.querySelector('[data-kit-name]'), copy.querySelector('[data-kit-price]'));
@@ -5348,15 +5355,15 @@ const bootLiveEdit = () => {
             if (line) {
                 const words = [...copy.querySelectorAll('p[data-edit]')].filter((node) => !node.closest('[data-kit-name], [data-kit-price], a, button') && !node.querySelector('[data-kit-name], [data-kit-price], a'));
                 const lineKey = keyIn(words.find((node) => /desc|short|summary|blurb|text|sub/i.test(`${node.dataset.field ?? ''} ${node.className ?? ''}`)) ?? words[0]);
-                if (lineKey) await patiently(() => saveSetting(lineKey, line), progress);
+                if (lineKey) await patiently(() => saveSetting(lineKey, line, `About “${name}”: ${line}`), progress);
             }
-            for (const link of [...copy.querySelectorAll('a[data-edit-href]')].filter((a) => pageOfLink(a, pages, base)?.id === page.id)) {
+            for (const link of [...copy.querySelectorAll('a[data-edit-href], a[data-kit-record-href]')].filter((a) => pageOfLink(a, pages, base)?.id === page.id)) {
                 // beside the page it was copied from: "../classes/excel-to-sql/" becomes "../classes/<its name>/"
                 const [, path = '', rest = ''] = String(link.getAttribute('href') ?? '').match(/^([^?#]*)(.*)$/) ?? [];
                 const href = `${path.replace(/[^/]+\/?$/, '')}${made.split('/').pop()}/${rest}`;
-                await patiently(() => saveSetting(link.dataset.editHref, addressFromTheRoot(href, link.dataset.editHrefRoot, pageBase(builder, document.baseURI))), progress);
+                await patiently(() => saveSetting(link.dataset.editHref ?? link.dataset.kitRecordHref, addressFromTheRoot(href, link.dataset.editHrefRoot, pageBase(builder, document.baseURI)), `Link to “${name}”: its own page`), progress);
             }
-            await saveListOrder(list, [...items.map((child) => child.dataset.editItem), id]);
+            await saveListOrder(list, [...items.map((child) => child.dataset.editItem), id], `${kindLabel}: Added “${name}”`);
 
             return made;
         };
@@ -12813,17 +12820,25 @@ const bootLiveEdit = () => {
                         return reviewRow(entry.change);
                     };
                     const many = (n) => `${n} change${n === 1 ? '' : 's'}`;
+                    // A line said once: a product added with a page of its own writes its price in three places, and the
+                    // review read "Price of “Walk test item” ₦5,000" three times (novice walk, 10 Dec 2026).
+                    const said = new Set();
+                    const addOnce = (node) => {
+                        const words = node.textContent.replace(/\s+/g, ' ').trim();
+                        if (node.querySelector('img') || !said.has(words)) list.append(node);
+                        said.add(words);
+                    };
 
                     if (others.size === 0) {
                         const made = asMade(changes);
                         sheet.title(`Publish ${many(made.length)}`);
-                        made.forEach((entry) => list.append(reviewEntry(entry)));
+                        made.forEach((entry) => addOnce(reviewEntry(entry)));
                         sheet.body.replaceChildren(changes.length > 0 ? list : note('Nothing is waiting.'));
                     } else {
                         const mine = asMade(yours).length;
                         sheet.title(`Publish your ${many(mine)}`);
                         list.append(el('p', 'le-team-head', 'Your changes (these go live when you publish)'));
-                        asMade(yours).forEach((entry) => list.append(reviewEntry(entry)));
+                        asMade(yours).forEach((entry) => addOnce(reviewEntry(entry)));
                         if (mine === 0) list.append(note('You have no unpublished changes.'));
                         list.append(el('p', 'le-team-head', "Others' changes (not included)"));
                         for (const [name, theirs] of others) {

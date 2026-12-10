@@ -916,6 +916,9 @@ const rekeyRepeatedItem = (item, id, partner = new Set(), from = null) => {
         }
         const href = node.getAttribute('data-edit-href') ?? '';
         if (href) node.setAttribute('data-edit-href', derivedKey(href, id, from));
+        // a product's link the form edits keeps where it is saved (TheProductRecord::drawnAt)
+        const recordHref = node.getAttribute('data-kit-record-href') ?? '';
+        if (recordHref) node.setAttribute('data-kit-record-href', derivedKey(recordHref, id, from));
         const style = node.getAttribute('data-style') ?? '';
         if (style.startsWith('s')) node.setAttribute('data-style', `${style}.${id}`);
         if (node.id) {

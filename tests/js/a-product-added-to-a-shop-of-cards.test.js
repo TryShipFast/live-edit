@@ -78,6 +78,26 @@ describe('a product added to a shop of cards', () => {
         expect(cardGroups).not.toHaveBeenCalled();
     });
 
+    it('is not offered where there is nothing to add one to, and says why', () => {
+        // a clinic's one gift voucher, on the page the editor shows: no list of cards there
+        const here1 = document.createElement('div');
+        renderShopPanel({ container: here1, config: { products: [{ id: 'gift-voucher', name: 'Gift vouchers', shown: here() }] }, save: async () => {}, addCard: async () => {}, cardGroups: () => [] });
+        expect(here1.querySelector('.le-shop-add-card')).toBeNull();
+        expect(here1.querySelector('.le-shop-no-add')?.textContent).toMatch(/Press a product/);
+
+        // and from any other page: the voucher's card is in no list, so nothing leads there
+        const home = document.createElement('div');
+        renderShopPanel({ container: home, config: { products: [{ id: 'gift-voucher', name: 'Gift vouchers', shown: '/edit/gift-vouchers', inAList: false }] }, save: async () => {}, addCard: async () => {}, cardGroups: () => [] });
+        expect(home.querySelector('.le-shop-add-card')).toBeNull();
+        expect(home.querySelector('.le-shop-no-add')).not.toBeNull();
+
+        // a blog's e-book with a page of its own: no page shows the shop's cards
+        const none = document.createElement('div');
+        renderShopPanel({ container: none, config: { products: [{ id: 'ebook', name: 'The e-cookbook', href: '/edit/cookbook' }] }, save: async () => {}, addCard: async () => {}, cardGroups: () => [] });
+        expect(none.querySelector('.le-shop-add-card')).toBeNull();
+        expect(none.querySelector('.le-shop-no-add')).not.toBeNull();
+    });
+
     it('gives a card the owner added a bin; the design’s own cards have none', () => {
         const container = document.createElement('div');
         renderShopPanel({

@@ -391,11 +391,22 @@ export const renderShopPanel = ({
             } else {
             // the page that shows most of the shop's products (Ann's Kitchen's Menu, not the home page's promos)
             const counted = new Map();
-            for (const one of designed) if (one.shown) counted.set(one.shown, (counted.get(one.shown) ?? 0) + 1);
+            // only where a card can be added like the others: one in a list (a clinic's lone gift voucher is in none)
+            for (const one of designed) if (one.shown && one.inAList !== false) counted.set(one.shown, (counted.get(one.shown) ?? 0) + 1);
             const where = [...counted.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
             const here = (() => { try { return !where || new URL(where, win.location.href).pathname === win.location.pathname; } catch { return true; } })();
             const groups = here ? cardGroups() : [];
             const form = groups.length ? addCardForm(groups) : null;
+            /*
+             * Nowhere to add one: no page shows the shop's cards, or this is that page and it has no list of them (a
+             * clinic's one gift voucher, a blog's e-book on a page of its own). The button went to a page that offered
+             * nothing, or said "Open the page that shows your products" on it (novice walk, 10 Dec 2026: Dermis, Maren,
+             * The Blogger).
+             */
+            if (!form && (!where || here)) {
+                try { (doc.defaultView ?? window).sessionStorage.removeItem(ADD_CARD_OPEN); } catch { /* nothing asked */ }
+                part.append(el('p', 'le-hint le-shop-no-add', 'This design sells only the products above, with no list to add another to. Press a product to change its name, price or photos.'));
+            } else {
             if (form) form.hidden = true;
             add.setAttribute('aria-expanded', 'false');
             add.addEventListener('click', () => {
@@ -424,6 +435,7 @@ export const renderShopPanel = ({
                     form.hidden = false;
                     add.setAttribute('aria-expanded', 'true');
                 }
+            }
             }
             }
         } else if (designed.length) {
