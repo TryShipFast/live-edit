@@ -1465,7 +1465,8 @@ export function renderNewCategory({ ui, config, from = null, save, go, notify, p
     const form = el('div', 'le-name-page le-new-category');
     const nameField = el('label', 'le-field', 'Name');
     const name = el('input', 'le-input le-name-title');
-    name.placeholder = 'Cables';
+    // an example for any shop, not one design's (Car Wash Auto's dialog offered "Cables")
+    name.placeholder = from ? '' : 'e.g. Summer specials';
     name.maxLength = 120;
     name.value = from ? `${from.title} 2` : '';
     nameField.append(name);
@@ -1503,7 +1504,7 @@ export function renderNewCategory({ ui, config, from = null, save, go, notify, p
     const told = categories.some((category) => typeof category.inMenu === 'boolean');
     menuBox.checked = from ? from.inMenu ?? true : !told || anyInMenu;
     menu.append(menuBox, el('span', 'le-switch-track'), el('span', 'le-switch-label', 'Show it in the menu'));
-    parts.push(...(picker ? [picker.node] : [starts]), menu);
+    parts.push(...(picker ? [picker.node, starts] : [starts]), menu);
     form.append(...parts);
     ui.body.replaceChildren(form);
 
@@ -1517,9 +1518,13 @@ export function renderNewCategory({ ui, config, from = null, save, go, notify, p
         const problem = id ? addressProblem(id, taken) : null;
         where.textContent = problem ?? (id ? `Its address: /${id}` : 'Its address follows the name.');
         where.classList.toggle('le-hint--warn', Boolean(problem));
-        starts.textContent = `It starts as a copy of ${like.title}, with its products: change or remove them on the new page.`;
+        // a new collection starts empty, products added now or later (owner, 10 Dec 2026: a shop from zero has
+        // none to copy, and "a copy of Car care shop, with its products" told a novice otherwise)
+        starts.textContent = from
+            ? `It starts as a copy of ${like.title}, with its products: change or remove them on the new page.`
+            : picker ? 'Tick its products now, or none and add them later from each product’s Collections.'
+                : `${pick ? `It looks like ${like.title} and starts` : 'It starts'} empty. Add products to it from each product’s Collections, now or later.`;
         const missing = !name.value.trim() ? 'Give the collection a name.'
-            : picker && !picker.chosen().length ? 'Choose at least one product.'
             : whyNotYet({ title: name.value, address: id, chosen: like.copies, taken });
         create.disabled = Boolean(missing);
         waiting.textContent = missing ?? '';
@@ -1537,7 +1542,7 @@ export function renderNewCategory({ ui, config, from = null, save, go, notify, p
             const added = {};
             for (const section of like.copies) added[newAddedId()] = section;
             await save(`structure:page:${id}`, JSON.stringify({ added }));
-            if (picker && config.productsKey) await save(`${config.productsKey}${id}`, JSON.stringify(picker.chosen()));
+            if (config.productsKey && (picker || !from)) await save(`${config.productsKey}${id}`, JSON.stringify(picker ? picker.chosen() : []));
             await save(config.pagesKey, JSON.stringify([...(config.made ?? []), { id, title: name.value.trim(), menu: menuBox.checked }]));
             go(`${config.editorBase}${id}`);
         } catch (error) {

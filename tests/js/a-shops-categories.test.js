@@ -95,7 +95,7 @@ describe("a shop's categories", () => {
         name.value = 'Cables';
         name.dispatchEvent(new Event('input'));
         expect(ui.body.textContent).toContain('/cables');
-        expect(ui.body.textContent).toContain('a copy of Speakers');
+        expect(ui.body.textContent).toContain('It looks like Speakers and starts empty');
 
         create.click();
         await tick();
