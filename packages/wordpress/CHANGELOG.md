@@ -1,5 +1,13 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.68 (10 Dec 2026)
+
+- A new collection starts empty: add products to it now, or later from each product's Collections.
+- The Publish review names the shop's lists as the Shop tab does: "Your products", "Products in “Summer specials”".
+- A product shown as a card on a shared page has no bin that would delete nothing; "Start with an empty shop" is
+  offered only where there is something to empty.
+- A section added to a page is named in words in the Publish review.
+
 ## 0.23.67 (10 Dec 2026)
 
 - The Publish review says a list of products by its products: "Added “Scratch out”", "Took out “Carnauba paste
