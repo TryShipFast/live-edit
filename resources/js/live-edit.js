@@ -2544,7 +2544,17 @@ const bootLiveEdit = () => {
             const what = typeof change.what === 'string' ? change.what : '';
             const at = what.indexOf(': ');
 
-            return at > 0 ? { label: what.slice(0, at), after: what.slice(at + 2) } : null;
+            if (at <= 0) return null;
+            // A shop list the host named from its address ("Products in Summer Specials", "Products in Shop", and
+            // "Products" for Your products, novice walk, 10 Dec 2026): its words, under the name the Shop tab gives it.
+            const pages = window.liveEditPages ?? {};
+            const key = String(change.key ?? '');
+            const category = (pages.categories ?? []).find((one) => one.productsKey === key);
+            const shopList = key === pages.catalogue?.key ? 'Your products'
+                : key === pages.featured?.key ? 'Products on your home page'
+                    : category ? `Products in “${category.title}”` : null;
+
+            return { label: shopList ?? what.slice(0, at), after: what.slice(at + 2) };
         };
 
         const labelForChange = (change) => {
