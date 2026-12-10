@@ -20,7 +20,7 @@ describe('a product change in the Changes panel and History', () => {
     });
 
     it('says a product added, a product deleted, and sizes priced', () => {
-        expect(describeStructure('shop.product:car-wash', '', saved(wash), {})).toMatchObject({ label: 'Product: Car wash', before: null, after: 'Added to your shop at 3500' });
+        expect(describeStructure('shop.product:car-wash', '', saved(wash), {})).toMatchObject({ label: 'Product: Car wash', before: null, after: 'Saved in its form at 3500' });
         expect(describeStructure('shop.product:car-wash', saved(wash), '', {})).toMatchObject({ after: 'Deleted from your shop' });
         const sized = { ...wash, options: [{ name: 'Size', hint: '', values: ['1L', '2L'] }], prices: { '1L': { price: '', sku: '' }, '2L': { price: '₦9,000', sku: '' } } };
         expect(describeStructure('shop.product:car-wash', saved(wash), saved(sized), {}).after).toBe('Choices Size: 1L, 2L · Prices of choices 2L ₦9,000');

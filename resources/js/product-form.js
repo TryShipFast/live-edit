@@ -152,7 +152,13 @@ export const renderProductForm = ({
     said.hidden = true;
 
     /* ---------------- Photos ---------------- */
-    const photosPart = section('Photos', 'The first is on its cards. Its page shows them all, in this order.', 'photos');
+    /*
+     * A product sold by its card alone (Ann's Kitchen's dishes, a salon's treatments; owner, 10 Dec 2026: "just like
+     * only on shop can products be edited"): the form offers what its card shows, no more.
+     */
+    const card = product.card ?? null;
+    const photosPart = section('Photos', card ? 'Its card shows the first.' : 'The first is on its cards. Its page shows them all, in this order.', 'photos');
+    photosPart.hidden = Boolean(card && !card.photo);
     const grid = el('ul', 'le-product-photos');
     const drawPhotos = () => {
         grid.replaceChildren();
@@ -224,8 +230,8 @@ export const renderProductForm = ({
     wordsPart.append(
         field('Name', text(draft.name, (value) => { draft.name = value; })),
         wordsPrice,
-        field('SKU (optional)', text(draft.sku, (value) => { draft.sku = value; }, { placeholder: 'CWA-1010' }), 'Your own code for it, on orders. Letters, numbers and dashes.'),
-        field('Description', text(draft.desc, (value) => { draft.desc = value; }, { kind: 'area' }), 'What it is, what it is for and why customers will like it. A new line starts a new line on its page.'),
+        ...(!card || card.sku ? [field('SKU (optional)', text(draft.sku, (value) => { draft.sku = value; }, { placeholder: 'CWA-1010' }), 'Your own code for it, on orders. Letters, numbers and dashes.')] : []),
+        ...(!card || card.desc ? [field('Description', text(draft.desc, (value) => { draft.desc = value; }, { kind: 'area' }), card ? 'What it is, as its card says it.' : 'What it is, what it is for and why customers will like it. A new line starts a new line on its page.')] : []),
     );
 
     /* ---------------- Sizes and prices ---------------- */
@@ -382,8 +388,8 @@ export const renderProductForm = ({
     };
     optionsPart.append(optionsList, addOption, pricesPart);
     // Options in full (several options, a price for each combination): where the sizes cannot say it
-    optionsPart.hidden = sizesFirst;
-    sizesPart.hidden = !sizesFirst;
+    optionsPart.hidden = sizesFirst || Boolean(card);
+    sizesPart.hidden = !sizesFirst || Boolean(card);
     moreChoices.addEventListener('click', () => {
         sizesToDraft();
         sizesPart.hidden = true;
@@ -453,7 +459,7 @@ export const renderProductForm = ({
                 await save(featured.key, JSON.stringify(has));
                 featured.has = has;
             }
-            done(`${answer.record.name} is saved: its cards, its page and checkout show it.`);
+            done(card ? `${answer.record.name} is saved: its card and checkout show it.` : `${answer.record.name} is saved: its cards, its page and checkout show it.`);
 
             return true;
         } catch (error) {
@@ -472,7 +478,7 @@ export const renderProductForm = ({
         gone.addEventListener('click', async () => {
             const name = draft.name || start.name || 'this product';
             const yes = ask
-                ? await ask({ title: `Delete ${name}?`, subtitle: 'It leaves your shop: its page, its cards and every collection. Undo brings it back.', yes: 'Delete product', no: 'Keep it', danger: true })
+                ? await ask({ title: `Delete ${name}?`, subtitle: card ? 'Its card leaves your website. Undo brings it back.' : 'It leaves your shop: its page, its cards and every collection. Undo brings it back.', yes: 'Delete product', no: 'Keep it', danger: true })
                 : (doc.defaultView ?? window).confirm(`Delete ${name}? It leaves your shop: its page, its cards and every collection.`);
             if (!yes) return;
             try {
@@ -484,6 +490,8 @@ export const renderProductForm = ({
         foot.append(gone);
     }
 
+    // a card is shown where it is listed: no collection or home page of the shop's lists it
+    wherePart.hidden = Boolean(card);
     form.append(said, photosPart, wordsPart, sizesPart, optionsPart, wherePart, foot);
     container.append(form);
     wordsPrice.append(wordsPriceField);

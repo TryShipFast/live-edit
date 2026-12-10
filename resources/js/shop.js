@@ -252,7 +252,7 @@ export const renderShopPanel = ({
             ? 'What your shop sells. The pencil opens a product: its photos, name, price, options and collections, in one place. The bin deletes it.'
             : 'What your shop sells. Edit opens the page a product is on: change its name, price, photos and description there by clicking them.', 'products');
         // the grid reads one product per page: a product sold as a card on a shared page (`shown`) is edited there
-        if (products && (designed.some((product) => product.href) || own.length)) {
+        if (products && (designed.some((product) => product.href || (openProduct && product.shown)) || own.length)) {
             const grid = button('le-btn le-wide le-shop-products-grid', 'Edit products');
             grid.addEventListener('click', () => products());
             part.append(grid, el('p', 'le-hint', openProduct

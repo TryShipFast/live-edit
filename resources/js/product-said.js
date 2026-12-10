@@ -74,7 +74,9 @@ export const productChangeSaid = (key, before, after) => {
         return { label, before: null, after: 'Deleted from your shop', lines: ['Deleted from your shop'] };
     }
     if (!was) {
-        const said = ['Added to your shop', now.price ? `at ${now.price}` : ''].filter(Boolean).join(' ');
+        // its first save in the form: a design's product is not new to the shop (novice walk, 10 Dec 2026: a dish
+        // renamed and repriced read "Added to your shop")
+        const said = ['Saved in its form', now.price ? `at ${now.price}` : ''].filter(Boolean).join(' ');
 
         return { label, before: null, after: said, lines: [said] };
     }

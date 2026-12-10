@@ -8317,6 +8317,8 @@ const bootLiveEdit = () => {
          */
         let recordsAsked = null;
         let recordIds = null;
+        // products sold by their card alone: only their name, price and photo are the form's; the card's other words stay the page's
+        let cardIds = null;
         const productRecords = () => {
             recordsAsked ??= (async () => {
                 // the host's own address, beside the page (as a download's attach is), not the content API's
@@ -8325,6 +8327,7 @@ const bootLiveEdit = () => {
 
                 const answer = await response.json();
                 recordIds = new Set((answer.products ?? []).map((one) => one.id));
+                cardIds = new Set((answer.products ?? []).filter((one) => one.card).map((one) => one.id));
 
                 return answer;
             })().catch((error) => { recordsAsked = null; throw error; });
@@ -8335,8 +8338,9 @@ const bootLiveEdit = () => {
         let productFormFrom = null;
         /** Out of the shop: the owner's own product as the Shop tab's Remove does; a design's, its page removed. */
         const deleteProduct = async (product) => {
-            // a card the owner added (a copy, TheShopTheyRun::copiesOf): out of its list, as Delete this item does
-            if (product.copy && product.list && Array.isArray(product.order)) {
+            // a card the owner added (a copy, TheShopTheyRun::copiesOf), or a product sold by its card alone (a dish, a
+            // treatment): out of its list, as Delete this item does
+            if ((product.copy || product.card) && product.list && Array.isArray(product.order)) {
                 await saveSetting(product.list, JSON.stringify(product.order.filter((id) => id !== product.item)));
 
                 return;
@@ -8441,7 +8445,8 @@ const bootLiveEdit = () => {
                     if (from) try { sessionStorage.setItem('le-open-tab', from); } catch { /* a convenience */ }
                     reloadWithToast(message);
                 },
-                remove: async () => {
+                // a card whose list the editor cannot find is deleted on its page (Delete this item)
+                remove: product.card && !(product.list && product.item) ? null : async () => {
                     await deleteProduct(product);
                     const said = `${product.record?.name || 'The product'} is deleted from your shop.`;
                     sessionStorage.setItem('tb_editing', '1');
@@ -8542,8 +8547,16 @@ const bootLiveEdit = () => {
             const holder = target.closest('[data-kit-product]:not(button):not(a)');
             if (!holder || holder.closest('[data-gift], [data-giftcard]') || holder.querySelector('[data-gift]')) return null;
             if (recordIds && !recordIds.has(holder.getAttribute('data-kit-product'))) return null;
-            // a choice, a cart button, a sale's price: theirs, not the record's
-            if (target.closest('[data-kit-variant], [data-variant-row], button, input, select, textarea, label, [data-kit-sale]')) return null;
+            // its own name, price or photo, even where its card is a button or a booking row's label (a voucher, a
+            // treatment; owner, 10 Dec 2026: "just like only on shop can products be edited")
+            const own = target.closest('[data-kit-name], [data-kit-price], [data-kit-sku], [data-kit-about], img, picture');
+            if (own && holder.contains(own) && !own.closest('[data-kit-variant], [data-variant-row], [data-kit-sale], [data-kit-computed], select, textarea')) {
+                return { id: holder.getAttribute('data-kit-product'), node: own };
+            }
+            if (cardIds?.has(holder.getAttribute('data-kit-product'))) return null;
+            // a choice, a cart button, a sale's price: theirs, not the record's (a row that is itself the product is its)
+            const theirs = target.closest('[data-kit-variant], [data-variant-row], button, input, select, textarea, label, [data-kit-sale]');
+            if (theirs && (theirs === holder ? false : holder.contains(theirs) || !theirs.contains(holder))) return null;
             // the link to its page is the card; Add to bag and the rest are not
             const action = target.closest('[data-kit-action]');
             if (action && !/(^|\s)commerce\.product(\s|$)/.test(action.getAttribute('data-kit-action') ?? '')) return null;
