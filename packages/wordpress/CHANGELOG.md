@@ -1,5 +1,10 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.67 (10 Dec 2026)
+
+- The Publish review says a list of products by its products: "Added “Scratch out”", "Took out “Carnauba paste
+  wax”", or what a collection shows. A deleted collection no longer leaves a row that reads "Empty".
+
 ## 0.23.66 (9 Dec 2026)
 
 - The Shop tab says its actions with icons: a pencil to rename a collection or edit a product, a red bin to delete
