@@ -1,5 +1,15 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.70 (10 Dec 2026)
+
+- Every shop's products are changed in one place, the product form. A click on a product's name, price or photo,
+  wherever it shows (its card, a home page shelf, a price list, a sticky bar), opens its form from the first click,
+  and the form's name and price then show everywhere.
+- A product sold by its card alone (a dish, a treatment) opens a form that offers what its card shows, and its
+  delete takes the card off the page, with Undo to bring it back.
+- Add a product works on a shop of cards (Ann's Kitchen) and on one whose kinds each have a page of their own
+  (Quillstack's classes and courses).
+
 ## 0.23.69 (10 Dec 2026)
 
 - A message from inside a dialog (such as a refusal when creating a collection) shows above the dialog, not behind it.
