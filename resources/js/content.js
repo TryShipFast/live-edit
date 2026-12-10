@@ -908,7 +908,7 @@ const rekeyRepeatedItem = (item, id, partner = new Set(), from = null) => {
             const base = sourceSuffix && instance.endsWith(sourceSuffix) ? instance.slice(0, -sourceSuffix.length) : instance;
             node.setAttribute('data-instance', `${base}.${id}`);
         }
-        for (const attribute of ['data-edit', 'data-edit-img', 'data-edit-bg', 'data-edit-slide-caption', 'data-edit-choice']) {
+        for (const attribute of ['data-edit', 'data-kit-record-edit', 'data-edit-img', 'data-edit-bg', 'data-edit-slide-caption', 'data-edit-choice']) {
             const value = node.getAttribute(attribute) ?? '';
             if (value.startsWith('setting:')) {
                 node.setAttribute(attribute, `setting:${derivedKey(value.slice('setting:'.length), id, from)}`);

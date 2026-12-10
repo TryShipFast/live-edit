@@ -5257,8 +5257,13 @@ const bootLiveEdit = () => {
                 .map((list) => ({ key: list.dataset.editList, label: (list.dataset.editListLabel || list.closest('[data-edit-section-label]')?.dataset.editSectionLabel || 'Products').trim() }))
                 .filter((one) => !seen.has(one.key) && seen.add(one.key));
         };
+        /*
+         * Where a part's words are saved: its data-edit, or, on a product the form edits, the place the host kept for it
+         * (data-kit-record-edit, TheProductRecord::drawnAt), so an added card is named and priced on its copy.
+         */
+        const EDITED = '[data-edit], [data-kit-record-edit]';
         const keyIn = (node) => {
-            const value = node?.getAttribute('data-edit') ?? '';
+            const value = node?.getAttribute('data-edit') ?? node?.getAttribute('data-kit-record-edit') ?? '';
 
             return value.startsWith('setting:') ? value.slice('setting:'.length) : null;
         };
@@ -5306,7 +5311,7 @@ const bootLiveEdit = () => {
             });
             const itsPage = await fetchEditorPage(builder, made);
             const facts = detailFactTargets(itsPage);
-            const keyOf = (node) => keyIn(node?.matches?.('[data-edit]') ? node : node?.querySelector?.('[data-edit]'));
+            const keyOf = (node) => keyIn(node?.matches?.(EDITED) ? node : node?.querySelector?.(EDITED));
             const wordsIn = (node) => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
             const was = wordsIn(source.querySelector('[data-kit-name]')) || wordsIn(facts.name);
             // A person's first name stands for them in a few words ("Book Babajide"): the new one's, there.
@@ -5328,9 +5333,9 @@ const bootLiveEdit = () => {
                 const nameKey = keyOf(nameNode);
                 if (nameKey) written.set(nameKey, name);
                 const figure = wordsIn(priceNode);
-                for (const node of root.querySelectorAll('[data-edit]')) {
+                for (const node of root.querySelectorAll(EDITED)) {
                     const key = keyIn(node);
-                    if (!key || written.has(key) || node.querySelector('[data-edit]')) continue;
+                    if (!key || written.has(key) || node.querySelector(EDITED)) continue;
                     const text = wordsIn(node);
                     if (figure && text === figure) written.set(key, price);
                     else if (text && renamed(text) !== text) written.set(key, renamed(text));
@@ -5370,7 +5375,7 @@ const bootLiveEdit = () => {
             const { copyOfItem } = await import('./content.js');
             const id = copyId(source.dataset.editItem);
             const copy = copyOfItem(source, id);
-            const fieldOf = (selector) => keyIn(copy.querySelector(`${selector}[data-edit]`) ?? copy.querySelector(`${selector} [data-edit]`));
+            const fieldOf = (selector) => keyIn(copy.querySelector(`${selector}[data-edit], ${selector}[data-kit-record-edit]`) ?? copy.querySelector(`${selector} [data-edit], ${selector} [data-kit-record-edit]`));
             const nameKey = fieldOf('[data-kit-name]');
             const priceKey = fieldOf('[data-kit-price]');
             if (!nameKey || !priceKey) throw new Error('This shop’s cards cannot be named from here. Click a card on the page and press + Add another.');
@@ -5383,20 +5388,25 @@ const bootLiveEdit = () => {
             const named = copy.querySelector('[data-kit-name]');
             const described = words.find((node) => /desc|short|summary|blurb/i.test(`${node.dataset.field ?? ''} ${node.className ?? ''}`));
             const lineKey = keyIn(described ?? words.find((node) => named && (named.compareDocumentPosition(node) & 4)));
+            /*
+             * Said in words in Changes and the Publish review, which read "Text Walk test item", "Text ₦5,000" and
+             * "Text A list of 8 items" from any other page (novice walk, 10 Dec 2026): the product and where it went.
+             */
+            const groupLabel = (list.dataset.editListLabel || list.closest('[data-edit-section-label]')?.dataset.editSectionLabel || 'your shop').trim();
             await storeTheCopysContent(source, id);
-            await patiently(() => saveSetting(nameKey, name));
-            await patiently(() => saveSetting(priceKey, price));
-            if (lineKey && line) await patiently(() => saveSetting(lineKey, line));
-            await saveListOrder(list, [...items.map((child) => child.dataset.editItem), id]);
+            await patiently(() => saveSetting(nameKey, name, `Product “${name}”: Added to “${groupLabel}” at ${price}`));
+            await patiently(() => saveSetting(priceKey, price, `Price of “${name}”: ${price}`));
+            if (lineKey && line) await patiently(() => saveSetting(lineKey, line, `About “${name}”: ${line}`));
+            await saveListOrder(list, [...items.map((child) => child.dataset.editItem), id], `${groupLabel}: Added “${name}”`);
         };
 
         /** A list's order saved as its value (and its partner's, for tabs and their panels). */
         // why the last list change was refused, for Ask AI to say in its own words what the toast said
         let listRefusal = null;
-        const saveListOrder = async (list, ids) => {
+        const saveListOrder = async (list, ids, what = null) => {
             await request('/live-edit/setting', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', ...(what ? { 'X-Live-Edit-What': encodeURIComponent(what) } : {}) },
                 body: JSON.stringify({ key: list.dataset.editList, value: JSON.stringify(ids) }),
             });
             // A row of tabs and its panels (data-edit-list-pair) are one collection
