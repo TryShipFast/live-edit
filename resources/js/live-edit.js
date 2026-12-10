@@ -31,6 +31,7 @@ const shopTermsHere = () => Boolean(window.liveEditShop);
 import { computedOf, computedKind } from './computed.js';
 import { uploadWidget } from './upload.js';
 import { renderSeoPanel } from './seo.js';
+import { productCardsSaid } from './product-cards-said.js';
 import { attachADownload, downloadAttachedWords, mainShopCollection, renderShopPanel, withWhatsappNumber } from './shop.js';
 import { renderProductForm, renderProductsList } from './product-form.js';
 import { renderCsvImport, renderNewCollection, renderSearchPanel, renderTableEditor } from './collections-panel.js';
@@ -2678,6 +2679,8 @@ const bootLiveEdit = () => {
 
             // A list's order, counted in what it holds ("4 rows", "1 row added, leaving 4 rows").
             const list = listForChange(change);
+            const cards = list ? productCardsSaid(list, change) : null;
+            if (cards) return cards;
             if (list) {
                 const text = String(change.after ?? '');
                 const listed = text.match(/^A list of (\d+) items?$/);
