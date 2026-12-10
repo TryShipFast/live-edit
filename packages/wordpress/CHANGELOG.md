@@ -1,5 +1,9 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.69 (10 Dec 2026)
+
+- A message from inside a dialog (such as a refusal when creating a collection) shows above the dialog, not behind it.
+
 ## 0.23.68 (10 Dec 2026)
 
 - A new collection starts empty: add products to it now, or later from each product's Collections.
