@@ -20,4 +20,15 @@ describe('a product that is a card on a shared page', () => {
         expect(row('Asun').querySelector('.le-shop-delete-listed')).toBeNull();
         expect(row('Wax').querySelector('.le-shop-delete-listed')).not.toBeNull();
     });
+
+    it('offers no Start with an empty shop where every product is a card on a shared page', () => {
+        const only = (products) => {
+            const container = document.createElement('div');
+            renderShopPanel({ container, config: { products }, save: async () => {}, startEmpty: () => {} });
+
+            return container.querySelector('.le-shop-start-empty');
+        };
+        expect(only([{ id: 'asun', name: 'Asun', shown: '/edit/menu' }])).toBeNull();
+        expect(only([{ id: 'wax', name: 'Wax', href: '/edit/products/wax' }])).not.toBeNull();
+    });
 });

@@ -8,7 +8,7 @@ import { describeStructure } from '../../resources/js/pages.js';
  */
 const panel = (more = {}) => {
     const container = document.createElement('div');
-    renderShopPanel({ container, config: { products: [{ id: 'wax', name: 'Wax', price: '₦24,000' }] }, save: async () => {}, notify: () => {}, newCategory: () => {}, categories: [], ...more });
+    renderShopPanel({ container, config: { products: [{ id: 'wax', name: 'Wax', price: '₦24,000', href: '/edit/products/wax' }] }, save: async () => {}, notify: () => {}, newCategory: () => {}, categories: [], ...more });
 
     return container;
 };

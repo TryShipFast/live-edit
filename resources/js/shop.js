@@ -353,7 +353,9 @@ export const renderShopPanel = ({
         }
         // The design's sample products are there so the shop is not empty; an owner selling their own starts from none
         // (owner, 9 Dec 2026: "sample product are just for templates", "starting afresh ... from ground up")
-        if (startEmpty && total > 0) {
+        // only where something can go: a shop whose products are all cards on shared pages (Quillstack's courses, Ann's
+        // Kitchen's dishes) deletes them where they are (novice walk, 10 Dec 2026)
+        if (startEmpty && total > 0 && (own.length || categories.length || designed.some((product) => product.href))) {
             const empty = button('le-link-btn le-danger le-shop-start-empty', 'Start with an empty shop');
             empty.addEventListener('click', () => startEmpty());
             part.append(empty, el('p', 'le-hint', 'Deletes every product and collection in one go, the samples too, so you can add your own.'));
