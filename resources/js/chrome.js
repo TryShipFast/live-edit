@@ -644,7 +644,7 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-product-value-head { display: flex; align-items: center; gap: 6px; }
 .le-product-value-head > span { flex: 1 1 auto; min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
 .le-product-value-cost { display: flex; gap: 6px; flex: 0 1 auto; }
-.le-product-form .le-product-value-cost input:not(.le-money-box) { width: 112px; min-width: 0; }
+.le-product-form .le-product-value-cost input:not(.le-money-box):not([type="checkbox"]) { width: 112px; min-width: 0; }
 .le-product-form .le-product-value-cost .le-product-value-sku { width: 84px; }
 /* a price box: its currency inside the box's left edge, not typed; a % at its right; what shoppers see and a slip under it */
 .le-money-field { display: grid; gap: 4px; min-width: 0; }
@@ -659,6 +659,11 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-money-note .le-chip-btn { padding: 4px 10px; min-height: 32px; }
 .le-product-form .le-product-value-cost .le-money-field { width: 132px; }
 .le-product-form .le-product-value-cost .le-product-value-every { width: 150px; }
+.le-product-value-head:has(> .le-product-value-cost--row) { flex-wrap: wrap; }
+.le-product-form .le-product-value-cost--row { order: 3; flex: 1 1 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 4px 6px; align-items: center; margin-top: 4px; }
+.le-product-form .le-product-value-cost--row > .le-money-field { display: contents; }
+.le-product-form .le-product-value-cost--row > .le-money-field > .le-hint { grid-column: 1 / -1; order: 1; }
+.le-product-form .le-product-value-cost--row .le-product-value-sku { width: 100%; }
 .le-product-value-range { margin: 2px 0 0; font-size: 12px; color: var(--le-body); font-variant-numeric: tabular-nums; }
 .le-product-value-set-all { white-space: nowrap; }
 .le-product-value-set { margin-top: 6px; }

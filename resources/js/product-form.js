@@ -687,6 +687,19 @@ export const renderProductForm = ({
         const options = draft.options.filter((option) => option.values.length);
         if (!options.length) return;
         const combinations = combinationsOf(options, join);
+        /*
+         * A length priced on its own keeps its price when a colour is added, and back: "12\"" at ₦150,000 makes
+         * "12\" / Natural black" ₦150,000, not the product's price. Found recording the start-afresh video, 11 Dec 2026:
+         * three lengths typed at three prices all saved at the first one once Colour was added.
+         */
+        for (const combination of combinations) {
+            if (draft.prices[combination]?.price) continue;
+            const group = options.length > 1 ? combination.split(join)[0] : combination;
+            const carried = options.length > 1
+                ? draft.prices[group]?.price
+                : Object.entries(draft.prices).find(([key, set]) => key.startsWith(`${group}${join}`) && set?.price)?.[1]?.price;
+            if (carried) draft.prices[combination] = { ...(draft.prices[combination] ?? { sku: '' }), price: carried };
+        }
         pricesPart.append(el('h4', 'le-label', 'Price of each choice'));
         if (combinations.length > limits.combinations) {
             pricesPart.append(el('p', 'le-hint le-hint--warn', `That makes ${combinations.length} choices; a product can have up to ${limits.combinations}.`));
@@ -712,10 +725,14 @@ export const renderProductForm = ({
                     price.box.title = `The price of ${group}, for example 150,000. Leave it empty to sell it at ${draft.price || 'the product’s price'}.`;
                     code.placeholder = 'SKU (optional)';
                     code.title = 'Your own code for it, on orders. Letters, numbers and dashes, for example MT-1002-14-NB.';
+                    // its price, SKU and Sell on a line of their own under its words: beside them, three boxes left the
+                    // words one letter a line ("1", "2", "\"") and pushed Sell out of the drawer (11 Dec 2026)
+                    cost.classList.add('le-product-value-cost--row');
                     cost.replaceChildren(price.wrap, code, selling(group, [price.box, code], cost.closest('.le-product-value')));
                     more.replaceChildren();
                     continue;
                 }
+                cost.classList.remove('le-product-value-cost--row');
                 const mine = combinations.filter((combination) => combination.startsWith(`${group}${join}`));
                 const priceOf = (combination) => draft.prices[combination]?.price || draft.price;
                 /*

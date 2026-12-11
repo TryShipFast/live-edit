@@ -159,4 +159,31 @@ describe('a price box takes one price', () => {
         press(container, 'Change prices').click();
         expect(by(container, 'Price of 14" · Brown').value).toBe('108,000');
     });
+
+    it('keeps each length’s price when a colour is added', async () => {
+        const container = document.createElement('div');
+        const saved = [];
+        const product = {
+            id: 'new-wig', key: 'shop.product:new-wig', saved: true, priced: true,
+            record: { name: 'New Wig', price: '₦150,000', sku: '', desc: '', photos: [], options: [], prices: {} },
+        };
+        renderProductForm({ container, product, save: async (key, value) => saved.push([key, value]) });
+        press(container, '+ Add a size').click();
+        press(container, '+ Add a size').click();
+        typed(by(container, 'Size 1'), '12"');
+        typed(by(container, 'Size 2'), '16"');
+        typed(by(container, 'Price of size 2'), '180000');
+        press(container, 'More choices, like colour').click();
+        press(container, '+ Add an option, like Size').click();
+        const name = [...container.querySelectorAll('.le-product-option')][1].querySelector('input');
+        typed(name, 'Colour');
+        const chip = [...container.querySelectorAll('.le-product-option')][1].querySelectorAll('input')[1];
+        typed(chip, 'Black');
+        chip.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        press(container, 'Save product').click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        const record = JSON.parse(saved[0][1]);
+        expect(record.options.map((one) => one.name)).toEqual(['Size', 'Colour']);
+        expect(record.prices['16" · Black'].price).toBe('₦180,000');
+    });
 });
