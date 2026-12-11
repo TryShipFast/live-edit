@@ -1,5 +1,15 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.76 (11 Dec 2026)
+
+- A price box takes one price: the shop's currency stands beside it, only a figure can be typed and it is grouped as
+  typed (150000 is 150,000). A range typed or pasted ("200 - 300") is not kept, and says why: checkout charges one
+  price.
+- A price far below the product's others asks "Did you mean ₦200,000?", with Use and Keep.
+- Each choice says its prices in words ("18 prices · ₦190,000 – ₦250,000"). When they differ, Set one price for all
+  gives them one price, then Apply, then Undo; when they are the same, one box changes them all.
+- Placeholders and tooltips with examples on the product form's boxes.
+
 ## 0.23.75 (11 Dec 2026)
 
 - Change many prices at once, in a product's form: every combination, or every one with a choice of any option
