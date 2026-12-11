@@ -1,5 +1,16 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.73 (11 Dec 2026)
+
+- A blog post is written as one, like a document: headings, lists, quotes, pictures and code blocks are typed with
+  shortcuts (`#`, `-`, `>`, three backticks and a language) or picked from a small bar that shows over selected text
+  and sits above the keyboard on a phone.
+- Code in a post is coloured when the site is published, in the template's own code block with its file name, and
+  a new heading, list or quote takes the look of the ones already in the post.
+- Changes and the Publish review say a post in words ("Your post: 145 words, 3 code blocks") instead of its markup.
+- A product's form fits a phone: it fills the screen and no field hides under Save.
+- Add a product offers a group with room, and says so when every group is full.
+
 ## 0.23.72 (10 Dec 2026)
 
 - Add a product works again on shops of cards, bookings and vouchers whose products are changed in the product form
