@@ -109,4 +109,29 @@ class APostIsWrittenAsOneTest extends Plain
         $this->assertSame(3, substr_count($html, '<figure class="code"'));
         $this->assertMatchesRegularExpression('#<p>a</p><figure[^>]*data-file="jobs.sql"[\s\S]*<p>b</p><figure[^>]*data-lang="python"[\s\S]*retry\.py[\s\S]*<figure[^>]*data-lang="go"#', $html);
     }
+
+    public function test_a_post_with_no_code_of_its_own_takes_the_block_its_template_names(): void
+    {
+        $doc = new \DOMDocument;
+        @$doc->loadHTML('<html><body><div class="prose" data-edit-prose="x"><p>old</p></div>'
+            .'<template data-prose-code><figure class="code" data-code><figcaption><span class="code__file">x</span></figcaption><pre class="code__pre"><code class="lang-sql"></code></pre></figure></template></body></html>');
+        $prose = (new \DOMXPath($doc))->query('//div')->item(0);
+        ProseHtml::drawnInto($prose, '<pre data-lang="go" data-file="main.go"><code>x := 1</code></pre>');
+        $html = $doc->saveHTML($prose);
+
+        $this->assertStringContainsString('<figure class="code" data-code data-lang="go" data-file="main.go">', $html);
+        $this->assertStringContainsString('<pre class="code__pre"', $html);
+        $this->assertStringNotContainsString('prose-code', $html);
+    }
+
+    public function test_a_block_the_owner_added_takes_the_class_its_kind_has_in_the_post(): void
+    {
+        $doc = new \DOMDocument;
+        @$doc->loadHTML('<html><body><div class="prose" data-edit-prose="x"></div></body></html>');
+        $prose = (new \DOMXPath($doc))->query('//div')->item(0);
+        ProseHtml::drawnInto($prose, '<p class="lead">Lead</p><p>New</p><h2 class="h3">Old</h2><h2>New</h2><ul><li>a</li></ul><blockquote class="pull"><p>x</p></blockquote><blockquote class="quiet"><p>y</p></blockquote><blockquote><p>z</p></blockquote>');
+
+        $this->assertSame('<div class="prose" data-edit-prose="x"><p class="lead">Lead</p><p>New</p><h2 class="h3">Old</h2><h2 class="h3">New</h2><ul><li>a</li></ul>'
+            .'<blockquote class="pull"><p>x</p></blockquote><blockquote class="quiet"><p>y</p></blockquote><blockquote><p>z</p></blockquote></div>', $doc->saveHTML($prose));
+    }
 }

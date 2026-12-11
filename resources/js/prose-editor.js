@@ -325,7 +325,12 @@ export function attachProse(body, { save, pickImage = null, notify = () => {}, d
             language.append(option);
         }
         language.value = block.dataset.lang;
-        language.addEventListener('change', () => { block.dataset.lang = language.value; changed(); });
+        const sayLanguage = () => {
+            // a block with no file name says its language in its bar, as the page will
+            const named = block.querySelector('.code__file, [data-code-file]');
+            if (named && !block.dataset.file) named.textContent = LANGUAGES.find(([id]) => id === block.dataset.lang)?.[1] || 'Code';
+        };
+        language.addEventListener('change', () => { block.dataset.lang = language.value; sayLanguage(); changed(); });
         const file = doc.createElement('input');
         file.type = 'text';
         file.placeholder = 'File name (optional)';
@@ -443,11 +448,31 @@ export function attachProse(body, { save, pickImage = null, notify = () => {}, d
             else body.append(node);
         };
         if (kind === 'code') {
-            const pre = doc.createElement('pre');
-            pre.className = 'prose-code';
-            const code = doc.createElement('code');
-            code.append(doc.createTextNode(''));
-            pre.append(code);
+            // the design's own code block where it has one (in the post, or named for its posts), as the page will draw it
+            const sample = body.querySelector('figure[data-code]') ?? doc.querySelector('template[data-prose-code]')?.content?.firstElementChild ?? null;
+            let pre;
+            if (sample) {
+                pre = sample.cloneNode(true);
+                for (const one of [pre, ...pre.querySelectorAll('*')]) {
+                    for (const name of [...one.getAttributeNames()]) {
+                        if (name.startsWith('data-edit') || name.startsWith('data-prose') || name.startsWith('data-style') || ['data-field', 'data-kit-reached', 'data-lang', 'data-file', 'contenteditable'].includes(name)) one.removeAttribute(name);
+                    }
+                }
+                pre.querySelector(':scope > [data-le-chrome]')?.remove();
+                const inner = pre.querySelector('code') ?? pre.querySelector('pre') ?? pre;
+                inner.textContent = '';
+                inner.append(doc.createTextNode(''));
+                inner.removeAttribute('data-prose-typed');
+                const named = pre.querySelector('.code__file, [data-code-file]');
+                if (named) named.textContent = 'Code';
+            } else {
+                pre = doc.createElement('pre');
+                pre.className = 'prose-code';
+                const code = doc.createElement('code');
+                code.append(doc.createTextNode(''));
+                pre.append(code);
+            }
+            pre.setAttribute('data-lang', 'text');
             put(pre);
             const typed = codeBlock(pre);
             ensureAfter(pre);
@@ -682,7 +707,10 @@ export function attachProse(body, { save, pickImage = null, notify = () => {}, d
         if (made) {
             made.dataset.lang = languageOf(language);
             const select = made.querySelector('.le-prose-codebar select');
-            if (select) select.value = made.dataset.lang;
+            if (select) {
+                select.value = made.dataset.lang;
+                select.dispatchEvent(new Event('change'));
+            }
             changed();
         }
     };

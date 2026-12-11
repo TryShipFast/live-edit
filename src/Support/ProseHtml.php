@@ -92,8 +92,11 @@ final class ProseHtml
                 $islands[$island->getAttribute('data-prose-island')] = $island;
             }
         }
+        // the design's code block: the post's own, else the one the template names for its posts (a post with no code
+        // of its own, bin/templates/posts.py), else any on the page
         $pattern = $xpath->query('.//figure[@data-code] | .//pre', $prose)->item(0)
-            ?? $xpath->query('//body//figure[@data-code] | //body//pre[not(ancestor::*[@data-edit-prose])]')->item(0);
+            ?? $xpath->query('//template[@data-prose-code]/*[1]')->item(0)
+            ?? $xpath->query('//body//figure[@data-code][not(ancestor::template)] | //body//pre[not(ancestor::*[@data-edit-prose])][not(ancestor::template)]')->item(0);
         if ($pattern instanceof DOMElement && $pattern->tagName === 'pre' && $pattern->parentNode instanceof DOMElement && $pattern->parentNode->hasAttribute('data-code')) {
             $pattern = $pattern->parentNode;
         }
@@ -142,15 +145,46 @@ final class ProseHtml
             $prose->appendChild($imported);
         }
 
+        self::likeItsKind($prose);
+
         // a design with no code of its own: colours that suit a light or dark page, said once
         if ($coloured && $xpath->query('//style[@data-prose-code]')->length === 0) {
             $style = $doc->createElement('style');
             $style->setAttribute('data-prose-code', '');
+            // mixed with the page's own words, so they read on a light design and on a dark one alike
             $style->appendChild($doc->createTextNode('.prose-code{overflow:auto;padding:1em 1.2em;border-radius:8px;background:rgba(127,127,127,.12);font-size:.9em;line-height:1.55}'
-                .'.prose-code .t-c{opacity:.65;font-style:italic}.prose-code .t-k{color:#a626a4}.prose-code .t-s{color:#50a14f}'
-                .'.prose-code .t-n{color:#c18401}.prose-code .t-f{color:#4078f2}'
-                .'@media (prefers-color-scheme:dark){.prose-code .t-k{color:#c678dd}.prose-code .t-s{color:#98c379}.prose-code .t-n{color:#d19a66}.prose-code .t-f{color:#61afef}}'));
+                .'.prose-code .t-c{opacity:.65;font-style:italic}.prose-code .t-k{color:color-mix(in oklab,currentColor 40%,#c026d3)}'
+                .'.prose-code .t-s{color:color-mix(in oklab,currentColor 40%,#16a34a)}.prose-code .t-n{color:color-mix(in oklab,currentColor 40%,#d97706)}'
+                .'.prose-code .t-f{color:color-mix(in oklab,currentColor 40%,#2563eb)}'));
             $prose->insertBefore($style, $prose->firstChild);
+        }
+    }
+
+    /**
+     * A block the owner added takes the class its kind has in the post: a heading in Corvel is drawn at its size by
+     * class="h3", a list in The Developer by class="prose__ul", and one written without them read as body text. Only
+     * where the post's blocks of that kind agree on one class, so a lead paragraph's is never given to another.
+     */
+    private static function likeItsKind(DOMElement $prose): void
+    {
+        foreach (['h2', 'h3', 'h4', 'ul', 'ol', 'blockquote'] as $tag) {
+            $classed = [];
+            $plain = [];
+            foreach ($prose->childNodes as $node) {
+                if ($node instanceof DOMElement && $node->tagName === $tag && ! $node->hasAttribute('data-prose-island')) {
+                    $class = trim($node->getAttribute('class'));
+                    if ($class === '') {
+                        $plain[] = $node;
+                    } else {
+                        $classed[$class] = true;
+                    }
+                }
+            }
+            if (count($classed) === 1 && $plain !== []) {
+                foreach ($plain as $node) {
+                    $node->setAttribute('class', (string) array_key_first($classed));
+                }
+            }
         }
     }
 

@@ -99,6 +99,25 @@ for a site somebody bought rather than built.
 
 A page that already carries `data-edit` keeps its own keys untouched.
 
+### A post written as one
+
+A blog post's body is one key whose name ends in `.prose`, written like a page
+in a writing app: Enter for a paragraph, `/` or `+` for a heading, list, quote,
+code block, picture or divider, a bar over selected words, markdown as typed
+(`## `, `- `, `> `, ```` ```python ````), and paste cleaned. It is saved as
+clean HTML (an allowlist, `ShipFast\LiveEdit\Support\ProseHtml`), up to 400 KB.
+
+```html
+<div class="prose" data-edit-prose="setting:post.launch.prose"> ... </div>
+```
+
+Code blocks keep a language and a file name and are coloured on the server
+when the page is drawn, in the classes `t-c` (comment), `t-s` (string), `t-k`
+(keyword), `t-n` (number) and `t-f` (function), inside the page's own code
+block (`figure[data-code]`, or `<template data-prose-code>` naming one for a
+post that has none). A part of the design inside the body that is not words
+(a form, a product card) is marked `data-prose-island="1"` and kept as it is.
+
 ## Locking the parts a client must not change
 
 New in 0.14.
