@@ -94,10 +94,10 @@ final class ProseHtml
         }
         $pattern = $xpath->query('.//figure[@data-code] | .//pre', $prose)->item(0)
             ?? $xpath->query('//body//figure[@data-code] | //body//pre[not(ancestor::*[@data-edit-prose])]')->item(0);
-        $pattern = $pattern instanceof DOMElement ? $pattern->cloneNode(true) : null;
         if ($pattern instanceof DOMElement && $pattern->tagName === 'pre' && $pattern->parentNode instanceof DOMElement && $pattern->parentNode->hasAttribute('data-code')) {
-            $pattern = $pattern->parentNode->cloneNode(true);
+            $pattern = $pattern->parentNode;
         }
+        $pattern = $pattern instanceof DOMElement ? $pattern->cloneNode(true) : null;
 
         while ($prose->firstChild) {
             $prose->removeChild($prose->firstChild);
@@ -178,7 +178,9 @@ final class ProseHtml
             return $pre;
         }
 
-        $block = $doc->importNode($pattern, true);
+        // a copy each time (the pattern is always this page's): importNode hands back the very node when it is already
+        // the document's, and every code block of a post was the one element moved to the last (the pilot walk, 11 Dec 2026)
+        $block = $pattern->cloneNode(true);
         // the design's pattern is a sample: its keys and editor marks go, its classes and Copy button stay
         foreach ([$block, ...iterator_to_array((new DOMXPath($doc))->query('.//*', $block))] as $node) {
             if ($node instanceof DOMElement) {
@@ -471,7 +473,9 @@ final class ProseHtml
     private static function inline(DOMNode $node, DOMDocument $out): ?DOMNode
     {
         if ($node->nodeType === XML_TEXT_NODE) {
-            return $out->createTextNode((string) $node->nodeValue);
+            // a browser writes a space it means to keep as a no-break one ("the <b>boring</b>&nbsp;tool"); a no-break
+            // space on its own is a plain one, and one beside another space is kept
+            return $out->createTextNode((string) preg_replace('/(?<![ \x{00A0}])\x{00A0}(?![ \x{00A0}])/u', ' ', (string) $node->nodeValue));
         }
         if (! $node instanceof DOMElement) {
             return null;

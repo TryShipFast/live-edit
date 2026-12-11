@@ -91,4 +91,22 @@ class APostIsWrittenAsOneTest extends Plain
         $this->assertStringContainsString('<pre class="prose-code" data-lang="python" tabindex="0"><code class="lang-python"><span class="t-k">def</span> <span class="t-f">go</span>(): <span class="t-k">pass</span></code></pre>', $html);
         $this->assertSame(1, substr_count($html, '<style data-prose-code'));
     }
+
+    public function test_a_space_the_browser_kept_from_collapsing_is_a_plain_one(): void
+    {
+        $this->assertSame("<p>Pick the <strong>boring</strong> tool, \u{00A0}twice</p><pre data-lang=\"text\"><code>a\u{00A0}b</code></pre>",
+            ProseHtml::clean("<p>Pick the <b>boring</b>\u{00A0}tool, \u{00A0}twice</p><pre><code>a\u{00A0}b</code></pre>"));
+    }
+
+    public function test_every_code_block_of_a_post_is_drawn_in_the_designs_own(): void
+    {
+        $doc = new \DOMDocument;
+        @$doc->loadHTML('<html><body><div class="prose" data-edit-prose="x"><p>old</p><figure class="code" data-code><figcaption><span class="code__file">f.sql</span></figcaption><pre><code class="lang-sql">X</code></pre></figure></div></body></html>');
+        $prose = (new \DOMXPath($doc))->query('//div')->item(0);
+        ProseHtml::drawnInto($prose, '<p>a</p><pre data-lang="sql" data-file="jobs.sql"><code>SELECT 1;</code></pre><p>b</p><pre data-lang="python" data-file="retry.py"><code>def x(): pass</code></pre><pre data-lang="go"><code>x := 1</code></pre>');
+        $html = $doc->saveHTML($prose);
+
+        $this->assertSame(3, substr_count($html, '<figure class="code"'));
+        $this->assertMatchesRegularExpression('#<p>a</p><figure[^>]*data-file="jobs.sql"[\s\S]*<p>b</p><figure[^>]*data-lang="python"[\s\S]*retry\.py[\s\S]*<figure[^>]*data-lang="go"#', $html);
+    }
 }

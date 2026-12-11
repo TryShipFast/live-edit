@@ -58,7 +58,7 @@ import { anOrA, clickedName, itemNoun, partName } from './part-name.js';
 import { addressFromTheRoot } from './site-address.js';
 import { biggestThatFits, howMuchSurvives, inSourcePixels, movedWithin, whatIsThereNow } from './fitting.js';
 import { attrsWorthSending, creditWorthSending } from './only-what-changed.js';
-import { attachProse, PROSE, PROSE_CSS } from './prose-editor.js';
+import { attachProse, PROSE, PROSE_CSS, isProseKey, postSaid } from './prose-editor.js';
 import { confirm as confirmChange, expectChange, takeExpected } from './verify.js';
 import { apiRequestFor, attributeOf, backgroundImageOf, classListWith, declaredStyleProps, displayedValue, iconNamesIn, isJsonResponse, looksLikeAPicture, orderedIcons, ownTextOf, parseEditKey, requestInit, stylePropsFor, interactiveTarget, nameOfControl, givesUpAfter, ranOutOfTime, WAITS_AT_MOST, wordsEditedElsewhere, PUTS_BACK, worthReverting, shownWords, heardNotSeen, styledWordsIn, looksLikeAConsentNote, nameForWords, withAnotherDate, dateShownIn } from './support.js';
 
@@ -2339,7 +2339,7 @@ const bootLiveEdit = () => {
                 // change you cannot read is a change you cannot check.
                 // (a change said in words may have nothing to strike through: a product just added)
                 const said = arrangement(change);
-                const beforeWords = said ? said.before : trim(change.before);
+                const beforeWords = said ? said.before : isProseKey(change.key) ? postSaid(change.before).said : trim(change.before);
                 if (change.before && beforeWords) {
                     const before = document.createElement('p');
                     before.className = 'le-change-before';
@@ -2576,6 +2576,7 @@ const bootLiveEdit = () => {
         };
 
         const labelForChange = (change) => {
+            if (isProseKey(change.key)) return 'Your post';
             const named = namedByTheHost(change);
             if (named) return named.label;
             const said = arrangement(change);
@@ -2670,6 +2671,7 @@ const bootLiveEdit = () => {
          * its children, the row shows the sentence a visitor will read.
          */
         const readsOnThePageAs = (change) => {
+            if (isProseKey(change.key)) return postSaid(change.after ?? change.value).said;
             const named = namedByTheHost(change);
             if (named) return named.after;
             // the shop's WhatsApp number as a number, not the link it is kept as (https://wa.me/234...)

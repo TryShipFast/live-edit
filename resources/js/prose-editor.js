@@ -67,10 +67,41 @@ export const shortcutFor = (line) => {
     if (/^> $/.test(said)) return 'blockquote';
     if (/^[-*] $/.test(said)) return 'ul';
     if (/^1[.)] $/.test(said)) return 'ol';
-    if (/^```[\w+#-]*$/.test(said) && said.length >= 3) return 'code';
+    // code waits for the language to be typed: "```python" then a space (or Enter, see fenceOf)
+    if (/^```[\w+#-]* $/.test(said)) return 'code';
     if (/^(---|\*\*\*)$/.test(said)) return 'hr';
 
     return null;
+};
+
+/** A post's key: its body written as one (".prose", a row's copy "@n…" after it). */
+export const isProseKey = (key) => /\.prose(?:@[\w-]+)*$/.test(String(key ?? ''));
+
+/**
+ * A post said in words for a list of changes: what a reader meets first and how long it is, never its markup
+ * (the pilot walk on The Founder Engineer, 11 Dec 2026: the review before Publish read "Text <p>When we started…").
+ */
+export const postSaid = (html) => {
+    const saved = String(html ?? '');
+    const text = saved.replace(/<pre\b[\s\S]*?<\/pre>/gi, ' ').replace(/<[^>]*>/g, ' ')
+        .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&amp;/g, '&')
+        .replace(/\s+/g, ' ').trim();
+    const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+    const words = text ? text.split(' ').length : 0;
+    const codes = (saved.match(/<pre\b/gi) ?? []).length;
+    const pictures = (saved.match(/<img\b/gi) ?? []).length;
+    const size = [count(words, 'word'), codes ? count(codes, 'code block') : '', pictures ? count(pictures, 'picture') : ''].filter(Boolean).join(', ');
+    const most = 80;
+    const start = text.length <= most ? text : `${text.slice(0, text.lastIndexOf(' ', most) > most * 0.6 ? text.lastIndexOf(' ', most) : most).trim()}…`;
+
+    return { text, size, said: start ? `${size}: “${start}”` : size };
+};
+
+/** The language of a line that opens code with Enter ("```sql"), or null when the line is not a fence. */
+export const fenceOf = (line) => {
+    const found = String(line ?? '').replace(/ /g, ' ').trim().match(/^```([\w+#-]*)$/);
+
+    return found ? found[1] : null;
 };
 
 const SIMPLE = new Set(['P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'BLOCKQUOTE', 'HR', 'DIV']);
@@ -262,7 +293,8 @@ export function attachProse(body, { save, pickImage = null, notify = () => {}, d
     const takeOver = (node) => {
         for (const one of [node, ...node.querySelectorAll('*')]) {
             for (const name of [...one.getAttributeNames()]) {
-                if (name === 'data-edit' || name.startsWith('data-edit-') || name === 'data-kit-reached' || name === 'data-field') {
+                // a part's style handle too: the page's own outline and "Paragraph" label were drawn over the words being written
+                if (name === 'data-edit' || name.startsWith('data-edit-') || name === 'data-kit-reached' || name === 'data-field' || name === 'data-style' || name === 'data-style-props') {
                     one.setAttribute(`data-prose-was-${name}`, one.getAttribute(name));
                     one.removeAttribute(name);
                 }
@@ -272,8 +304,11 @@ export function attachProse(body, { save, pickImage = null, notify = () => {}, d
 
     const codeBar = (block) => {
         if (block.querySelector(':scope > [data-le-chrome].le-prose-codebar')) return;
+        // a block drawn from a post says its language, and its file only when it has one: the name shown in its bar is
+        // then the language's ("SQL"), not a file. Only the design's own sample takes its file from the bar.
+        const drawn = block.hasAttribute('data-lang');
         block.dataset.lang = languageOf(block.dataset.lang || block.querySelector('code')?.className.match(/(?:lang|language)-([\w+#-]+)/)?.[1]);
-        if (!block.dataset.file) {
+        if (!block.dataset.file && !drawn) {
             const named = block.querySelector('.code__file, [data-code-file]');
             if (named?.textContent.trim()) block.dataset.file = named.textContent.trim();
         }
@@ -321,11 +356,12 @@ export function attachProse(body, { save, pickImage = null, notify = () => {}, d
         block.contentEditable = 'false';
         block.setAttribute('data-prose-code', '');
         const code = block.querySelector('code') ?? block.querySelector('pre') ?? block;
-        if (!code.hasAttribute('data-prose-typed')) {
+        // the colours the page was drawn with stay while the code is read; lines a browser made are written out plain
+        if (!code.hasAttribute('data-prose-typed') && [...code.querySelectorAll('*')].some((inner) => inner.tagName !== 'SPAN')) {
             const words = codeText(code);
             code.textContent = words.replace(/\n+$/, '');
-            code.setAttribute('data-prose-typed', '');
         }
+        code.setAttribute('data-prose-typed', '');
         code.contentEditable = 'plaintext-only';
         if (code.contentEditable !== 'plaintext-only') code.contentEditable = 'true';
         code.spellcheck = false;
@@ -445,6 +481,14 @@ export function attachProse(body, { save, pickImage = null, notify = () => {}, d
             list.append(item);
             if (words) words.replaceWith(list); else put(list);
             placeCaret(item, true);
+        } else if (kind === 'blockquote') {
+            // a quote's words are paragraphs in it, so Enter makes another line of the quote, and an empty one leaves it
+            const quote = doc.createElement('blockquote');
+            const line = doc.createElement('p');
+            line.innerHTML = words && words.textContent.trim() ? inlineHtml(words) : '<br>';
+            quote.append(line);
+            if (words) words.replaceWith(quote); else put(quote);
+            placeCaret(line, true);
         } else {
             const block = doc.createElement(kind);
             block.innerHTML = words && words.textContent.trim() ? inlineHtml(words) : '<br>';
@@ -579,6 +623,21 @@ export function attachProse(body, { save, pickImage = null, notify = () => {}, d
             openMenu(button);
 
             return;
+        } else if (id === 'blockquote' && block && !isCode(block) && !isIsland(block)) {
+            // a quote again is its paragraphs again; words made a quote are a paragraph in it
+            if (block.tagName === 'BLOCKQUOTE') {
+                const lines = [...block.querySelectorAll(':scope > p')];
+                const paragraphs = lines.length ? lines : [Object.assign(doc.createElement('p'), { innerHTML: inlineHtml(block) || '<br>' })];
+                block.replaceWith(...paragraphs);
+                placeCaret(paragraphs[0], true);
+            } else {
+                const quote = doc.createElement('blockquote');
+                const line = doc.createElement('p');
+                line.innerHTML = inlineHtml(block) || '<br>';
+                quote.append(line);
+                block.replaceWith(quote);
+                placeCaret(line, true);
+            }
         } else if (block && !isCode(block) && !isIsland(block)) {
             // a heading again is a paragraph again
             const kind = block.tagName.toLowerCase() === id ? 'p' : id;
@@ -613,6 +672,20 @@ export function attachProse(body, { save, pickImage = null, notify = () => {}, d
     };
 
     // ---- typing ----
+    // a line typed as a shortcut ("## ", "```js") becomes that block, and code takes the language typed
+    const becomes = (kind, block, language = '') => {
+        block.innerHTML = '<br>';
+        placeCaret(block);
+        make(kind, block);
+        if (!language) return;
+        const made = caretBlock()?.closest?.('[data-prose-code]') ?? body.querySelector('[data-prose-code]:last-of-type');
+        if (made) {
+            made.dataset.lang = languageOf(language);
+            const select = made.querySelector('.le-prose-codebar select');
+            if (select) select.value = made.dataset.lang;
+            changed();
+        }
+    };
     const onKeydown = (event) => {
         if (!menu.hidden) {
             if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -639,26 +712,75 @@ export function attachProse(body, { save, pickImage = null, notify = () => {}, d
         const inCode = event.target.closest?.('[data-prose-code]');
         if (inCode) {
             // Tab in code is two spaces; Enter is a new line of code; Enter on an empty last line leaves the code
+            // the code's own text is written here: a browser's insertText of a new line makes a paragraph inside it
+            const code = inCode.querySelector('code') ?? inCode;
+            const typeInCode = (words) => {
+                const selection = win.getSelection();
+                if (!selection?.rangeCount) return;
+                if (!selection.isCollapsed) selection.deleteFromDocument();
+                const before = doc.createRange();
+                before.selectNodeContents(code);
+                before.setEnd(selection.getRangeAt(0).endContainer, selection.getRangeAt(0).endOffset);
+                const at = before.toString().length;
+                const text = codeText(code);
+                // a line ending the code shows only with one more new line after it, which is not the owner's
+                const next = text.slice(0, at) + words + text.slice(at).replace(/^\n?$/, '');
+                code.textContent = next.endsWith('\n') ? `${next}\n` : next;
+                const range = doc.createRange();
+                range.setStart(code.firstChild, at + words.length);
+                range.collapse(true);
+                selection.removeAllRanges();
+                selection.addRange(range);
+            };
             if (event.key === 'Tab') {
                 event.preventDefault();
-                doc.execCommand('insertText', false, '  ');
+                typeInCode('  ');
+                changed();
             } else if (event.key === 'Enter' && !event.shiftKey) {
                 event.preventDefault();
-                const code = inCode.querySelector('code') ?? inCode;
-                const text = codeText(code);
                 const selection = win.getSelection();
-                const rest = doc.createRange();
-                rest.selectNodeContents(code);
-                if (selection?.rangeCount) rest.setStart(selection.getRangeAt(0).endContainer, selection.getRangeAt(0).endOffset);
-                const atTheEnd = !rest.toString().replace(/\n+$/, '').length;
-                if (atTheEnd && text.endsWith('\n')) {
-                    code.textContent = text.replace(/\n+$/, '');
+                const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+                const before = doc.createRange();
+                before.selectNodeContents(code);
+                const after = doc.createRange();
+                after.selectNodeContents(code);
+                if (range) {
+                    before.setEnd(range.endContainer, range.endOffset);
+                    after.setStart(range.endContainer, range.endOffset);
+                }
+                // Enter on an empty last line leaves the code; anywhere else it is a new line of code
+                if (range?.collapsed && !after.toString().replace(/\n+$/, '').length && /(^|\n)$/.test(before.toString()) && before.toString().length) {
+                    code.textContent = codeText(code).replace(/\n+$/, '');
                     placeCaret(ensureAfter(inCode));
                 } else {
-                    doc.execCommand('insertText', false, '\n');
+                    typeInCode('\n');
                 }
                 changed();
             }
+
+            return;
+        }
+        // Enter on an empty line of a quote leaves the quote, as it leaves a list
+        const quote = event.key === 'Enter' && !event.shiftKey ? win.getSelection()?.anchorNode?.parentElement?.closest?.('blockquote') ?? (win.getSelection()?.anchorNode?.closest?.('blockquote') ?? null) : null;
+        if (quote && body.contains(quote) && !isIsland(quote)) {
+            const anchor = win.getSelection().anchorNode;
+            const line = (anchor.nodeType === 1 ? anchor : anchor.parentElement).closest('p, div, blockquote');
+            if (line && line !== quote && quote.contains(line) && !line.textContent.trim()) {
+                event.preventDefault();
+                line.remove();
+                const paragraph = doc.createElement('p');
+                paragraph.innerHTML = '<br>';
+                quote.after(paragraph);
+                if (!quote.textContent.trim()) quote.remove();
+                placeCaret(paragraph);
+                changed();
+
+                return;
+            }
+        }
+        if (event.key === 'Enter' && !event.shiftKey && block && (block.tagName === 'P' || block.tagName === 'DIV') && fenceOf(block.textContent) !== null) {
+            event.preventDefault();
+            becomes('code', block, fenceOf(block.textContent));
 
             return;
         }
@@ -704,18 +826,7 @@ export function attachProse(body, { save, pickImage = null, notify = () => {}, d
             const line = block.textContent;
             const kind = shortcutFor(line);
             if (kind) {
-                block.innerHTML = '<br>';
-                placeCaret(block);
-                const language = kind === 'code' ? line.replace(/^```/, '').trim() : '';
-                make(kind, block);
-                if (language) {
-                    const made = caretBlock()?.closest?.('[data-prose-code]') ?? body.querySelector('[data-prose-code]:last-of-type');
-                    if (made) {
-                        made.dataset.lang = languageOf(language);
-                        const select = made.querySelector('.le-prose-codebar select');
-                        if (select) select.value = made.dataset.lang;
-                    }
-                }
+                becomes(kind, block, kind === 'code' ? line.replace(/^```/, '').trim() : '');
 
                 return;
             }

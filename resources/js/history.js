@@ -1,4 +1,5 @@
 import { productChangeSaid } from './product-said.js';
+import { isProseKey, postSaid } from './prose-editor.js';
 /**
  * History, said the way people already read it (owner, 8 Nov 2026: "published changes needs to be fixed too, it's
  * confusing"; Google Docs' Version history, Wix's Site history, Shopify's timeline).
@@ -84,6 +85,7 @@ export const changeSaid = (line) => {
     if (product) return `${product.label.replace(/^Product: /, '')}: ${product.lines.join('; ')}`;
     if (line.list) return listSaid(line.list, String(line.unit ?? '').startsWith('arrangement:') ? 'section' : 'card');
     if (line.kind === 'style') return 'Changed how it looks';
+    if (isProseKey(line.key)) return `Your post: ${postSaid(line.after).size}`;
     const what = capital(String(line.what ?? '').replace(/^the /, '')) || 'Words';
     // a sale's end or start on its own (the price unchanged)
     if (line.what === 'the sale end day' && typeof line.after === 'string') return /\d/.test(line.after) ? `Sale now ends ${line.after.replace(/ \d{4}$/, '')}` : 'Sale now has no end day';

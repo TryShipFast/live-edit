@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { attachProse, blocksFor, codeText, languageOf, pastedHtml, pastedText, proseHtml, shortcutFor } from '../../resources/js/prose-editor.js';
+import { attachProse, blocksFor, codeText, languageOf, pastedHtml, pastedText, proseHtml, shortcutFor, fenceOf, isProseKey, postSaid } from '../../resources/js/prose-editor.js';
 
 /*
  * A post's words, written on the page as one, like Medium (the owner, 11 Dec 2026: "it's difficult to write blogs on my
@@ -56,8 +56,14 @@ describe('a post written as one', () => {
         expect(shortcutFor('> ')).toBe('blockquote');
         expect(shortcutFor('- ')).toBe('ul');
         expect(shortcutFor('1. ')).toBe('ol');
-        expect(shortcutFor('```')).toBe('code');
-        expect(shortcutFor('```bash')).toBe('code');
+        // code waits for its language: "```" alone is still being typed
+        expect(shortcutFor('```')).toBeNull();
+        expect(shortcutFor('```bash')).toBeNull();
+        expect(shortcutFor('``` ')).toBe('code');
+        expect(shortcutFor('```bash ')).toBe('code');
+        expect(fenceOf('```sql')).toBe('sql');
+        expect(fenceOf('```')).toBe('');
+        expect(fenceOf('a ```')).toBeNull();
         expect(shortcutFor('---')).toBe('hr');
         expect(shortcutFor('Hello ')).toBeNull();
         expect(languageOf('bash')).toBe('shell');
@@ -97,5 +103,19 @@ describe('a post written as one', () => {
         expect(handle.dirty).toBe(false);
         handle.detach();
         vi.useRealTimers();
+    });
+});
+
+describe('a post in a list of changes', () => {
+    it('is said in words: how long, and how it starts, never its markup', async () => {
+        const { changeSaid } = await import('../../resources/js/history.js');
+        const html = '<p>When we started, I wanted <strong>Kubernetes</strong> &amp; more.</p><pre data-lang="sql"><code>SELECT 1;</code></pre><figure><img src="/a.jpg" alt=""></figure>';
+
+        expect(isProseKey('tpl:0123456789ab.prose')).toBe(true);
+        expect(isProseKey('tpl:0123456789ab.prose@n1')).toBe(true);
+        expect(isProseKey('tpl:0123456789ab.text')).toBe(false);
+        expect(postSaid(html).said).toBe('8 words, 1 code block, 1 picture: “When we started, I wanted Kubernetes & more.”');
+        expect(postSaid('').said).toBe('0 words');
+        expect(changeSaid({ key: 'tpl:0123456789ab.prose', what: 'the words of this post', after: html })).toBe('Your post: 8 words, 1 code block, 1 picture');
     });
 });
