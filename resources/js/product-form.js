@@ -430,6 +430,8 @@ export const renderProductForm = ({
         return wrap;
     };
     let bulkSaid = '';
+    let bulkWhich = '';
+    let bulkHow = 'set';
     const choice = (words, value) => {
         const node = el('option', null, words);
         node.value = value;
@@ -453,10 +455,16 @@ export const renderProductForm = ({
         for (const [value, words] of [['set', 'Set the price to'], ['add', 'Add an amount (or -₦ to take off)'], ['percent', 'Add a percentage (or - to take off)'], ['off', 'Stop selling these'], ['on', 'Sell these again']]) how.append(choice(words, value));
         const amount = text('', () => {}, { placeholder: '₦150,000', label: 'Amount' });
         amount.classList.add('le-product-bulk-amount');
-        how.addEventListener('change', () => {
+        const showHow = () => {
             amount.hidden = how.value === 'off' || how.value === 'on';
             amount.placeholder = { set: draft.price || '₦150,000', add: '₦10,000', percent: '10' }[how.value] ?? '';
-        });
+        };
+        // what was picked stays picked after a change, so the next one starts from it
+        if ([...which.options].some((one) => one.value === bulkWhich)) which.value = bulkWhich;
+        how.value = bulkHow;
+        showHow();
+        which.addEventListener('change', () => { bulkWhich = which.value; });
+        how.addEventListener('change', () => { bulkHow = how.value; showHow(); });
         const go = button('le-btn-outline le-product-bulk-go', 'Change prices');
         const said = el('p', 'le-hint le-product-bulk-said', bulkSaid);
         said.setAttribute('role', 'status');

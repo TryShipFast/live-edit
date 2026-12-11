@@ -652,9 +652,14 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-product-not-sold th, .le-product-not-sold .le-product-value-head > span { color: var(--le-muted); text-decoration: line-through; }
 .le-product-not-sold input.le-input { opacity: .5; }
 .le-product-price-table td.le-product-price-sell { width: auto; padding-left: 8px; }
+/* a combination's words on their own line, its price, SKU and Sell under them: three boxes and long words never share one narrow row */
+.le-product-value-each .le-product-price-table, .le-product-value-each .le-product-price-table tbody { display: block; }
+.le-product-value-each .le-product-price-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 4px 6px; align-items: center; padding: 6px 0; border-top: 1px solid var(--le-line); }
+.le-product-value-each .le-product-price-row th { grid-column: 1 / -1; padding: 0; }
+.le-product-value-each .le-product-price-row td { width: auto; padding: 0; }
 .le-product-bulk { display: grid; gap: 6px; margin: 14px 0 6px; padding: 12px; border: 1px solid var(--le-line); border-radius: 12px; background: #fff; }
 .le-product-bulk > h4, .le-product-bulk > .le-hint { margin: 0; }
-.le-product-bulk-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.le-product-bulk-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .le-product-form .le-product-bulk-row .le-input { width: 100%; min-width: 0; }
 .le-product-bulk-go { grid-column: 1 / -1; justify-self: start; }
 .le-product-value-each summary { cursor: pointer; font-size: 12px; color: var(--le-body); padding: 4px 0; list-style: none; display: flex; align-items: center; gap: 4px; }
