@@ -1239,11 +1239,15 @@ export const renderShopPanel = ({
         line.maxLength = 200;
         const group = el('select', 'le-input le-shop-card-group');
         group.id = 'le-shop-card-group';
+        // a full group is shown, not chosen: the first with room is (phone walk, 11 Dec 2026: Stillwater's "An hour")
         for (const one of groups) {
-            const option = el('option', null, one.label);
+            const option = el('option', null, one.full ? `${one.label} (full: ${one.full} at most)` : one.label);
             option.value = one.key;
+            option.disabled = Boolean(one.full);
             group.append(option);
         }
+        const roomy = groups.find((one) => !one.full);
+        if (roomy) group.value = roomy.key;
         const kind = el('select', 'le-input le-shop-card-kind');
         kind.id = 'le-shop-card-kind';
         for (const one of kinds) {
@@ -1257,6 +1261,14 @@ export const renderShopPanel = ({
         if (groups.length > 1) form.append(labelled(group, 'Show it in', 'The group on this page it is listed in.'));
         const go = el('button', 'le-btn le-shop-new-go', 'Add this product');
         go.type = 'submit';
+        // every group full: said before the owner types, not after they press Add
+        const allFull = groups.length > 0 && !roomy;
+        if (allFull) {
+            go.disabled = true;
+            form.append(el('p', 'le-hint le-hint--warn le-shop-groups-full', groups.length > 1
+                ? 'Every group on this page is full. Delete a product from one first, then add yours.'
+                : `This list is full: it holds ${groups[0].full} at most. Delete a product from it first, then add yours.`));
+        }
         form.append(go);
         form.addEventListener('submit', async (event) => {
             event.preventDefault();
@@ -1293,7 +1305,7 @@ export const renderShopPanel = ({
 
                 return;
             }
-            const chosen = groups.find((one) => one.key === group.value) ?? groups[0];
+            const chosen = groups.find((one) => one.key === group.value) ?? roomy ?? groups[0];
             go.disabled = true;
             go.textContent = 'Adding…';
             try {

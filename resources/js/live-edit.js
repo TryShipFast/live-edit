@@ -5257,7 +5257,15 @@ const bootLiveEdit = () => {
             return [...document.querySelectorAll('main [data-edit-list]')]
                 .filter((list) => list.dataset.editListKind !== 'sections' && !list.closest('[data-kit-computed]')
                     && [...list.children].some(soldWhereItStands))
-                .map((list) => ({ key: list.dataset.editList, label: (list.dataset.editListLabel || list.closest('[data-edit-section-label]')?.dataset.editSectionLabel || 'Products').trim() }))
+                .map((list) => {
+                    // full: as many as it holds (data-edit-list-max), so the form offers a group with room (phone walk,
+                    // 11 Dec 2026: Stillwater's first group was full, and Add this product was refused)
+                    const most = parseInt(list.dataset.editListMax ?? '', 10);
+                    const has = [...list.children].filter((child) => child.dataset.editItem).length;
+
+                    return { key: list.dataset.editList, label: (list.dataset.editListLabel || list.closest('[data-edit-section-label]')?.dataset.editSectionLabel || 'Products').trim(),
+                        ...(Number.isFinite(most) && most > 0 && has >= most ? { full: most } : {}) };
+                })
                 .filter((one) => !seen.has(one.key) && seen.add(one.key));
         };
         /*

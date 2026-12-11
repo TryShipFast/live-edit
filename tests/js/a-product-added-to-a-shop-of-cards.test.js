@@ -45,6 +45,34 @@ describe('a product added to a shop of cards', () => {
         container.remove();
     });
 
+    // phone walk, 11 Dec 2026: Stillwater's first group held its 3, and Add this product was refused after typing
+    it('picks a group with room, and shows a full one as full', async () => {
+        const container = document.createElement('div');
+        const addCard = vi.fn(async () => {});
+        renderShopPanel({ container, config: { products: dishes() }, save: async () => {}, addCard, done: () => {},
+            cardGroups: () => [{ key: 'tpl:hour', label: 'An hour', full: 3 }, { key: 'tpl:ritual', label: 'A ritual' }] });
+        const form = container.querySelector('form.le-shop-new-card');
+        const options = [...form.querySelectorAll('#le-shop-card-group option')];
+
+        expect(options.map((o) => [o.textContent, o.disabled])).toEqual([['An hour (full: 3 at most)', true], ['A ritual', false]]);
+        expect(form.querySelector('#le-shop-card-group').value).toBe('tpl:ritual');
+        form.querySelector('#le-shop-card-name').value = 'Walk ritual';
+        form.querySelector('#le-shop-card-price').value = '₦21,000';
+        form.dispatchEvent(new Event('submit', { cancelable: true }));
+        await vi.waitFor(() => expect(addCard).toHaveBeenCalled());
+        expect(addCard.mock.calls[0][0].group).toBe('tpl:ritual');
+    });
+
+    it('says so before any typing when every group is full', () => {
+        const container = document.createElement('div');
+        renderShopPanel({ container, config: { products: dishes() }, save: async () => {}, addCard: async () => {},
+            cardGroups: () => [{ key: 'tpl:hour', label: 'An hour', full: 3 }, { key: 'tpl:ritual', label: 'A ritual', full: 3 }] });
+        const form = container.querySelector('form.le-shop-new-card');
+
+        expect(form.querySelector('.le-shop-new-go').disabled).toBe(true);
+        expect(form.querySelector('.le-shop-groups-full')?.textContent).toBe('Every group on this page is full. Delete a product from one first, then add yours.');
+    });
+
     it('is refused without a price, in words', async () => {
         const container = document.createElement('div');
         const addCard = vi.fn(async () => {});
