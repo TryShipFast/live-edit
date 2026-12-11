@@ -16,6 +16,7 @@
  * product = { id, key, record: { name, price, sku, desc, photos, options: [{ name, hint, values }], prices }, saved,
  *             href, page, priced }   // `priced`: the page shows a price for each choice (else options have none)
  */
+import { glyphIcon } from './glyphs.js';
 
 export const PRODUCT_FORM_JOIN = ' · ';
 
@@ -395,7 +396,9 @@ export const renderProductForm = ({
                 const open = more.querySelector('details')?.open ?? false;
                 const box = el('details', 'le-product-value-each');
                 box.open = open;
-                box.append(el('summary', null, `Price with each other choice (${mine.length})`));
+                const fold = el('summary', null, `Price with each other choice (${mine.length})`);
+                fold.prepend(glyphIcon('chevronRight', 14));
+                box.append(fold);
                 const table = el('table', 'le-product-price-table');
                 const tbody = el('tbody');
                 for (const combination of mine) {

@@ -647,7 +647,10 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-product-form .le-product-value-cost input { width: 112px; min-width: 0; }
 .le-product-form .le-product-value-cost .le-product-value-sku { width: 84px; }
 .le-product-value-each { margin-top: 4px; }
-.le-product-value-each summary { cursor: pointer; font-size: 12px; color: var(--le-body); padding: 4px 0; }
+.le-product-value-each summary { cursor: pointer; font-size: 12px; color: var(--le-body); padding: 4px 0; list-style: none; display: flex; align-items: center; gap: 4px; }
+.le-product-value-each summary::-webkit-details-marker { display: none; }
+.le-product-value-each summary .le-icon-svg { display: inline-flex; transition: transform .15s; }
+.le-product-value-each[open] summary .le-icon-svg { transform: rotate(90deg); }
 .le-product-form .le-product-value-new { gap: 6px; flex-wrap: nowrap; }
 .le-product-form .le-product-value-new input { flex: 1 1 auto; width: auto; min-width: 0; }
 .le-product-option-remove { justify-self: start; color: var(--le-danger); }
