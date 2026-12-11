@@ -1,5 +1,13 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.75 (11 Dec 2026)
+
+- Change many prices at once, in a product's form: every combination, or every one with a choice of any option
+  ("Every Dark brown"), set to a price, raised or lowered by an amount or a percentage, or no longer sold, as
+  Shopify's bulk editor and WooCommerce's bulk actions do.
+- Each combination has a Sell tick: one not sold is left off the website and cannot be bought.
+- An opened choice shows each combination's words on their own line, with its price, SKU and Sell under them.
+
 ## 0.23.74 (11 Dec 2026)
 
 - In a product's form, each choice holds its own price and SKU, instead of a table of prices under the options. With
