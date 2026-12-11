@@ -2409,6 +2409,12 @@ const bootLiveEdit = () => {
                 return false;
             }
 
+            // A product's record is its words, not a picture, though its photo on the page is keyed by it: the Publish
+            // list showed a broken picture whose address was the record (start-afresh video, 11 Dec 2026).
+            if (/^\s*[{[]/.test(String(change.after ?? '')) || /^\s*[{[]/.test(String(change.before ?? ''))) {
+                return false;
+            }
+
             if (document.querySelector(`[data-edit-img="setting:${CSS.escape(change.key)}"]`)) {
                 return true;
             }
