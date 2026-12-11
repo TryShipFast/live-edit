@@ -17,6 +17,7 @@
  *             href, page, priced }   // `priced`: the page shows a price for each choice (else options have none)
  */
 import { glyphIcon } from './glyphs.js';
+import { amountOf, writePrice } from './sale.js';
 
 export const PRODUCT_FORM_JOIN = ' · ';
 
@@ -28,6 +29,59 @@ export const combinationsOf = (options, join = PRODUCT_FORM_JOIN) => options.red
 
 /** A price as a shopper reads it, a number in it: what the host accepts (TheProductRecord::read). */
 export const readsAsAPrice = (price) => /\d/.test(String(price ?? '')) && String(price).length <= 40 && !/[<>"]/.test(String(price));
+
+/** The combinations a choice is in: `which` = { option, value } (option counts the options that have choices), or null for all. */
+export const combinationsWith = (combinations, which, join = PRODUCT_FORM_JOIN) => (which
+    ? combinations.filter((combination) => combination.split(join)[which.option] === which.value)
+    : [...combinations]);
+
+/*
+ * Many prices changed at once, as Shopify's bulk editor and WooCommerce's "Set regular prices" / "Increase prices by"
+ * do (owner, 11 Dec 2026: "our commerce should be complex and easy to understand especially for novices and others
+ * coming from similar settings"). `how`: set (the price is the amount), add (the amount on top; "-₦5,000" takes it
+ * off), percent ("10" or "-10"), off (not sold: a variant deleted in Shopify, not made in WooCommerce) or on (sold
+ * again). A combination with no price of its own starts from `base`, the product's price. Returns { prices, changed }
+ * or { error }; `prices` is a new object, the one given is not touched.
+ */
+export const pricesChangedAtOnce = (prices, combinations, { how, amount = '', base = '' }) => {
+    const out = JSON.parse(JSON.stringify(prices ?? {}));
+    const typed = String(amount ?? '').trim();
+    const take = /^\s*[-−]/.test(typed) ? -1 : 1;
+    let changed = 0;
+    if (!combinations.length) return { error: 'Pick the choices to change.' };
+    if (how === 'off' || how === 'on') {
+        for (const combination of combinations) {
+            const set = out[combination] ?? { price: '', sku: '' };
+            if (how === 'off' && !set.off) { out[combination] = { ...set, off: true }; changed += 1; }
+            if (how === 'on' && set.off) { const { off, ...rest } = set; out[combination] = rest; changed += 1; }
+        }
+        return { prices: out, changed };
+    }
+    if (how === 'set') {
+        if (!readsAsAPrice(typed) || amountOf(typed) === null || amountOf(typed) <= 0) return { error: 'Type the new price, like ₦150,000.' };
+        const price = /^\D*\d/.test(typed) && /^[\d.,\s]+$/.test(typed) ? writePrice(amountOf(typed), base || '₦0') : typed;
+        for (const combination of combinations) {
+            const set = out[combination] ?? { price: '', sku: '' };
+            if ((set.price || base) !== price || !set.price) { out[combination] = { ...set, price }; changed += 1; }
+        }
+        return { prices: out, changed };
+    }
+    const figure = how === 'percent' ? Number(typed.replace(/[%\s+−-]/g, '')) : amountOf(typed);
+    if (figure === null || !Number.isFinite(figure) || figure === 0) {
+        return { error: how === 'percent' ? 'Type a percentage, like 10 or -10.' : 'Type an amount, like ₦10,000 or -₦5,000.' };
+    }
+    for (const combination of combinations) {
+        const set = out[combination] ?? { price: '', sku: '' };
+        const from = set.price || base;
+        const now = amountOf(from);
+        if (now === null) return { error: `${combination} has no price to change. Give the product a price first.` };
+        const next = how === 'percent' ? Math.round((now * (1 + (take * figure) / 100)) / 100) * 100 : now + take * figure;
+        if (next <= 0) return { error: `That would make ${combination} cost nothing.` };
+        out[combination] = { ...set, price: writePrice(next, from) };
+        changed += 1;
+    }
+    return { prices: out, changed };
+};
 
 /**
  * The record as it will be saved, or the sentence that says what to fix (the host checks it again).
@@ -63,8 +117,9 @@ export const productToSave = (draft, { join = PRODUCT_FORM_JOIN, limits = { phot
         const code = String(set.sku ?? '').trim();
         if (own && !readsAsAPrice(own)) return { error: `The price of ${combination} needs a number, like ₦4,000.` };
         if (code && !/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(code)) return { error: `The SKU of ${combination} uses letters, numbers and dashes.` };
-        if ((own && own !== price) || code) prices[combination] = { price: own === price ? '' : own, sku: code };
+        if ((own && own !== price) || code || set.off) prices[combination] = { price: own === price ? '' : own, sku: code, ...(set.off ? { off: true } : {}) };
     }
+    if (combinations.length && combinations.every((combination) => prices[combination]?.off)) return { error: 'Sell at least one of its choices, or delete the product.' };
 
     return { record: { name, price, sku, desc: String(draft.desc ?? '').replace(/\r\n/g, '\n').trim(), photos, options, prices } };
 };
@@ -296,6 +351,7 @@ export const renderProductForm = ({
         optionsList.querySelector('.le-product-option:last-child input')?.focus();
     });
     const pricesPart = el('div', 'le-product-prices');
+    const bulkPart = el('div', 'le-product-bulk-part');
     const drawOptions = () => {
         optionsList.replaceChildren();
         draft.options.forEach((option, n) => {
@@ -350,8 +406,81 @@ export const renderProductForm = ({
         addOption.hidden = draft.options.length >= limits.options;
         drawPrices();
     };
+    /* "We sell it": a combination the shop does not sell is not on the page and cannot be bought. */
+    const selling = (combination, boxes, row) => {
+        const wrap = el('label', 'le-product-sell');
+        const tick = el('input');
+        tick.type = 'checkbox';
+        tick.checked = !draft.prices[combination]?.off;
+        tick.setAttribute('aria-label', `Sell ${combination}`);
+        const words = el('small', null, 'Sell');
+        const show = () => {
+            const off = !tick.checked;
+            row?.classList.toggle('le-product-not-sold', off);
+            for (const box of boxes) box.disabled = off;
+            words.textContent = off ? 'Not sold' : 'Sell';
+        };
+        tick.addEventListener('change', () => {
+            const set = draft.prices[combination] ?? { price: '', sku: '' };
+            if (tick.checked) { const { off, ...rest } = set; draft.prices[combination] = rest; } else draft.prices[combination] = { ...set, off: true };
+            show();
+        });
+        wrap.append(tick, words);
+        show();
+        return wrap;
+    };
+    let bulkSaid = '';
+    const choice = (words, value) => {
+        const node = el('option', null, words);
+        node.value = value;
+        return node;
+    };
+    const drawBulk = (options, combinations) => {
+        const box = el('div', 'le-product-bulk');
+        box.append(el('h4', 'le-label', 'Change many prices at once'));
+        box.append(el('p', 'le-hint', 'Pick which choices, then how. Every price they are part of changes; Save product keeps it.'));
+        const which = el('select', 'le-input le-product-bulk-which');
+        which.setAttribute('aria-label', 'Which prices');
+        which.append(choice(`Every one (${combinations.length})`, ''));
+        options.forEach((option, n) => {
+            const group = doc.createElement('optgroup');
+            group.label = option.name || `Option ${n + 1}`;
+            for (const value of option.values) group.append(choice(`Every ${value} (${combinationsWith(combinations, { option: n, value }, join).length})`, `${n}\u0000${value}`));
+            which.append(group);
+        });
+        const how = el('select', 'le-input le-product-bulk-how');
+        how.setAttribute('aria-label', 'How');
+        for (const [value, words] of [['set', 'Set the price to'], ['add', 'Add an amount (or -₦ to take off)'], ['percent', 'Add a percentage (or - to take off)'], ['off', 'Stop selling these'], ['on', 'Sell these again']]) how.append(choice(words, value));
+        const amount = text('', () => {}, { placeholder: '₦150,000', label: 'Amount' });
+        amount.classList.add('le-product-bulk-amount');
+        how.addEventListener('change', () => {
+            amount.hidden = how.value === 'off' || how.value === 'on';
+            amount.placeholder = { set: draft.price || '₦150,000', add: '₦10,000', percent: '10' }[how.value] ?? '';
+        });
+        const go = button('le-btn-outline le-product-bulk-go', 'Change prices');
+        const said = el('p', 'le-hint le-product-bulk-said', bulkSaid);
+        said.setAttribute('role', 'status');
+        go.addEventListener('click', () => {
+            const [n, value] = which.value === '' ? [null, null] : which.value.split('\u0000');
+            const picked = combinationsWith(combinations, n === null ? null : { option: Number(n), value }, join);
+            const answer = pricesChangedAtOnce(draft.prices, picked, { how: how.value, amount: amount.value, base: draft.price });
+            if (answer.error) { said.textContent = answer.error; said.classList.add('le-hint--warn'); amount.focus(); return; }
+            draft.prices = answer.prices;
+            const whom = which.value === '' ? 'every combination' : `every ${value}`;
+            bulkSaid = answer.changed
+                ? `${answer.changed} ${answer.changed === 1 ? 'price' : 'prices'} changed (${whom}). Save product to keep ${answer.changed === 1 ? 'it' : 'them'}.`
+                : `Nothing to change: ${whom} already ${how.value === 'off' ? 'is not sold' : how.value === 'on' ? 'is sold' : 'has that price'}.`;
+            drawPrices();
+            optionsPart.querySelector('.le-product-bulk-go')?.focus();
+        });
+        const row = el('div', 'le-product-bulk-row');
+        row.append(which, how, amount, go);
+        box.append(row, said);
+        return box;
+    };
     const drawPrices = () => {
         pricesPart.replaceChildren();
+        bulkPart.replaceChildren();
         if (product.priced === false) return;
         const options = draft.options.filter((option) => option.values.length);
         if (!options.length) return;
@@ -366,6 +495,7 @@ export const renderProductForm = ({
         const inline = options[0] === draft.options[0] && options[0].values.every((value) => slot('cost', value));
         if (inline) {
             pricesPart.replaceChildren(el('p', 'le-hint', `Each choice of ${options[0].name || 'the first option'} holds its price. Leave one empty to sell it at ${draft.price || 'the product’s price'}.`));
+            bulkPart.replaceChildren(drawBulk(options, combinations));
             for (const group of options[0].values) {
                 const cost = slot('cost', group);
                 const more = slot('more', group);
@@ -374,7 +504,7 @@ export const renderProductForm = ({
                     const code = text(draft.prices[group]?.sku ?? '', (value) => { draft.prices[group] = { price: draft.prices[group]?.price ?? '', sku: value }; }, { placeholder: 'SKU', label: `SKU of ${group}` });
                     price.classList.add('le-product-value-price');
                     code.classList.add('le-product-value-sku');
-                    cost.replaceChildren(price, code);
+                    cost.replaceChildren(price, code, selling(group, [price, code], cost.closest('.le-product-value')));
                     more.replaceChildren();
                     continue;
                 }
@@ -412,7 +542,9 @@ export const renderProductForm = ({
                     a.append(price);
                     const b = el('td');
                     b.append(code);
-                    tr.append(a, b);
+                    const c = el('td', 'le-product-price-sell');
+                    c.append(selling(combination, [price, code], tr));
+                    tr.append(a, b, c);
                     tbody.append(tr);
                 }
                 table.append(tbody);
@@ -456,7 +588,7 @@ export const renderProductForm = ({
             pricesPart.append(table);
         }
     };
-    optionsPart.append(optionsList, addOption, pricesPart);
+    optionsPart.append(optionsList, addOption, bulkPart, pricesPart);
     // Options in full (several options, a price for each combination): where the sizes cannot say it
     optionsPart.hidden = sizesFirst || Boolean(card);
     sizesPart.hidden = !sizesFirst || Boolean(card);
