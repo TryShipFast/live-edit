@@ -34,6 +34,8 @@ class ApplyEdit
     public function __invoke(Site $site, ApiToken $token, string $key, string $value, ?string $locale = null, ?TeamWrite $team = null): array
     {
         $this->policy->assert($key, $value);
+        // a post's words are kept as plain blocks, whatever the browser sent (ProseHtml)
+        $value = \ShipFast\LiveEdit\Support\ProseHtml::savedAs($key, $value);
 
         /*
          * The developer's half of the site stays the developer's.

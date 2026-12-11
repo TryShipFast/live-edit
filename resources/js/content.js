@@ -1187,7 +1187,10 @@ export const defendContent = (doc, { limit = 12, debounce = 60 } = {}) => {
      * the shop's own reprinting is left alone.
      */
     const watched = [...doc.querySelectorAll('[data-edit], [data-edit-img], [data-edit-href]')]
-        .filter((element) => !element.hasAttribute('data-kit-price'));
+        .filter((element) => !element.hasAttribute('data-kit-price'))
+        // a post's words are written where they are (prose-editor.js): typing in them is not the theme writing over
+        // them; a part of the design kept in the post is still defended
+        .filter((element) => !element.closest?.('[data-edit-prose]') || Boolean(element.closest('[data-prose-island]')));
 
     if (watched.length === 0) {
         return null;

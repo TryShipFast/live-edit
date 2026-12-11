@@ -786,6 +786,18 @@ class MarkupScanner
             $node->setAttribute('style', trim($style.";background-image:url('".$url."')", '; '));
         }
 
+        /*
+         * A post's words written as one (ProseHtml): drawn last, in place of the design's paragraphs, whose own keys
+         * hold what the owner typed into them before the post was written as one, and are read until then.
+         */
+        foreach (iterator_to_array($xpath->query('//*[@data-edit-prose]')) as $node) {
+            $value = $node instanceof DOMElement ? $node->getAttribute('data-edit-prose') : '';
+            $key = str_starts_with($value, 'setting:') ? substr($value, strlen('setting:')) : null;
+            if ($key !== null && array_key_exists($key, $overrides) && trim((string) $overrides[$key]) !== '') {
+                \ShipFast\LiveEdit\Support\ProseHtml::drawnInto($node, (string) $overrides[$key]);
+            }
+        }
+
         $this->dropPreloadsFor($xpath, $replacedSources);
 
         return $this->serialize();

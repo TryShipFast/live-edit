@@ -46,6 +46,7 @@ class LiveEditController extends Controller
         $policy = new EditPolicy;
         $value = $validated['value'] ?? '';
         $policy->assert($validated['key'], $value);
+        $value = \ShipFast\LiveEdit\Support\ProseHtml::savedAs($validated['key'], $value);
 
         $this->writeSetting($this->localeKey($validated['key'], $validated['locale'] ?? null), $value);
 

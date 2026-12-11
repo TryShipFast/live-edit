@@ -118,7 +118,8 @@ class EditPolicy
      */
     public function longestValue(string $key): int
     {
-        return 10000;
+        // a post's words, written as one (ProseHtml): a long article
+        return \ShipFast\LiveEdit\Support\ProseHtml::isAKey($key) ? \ShipFast\LiveEdit\Support\ProseHtml::MOST_BYTES : 10000;
     }
 
     public function assertKey(string $key): void

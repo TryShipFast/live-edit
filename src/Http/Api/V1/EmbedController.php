@@ -36,6 +36,7 @@ class EmbedController
     private const FILES = [
         'embed.js' => 'boot.js',
         'content.js' => 'content.js',
+        'prose-editor.js' => 'prose-editor.js',
         'session.js' => 'session.js',
         'autotag.js' => 'autotag.js',
         'live-edit.js' => 'live-edit.js',

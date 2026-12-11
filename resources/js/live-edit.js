@@ -58,6 +58,7 @@ import { anOrA, clickedName, itemNoun, partName } from './part-name.js';
 import { addressFromTheRoot } from './site-address.js';
 import { biggestThatFits, howMuchSurvives, inSourcePixels, movedWithin, whatIsThereNow } from './fitting.js';
 import { attrsWorthSending, creditWorthSending } from './only-what-changed.js';
+import { attachProse, PROSE, PROSE_CSS } from './prose-editor.js';
 import { confirm as confirmChange, expectChange, takeExpected } from './verify.js';
 import { apiRequestFor, attributeOf, backgroundImageOf, classListWith, declaredStyleProps, displayedValue, iconNamesIn, isJsonResponse, looksLikeAPicture, orderedIcons, ownTextOf, parseEditKey, requestInit, stylePropsFor, interactiveTarget, nameOfControl, givesUpAfter, ranOutOfTime, WAITS_AT_MOST, wordsEditedElsewhere, PUTS_BACK, worthReverting, shownWords, heardNotSeen, styledWordsIn, looksLikeAConsentNote, nameForWords, withAnotherDate, dateShownIn } from './support.js';
 
@@ -3158,8 +3159,55 @@ const bootLiveEdit = () => {
                 }
             }
         };
+        /*
+         * A post's words, written on the page as one (prose-editor.js), on a template that marks its body
+         * (data-edit-prose): written from the moment editing starts, saved as the owner pauses.
+         */
+        const writing = new Map();
+        const writingIn = (node) => {
+            const body = node?.closest?.(PROSE);
+
+            return Boolean(body && writing.has(body) && !node.closest('[data-prose-island]'));
+        };
+        const startWriting = (on) => {
+            if (!on) {
+                writing.forEach((handle) => handle.detach());
+                writing.clear();
+
+                return;
+            }
+            if (!document.getElementById('le-prose-css')) {
+                const style = document.createElement('style');
+                style.id = 'le-prose-css';
+                style.textContent = PROSE_CSS;
+                document.head.append(style);
+            }
+            for (const body of document.querySelectorAll(PROSE)) {
+                const key = String(body.getAttribute('data-edit-prose') ?? '').replace(/^setting:/, '');
+                if (!key || writing.has(body) || (mayEditLocked !== true && body.closest('[data-live-lock]'))) continue;
+                writing.set(body, attachProse(body, {
+                    save: (html) => saveSetting(key, html, 'the words of this post'),
+                    pickImage: () => new Promise((resolve, reject) => {
+                        openImagePicker(body, async (what) => {
+                            try {
+                                if (what?.url) return resolve(what.url);
+                                if (!what?.file) return resolve(null);
+                                const form = new FormData();
+                                form.append('file', what.file);
+                                const response = await request('/live-edit/upload', { method: 'POST', body: form });
+                                resolve((await response.json()).url);
+                            } catch (error) {
+                                reject(error);
+                            }
+                        }, 'Upload', 'picture', 'A picture in your post');
+                    }),
+                    notify,
+                }));
+            }
+        };
         const setEditing = (on) => {
             keepConsentNotesInPlace(on);
+            startWriting(on);
             // a note the website shows a moment after loading (Maren's starts hidden) is found when it appears
             if (on) [900, 3000].forEach((wait) => window.setTimeout(() => { if (document.body.classList.contains('editing')) keepConsentNotesInPlace(true); }, wait));
             // the lists from a link show their rows, as visitors see them, from the first moment of editing
@@ -10794,6 +10842,10 @@ const bootLiveEdit = () => {
                 // Clicks inside the overlay retarget to its shadow host.
                 if (event.target === ui.root || ui.root.contains(event.target)) return;
                 if (event.target.closest('[data-live-create]')) return;
+                // A post's words are written where they are (prose-editor.js), its +, menu and bar are its own; a
+                // part of the design kept in the post (data-prose-island) still opens as before.
+                if (event.target.closest?.('[data-le-chrome]')) return;
+                if (writingIn(event.target)) return;
                 /*
                  * The business's own facts (logo, name, phone, WhatsApp, email, address) are set once in Branding and
                  * shown wherever the template marks them (TEMPLATE-BRANDING.md, "Business details"). Pressing one opens
@@ -10969,6 +11021,8 @@ const bootLiveEdit = () => {
          */
         function anythingUnsaved() {
             if (current?.dirty) return true;
+            // a post's words not yet saved (they save a moment after the owner stops typing)
+            if ([...writing.values()].some((handle) => handle.dirty)) return true;
 
             return [...ui.shadow.querySelectorAll('.le-drawer.is-open :is(.le-brand-actions, .le-seo-actions) .le-btn:not(:disabled)')]
                 .some((button) => button.getClientRects().length > 0);

@@ -1,0 +1,832 @@
+/*
+ * A post's words, written on the page as one, like Medium (the owner, 11 Dec 2026: "the blog post should feature
+ * intelligent editors like Medium and also have a code highlighter"; "it's difficult to write blogs on my personal
+ * website"). The body a template marks (data-edit-prose) becomes one place to write:
+ *
+ *   - Enter makes a new paragraph; a heading's Enter goes back to a paragraph.
+ *   - A + beside an empty line, or "/" typed on one, offers a heading, a subheading, a list, a numbered list, a quote,
+ *     code, a picture and a divider.
+ *   - Selected words get a small bar: bold, italic, link, heading, subheading, quote, code. On a phone the bar stays
+ *     above the keyboard while the post is being written.
+ *   - Typing "## ", "### ", "> ", "- ", "1. ", "```" or "---" at the start of a line makes that block.
+ *   - Pasted words keep their headings, lists, links, bold and italic, and nothing else.
+ *   - Code is typed or pasted as it is, with its language and file name; it is coloured where it is drawn (CodeColours).
+ *   - A part of the design that is not words (The Blogger's "Shop the look") stays where it is, edited as before.
+ *
+ * Saved a moment after the owner stops typing, as plain blocks (ProseHtml::clean on the server is the last word).
+ */
+
+export const PROSE = '[data-edit-prose]';
+
+/** The languages a code block offers (CodeColours::LANGUAGES), in the words a person reads. */
+export const LANGUAGES = [
+    ['text', 'Plain text'], ['js', 'JavaScript'], ['ts', 'TypeScript'], ['php', 'PHP'], ['python', 'Python'], ['sql', 'SQL'],
+    ['shell', 'Shell'], ['go', 'Go'], ['ruby', 'Ruby'], ['java', 'Java'], ['kotlin', 'Kotlin'], ['swift', 'Swift'],
+    ['rust', 'Rust'], ['c', 'C'], ['cpp', 'C++'], ['csharp', 'C#'], ['dart', 'Dart'], ['html', 'HTML'], ['css', 'CSS'],
+    ['json', 'JSON'], ['yaml', 'YAML'],
+];
+
+const ALIASES = {
+    javascript: 'js', jsx: 'js', node: 'js', typescript: 'ts', tsx: 'ts', py: 'python', bash: 'shell', sh: 'shell',
+    zsh: 'shell', console: 'shell', golang: 'go', rb: 'ruby', kt: 'kotlin', rs: 'rust', 'c++': 'cpp', cs: 'csharp',
+    xml: 'html', scss: 'css', yml: 'yaml', plain: 'text', txt: 'text',
+};
+
+export const languageOf = (name) => {
+    const bare = String(name ?? '').trim().toLowerCase().replace(/^(lang|language)-/, '');
+    if (LANGUAGES.some(([id]) => id === bare)) return bare;
+
+    return ALIASES[bare] ?? 'text';
+};
+
+/** What the + and / menus offer, with the words typed after "/" that find each. */
+export const BLOCKS = [
+    { id: 'h2', label: 'Heading', words: 'heading title h2' },
+    { id: 'h3', label: 'Subheading', words: 'subheading h3 small heading' },
+    { id: 'ul', label: 'Bulleted list', words: 'list bullet bulleted ul' },
+    { id: 'ol', label: 'Numbered list', words: 'numbered list ordered ol 1' },
+    { id: 'blockquote', label: 'Quote', words: 'quote blockquote' },
+    { id: 'code', label: 'Code', words: 'code snippet pre block' },
+    { id: 'image', label: 'Picture', words: 'image picture photo img' },
+    { id: 'hr', label: 'Divider', words: 'divider line rule hr separator' },
+];
+
+/** The blocks "/" finds for the words typed after it. */
+export const blocksFor = (typed) => {
+    const words = String(typed ?? '').trim().toLowerCase();
+    if (!words) return BLOCKS;
+
+    return BLOCKS.filter((block) => block.label.toLowerCase().startsWith(words) || block.words.split(' ').some((word) => word.startsWith(words)));
+};
+
+/** Typed at the start of a line, what it becomes ("## " a heading). */
+export const shortcutFor = (line) => {
+    const said = String(line ?? '').replace(/ /g, ' ');
+    if (/^#{1,2} $/.test(said)) return 'h2';
+    if (/^#{3,4} $/.test(said)) return 'h3';
+    if (/^> $/.test(said)) return 'blockquote';
+    if (/^[-*] $/.test(said)) return 'ul';
+    if (/^1[.)] $/.test(said)) return 'ol';
+    if (/^```[\w+#-]*$/.test(said) && said.length >= 3) return 'code';
+    if (/^(---|\*\*\*)$/.test(said)) return 'hr';
+
+    return null;
+};
+
+const SIMPLE = new Set(['P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'BLOCKQUOTE', 'HR', 'DIV']);
+const KEEP_INLINE = new Set(['A', 'STRONG', 'B', 'EM', 'I', 'U', 'S', 'CODE', 'BR', 'MARK', 'SUB', 'SUP', 'DEL']);
+const DROP = new Set(['SCRIPT', 'STYLE', 'TEMPLATE', 'IFRAME', 'OBJECT', 'BUTTON', 'INPUT', 'SELECT', 'TEXTAREA', 'NOSCRIPT', 'SVG', 'META', 'LINK']);
+
+/** The design's own class on a block (a lead paragraph): its names only, never the editor's. */
+const classOf = (node) => {
+    const names = String(node?.getAttribute?.('class') ?? '').replace(/[^A-Za-z0-9_ -]/g, '').split(/\s+/)
+        .filter((name) => name && !name.startsWith('le-')).slice(0, 6);
+
+    return names.length ? ` class="${names.join(' ')}"` : '';
+};
+
+const escape = (text) => String(text ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** Is this a code block: the design's own (figure[data-code]), a <pre>, or one the editor made. */
+export const isCode = (node) => node?.nodeType === 1 && (node.matches('figure[data-code], pre, [data-prose-code]')
+    || (node.tagName === 'FIGURE' && Boolean(node.querySelector('pre'))));
+
+/** A part of the design that is not words: kept as it is (data-prose-island). */
+export const isIsland = (node) => node?.nodeType === 1 && (node.hasAttribute('data-prose-island')
+    || (!SIMPLE.has(node.tagName) && !isCode(node) && !(node.tagName === 'FIGURE' && node.querySelector('img'))));
+
+/** A code block's words as typed: a <br> or a line's <div> is a new line. */
+export const codeText = (node) => {
+    let text = '';
+    for (const child of node?.childNodes ?? []) {
+        if (child.nodeType === 3) text += child.nodeValue;
+        else if (child.nodeType === 1) {
+            if (child.hasAttribute?.('data-le-chrome')) continue;
+            if (child.tagName === 'BR') text += '\n';
+            else if (child.tagName === 'DIV' || child.tagName === 'P') text += `${text && !text.endsWith('\n') ? '\n' : ''}${codeText(child)}\n`;
+            else text += codeText(child);
+        }
+    }
+
+    return text;
+};
+
+/** The words of a block, without the editor's or the design's marks: only what a post is written in. */
+export const inlineHtml = (node) => {
+    let out = '';
+    for (const child of node?.childNodes ?? []) {
+        if (child.nodeType === 3) {
+            out += escape(child.nodeValue);
+            continue;
+        }
+        if (child.nodeType !== 1 || child.hasAttribute('data-le-chrome') || DROP.has(child.tagName)) continue;
+        const tag = { B: 'strong', I: 'em', STRIKE: 's' }[child.tagName] ?? child.tagName.toLowerCase();
+        if (!KEEP_INLINE.has(tag.toUpperCase())) {
+            out += inlineHtml(child);
+            continue;
+        }
+        if (tag === 'br') {
+            out += '<br>';
+            continue;
+        }
+        if (tag === 'a') {
+            const href = child.getAttribute('href') ?? '';
+            out += /^\s*(javascript|data|vbscript):/i.test(href) || !href ? inlineHtml(child) : `<a href="${escape(href)}">${inlineHtml(child)}</a>`;
+            continue;
+        }
+        out += `<${tag}>${inlineHtml(child)}</${tag}>`;
+    }
+
+    return out;
+};
+
+const listHtml = (list) => `<${list.tagName.toLowerCase()}${classOf(list)}>${[...list.children].filter((one) => one.tagName === 'LI').map((item) => {
+    const nested = [...item.children].filter((one) => one.tagName === 'UL' || one.tagName === 'OL');
+    const words = item.cloneNode(true);
+    words.querySelectorAll(':scope > ul, :scope > ol').forEach((one) => one.remove());
+
+    return `<li${classOf(item)}>${inlineHtml(words)}${nested.map(listHtml).join('')}</li>`;
+}).join('')}</${list.tagName.toLowerCase()}>`;
+
+/** The body as it is saved: plain blocks, code as its words, a kept part of the design by its place. */
+export const proseHtml = (body) => {
+    const out = [];
+    let loose = '';
+    const flush = () => {
+        if (loose.trim()) out.push(`<p>${loose.trim()}</p>`);
+        loose = '';
+    };
+    for (const node of body?.childNodes ?? []) {
+        if (node.nodeType === 3) {
+            loose += escape(node.nodeValue);
+            continue;
+        }
+        if (node.nodeType !== 1 || node.hasAttribute('data-le-chrome') || DROP.has(node.tagName)) continue;
+        if (KEEP_INLINE.has(node.tagName) || node.tagName === 'SPAN') {
+            loose += inlineHtml({ childNodes: [node] });
+            continue;
+        }
+        flush();
+        if (isCode(node)) {
+            const code = node.querySelector('code') ?? node.querySelector('pre') ?? node;
+            const language = languageOf(node.dataset.lang || code.className.match(/(?:^|\s)(?:lang|language)-([\w+#-]+)/)?.[1]);
+            const file = (node.dataset.file ?? '').trim();
+            out.push(`<pre data-lang="${language}"${file ? ` data-file="${escape(file)}"` : ''}><code>${escape(codeText(code).replace(/\n+$/, ''))}</code></pre>`);
+        } else if (node.hasAttribute('data-prose-island')) {
+            out.push(`<div data-prose-island="${escape(node.getAttribute('data-prose-island'))}"></div>`);
+        } else if (node.tagName === 'HR') {
+            out.push('<hr>');
+        } else if (node.tagName === 'UL' || node.tagName === 'OL') {
+            out.push(listHtml(node));
+        } else if (node.tagName === 'FIGURE') {
+            const img = node.querySelector('img');
+            const src = img?.getAttribute('src') ?? '';
+            if (img && src && !/^\s*(javascript|data):/i.test(src)) {
+                const caption = node.querySelector('figcaption');
+                out.push(`<figure${classOf(node)}><img src="${escape(src)}" alt="${escape(img.getAttribute('alt') ?? '')}">${caption && caption.textContent.trim() ? `<figcaption>${inlineHtml(caption)}</figcaption>` : ''}</figure>`);
+            }
+        } else if (node.tagName === 'BLOCKQUOTE') {
+            const words = [...node.children].some((one) => one.tagName === 'P')
+                ? [...node.children].filter((one) => one.tagName === 'P').map((one) => `<p>${inlineHtml(one)}</p>`).join('')
+                : inlineHtml(node);
+            if (node.textContent.trim()) out.push(`<blockquote${classOf(node)}>${words}</blockquote>`);
+        } else if (/^H[1-6]$/.test(node.tagName)) {
+            const level = { H1: 'h2', H2: 'h2', H3: 'h3', H4: 'h4', H5: 'h4', H6: 'h4' }[node.tagName];
+            if (node.textContent.trim()) out.push(`<${level}${classOf(node)}>${inlineHtml(node)}</${level}>`);
+        } else if (node.tagName === 'P' || node.tagName === 'DIV') {
+            const words = inlineHtml(node);
+            if (node.textContent.trim() || node.querySelector('img')) out.push(`<p${node.tagName === 'P' ? classOf(node) : ''}>${words}</p>`);
+        } else if (isIsland(node)) {
+            // a part of the design the server did not number: kept by its words, as the design wrote it
+            if (node.textContent.trim()) out.push(`<p>${inlineHtml(node)}</p>`);
+        }
+    }
+    flush();
+
+    return out.join('');
+};
+
+/** Pasted words, as a post is written: headings, paragraphs, lists, quotes, code, links, bold and italic. */
+export const pastedHtml = (html, doc = document) => {
+    const parsed = new (doc.defaultView ?? window).DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
+    const body = parsed.body;
+    body.querySelectorAll([...DROP].join(',')).forEach((one) => one.remove());
+    // Google Docs wraps everything in a <b style="font-weight:normal">; a bold that is not bold is its words
+    body.querySelectorAll('b[style*="font-weight:normal"], b[style*="font-weight: normal"]').forEach((b) => b.replaceWith(...b.childNodes));
+    // words styled bold or italic by a stylesheet-less paste (Docs, Word) are bold or italic
+    body.querySelectorAll('span[style]').forEach((span) => {
+        const style = span.getAttribute('style') ?? '';
+        let wrapped = null;
+        if (/font-weight:\s*(bold|[6-9]00)/i.test(style)) wrapped = parsed.createElement('strong');
+        if (/font-style:\s*italic/i.test(style)) {
+            const em = parsed.createElement('em');
+            if (wrapped) wrapped.append(em); else wrapped = em;
+        }
+        if (wrapped) {
+            (wrapped.firstElementChild ?? wrapped).append(...span.childNodes);
+            span.replaceWith(wrapped);
+        }
+    });
+    // a pasted <div> per line is a paragraph per line
+    body.querySelectorAll('div').forEach((div) => {
+        if (![...div.children].some((child) => SIMPLE.has(child.tagName) || child.tagName === 'PRE' || child.tagName === 'FIGURE')) {
+            const p = parsed.createElement('p');
+            p.append(...div.childNodes);
+            div.replaceWith(p);
+        } else div.replaceWith(...div.childNodes);
+    });
+    body.querySelectorAll('section, article, main, header, footer, aside').forEach((one) => one.replaceWith(...one.childNodes));
+
+    return proseHtml(body);
+};
+
+/** Plain words pasted: a paragraph a blank line apart, a line break within one. */
+export const pastedText = (text) => String(text ?? '').replace(/\r\n?/g, '\n').split(/\n{2,}/)
+    .map((part) => part.trim()).filter(Boolean)
+    .map((part) => `<p>${escape(part).replace(/\n/g, '<br>')}</p>`).join('');
+
+/**
+ * The body, written on the page. `save(html)` keeps it; `pickImage()` resolves to a picture's address (or null);
+ * `notify(words)` says something. Returns { detach, flush, dirty }.
+ */
+export function attachProse(body, { save, pickImage = null, notify = () => {}, doc = document, wait = 1200, touch = null } = {}) {
+    const win = doc.defaultView ?? window;
+    const onTouch = touch ?? Boolean(win.matchMedia?.('(pointer: coarse)').matches);
+    let dirty = false;
+    let saving = null;
+    let timer = null;
+    let last = null;
+
+    // what the design marked for click-to-edit inside the body is now written here: its marks go (kept aside, so
+    // a part of the design kept as it is still opens as before)
+    const takeOver = (node) => {
+        for (const one of [node, ...node.querySelectorAll('*')]) {
+            for (const name of [...one.getAttributeNames()]) {
+                if (name === 'data-edit' || name.startsWith('data-edit-') || name === 'data-kit-reached' || name === 'data-field') {
+                    one.setAttribute(`data-prose-was-${name}`, one.getAttribute(name));
+                    one.removeAttribute(name);
+                }
+            }
+        }
+    };
+
+    const codeBar = (block) => {
+        if (block.querySelector(':scope > [data-le-chrome].le-prose-codebar')) return;
+        block.dataset.lang = languageOf(block.dataset.lang || block.querySelector('code')?.className.match(/(?:lang|language)-([\w+#-]+)/)?.[1]);
+        if (!block.dataset.file) {
+            const named = block.querySelector('.code__file, [data-code-file]');
+            if (named?.textContent.trim()) block.dataset.file = named.textContent.trim();
+        }
+        const bar = doc.createElement('div');
+        bar.className = 'le-prose-codebar';
+        bar.setAttribute('data-le-chrome', '');
+        bar.contentEditable = 'false';
+        const language = doc.createElement('select');
+        language.setAttribute('aria-label', 'Language of this code');
+        for (const [id, label] of LANGUAGES) {
+            const option = doc.createElement('option');
+            option.value = id;
+            option.textContent = label;
+            language.append(option);
+        }
+        language.value = block.dataset.lang;
+        language.addEventListener('change', () => { block.dataset.lang = language.value; changed(); });
+        const file = doc.createElement('input');
+        file.type = 'text';
+        file.placeholder = 'File name (optional)';
+        file.setAttribute('aria-label', 'File name of this code');
+        file.value = block.dataset.file ?? '';
+        file.addEventListener('input', () => {
+            block.dataset.file = file.value.trim();
+            const named = block.querySelector('.code__file, [data-code-file]');
+            if (named) named.textContent = file.value.trim() || LANGUAGES.find(([id]) => id === block.dataset.lang)?.[1] || 'Code';
+            changed();
+        });
+        const remove = doc.createElement('button');
+        remove.type = 'button';
+        remove.textContent = 'Remove code';
+        remove.addEventListener('click', () => {
+            const paragraph = doc.createElement('p');
+            paragraph.append(doc.createElement('br'));
+            block.replaceWith(paragraph);
+            placeCaret(paragraph);
+            changed();
+        });
+        bar.append(language, file, remove);
+        block.prepend(bar);
+    };
+
+    // code: its words typed as they are; its colours come back when it is drawn
+    const codeBlock = (block) => {
+        block.contentEditable = 'false';
+        block.setAttribute('data-prose-code', '');
+        const code = block.querySelector('code') ?? block.querySelector('pre') ?? block;
+        if (!code.hasAttribute('data-prose-typed')) {
+            const words = codeText(code);
+            code.textContent = words.replace(/\n+$/, '');
+            code.setAttribute('data-prose-typed', '');
+        }
+        code.contentEditable = 'plaintext-only';
+        if (code.contentEditable !== 'plaintext-only') code.contentEditable = 'true';
+        code.spellcheck = false;
+        codeBar(block);
+
+        return code;
+    };
+
+    const prepare = () => {
+        for (const node of [...body.children]) {
+            if (node.hasAttribute('data-le-chrome') || node.tagName === 'STYLE') continue;
+            if (isCode(node)) {
+                takeOver(node);
+                codeBlock(node);
+            } else if (isIsland(node)) {
+                node.contentEditable = 'false';
+            } else {
+                takeOver(node);
+            }
+        }
+        if (!body.textContent.trim() && !body.querySelector('img, [data-prose-island], [data-prose-code]')) {
+            body.replaceChildren(Object.assign(doc.createElement('p'), { innerHTML: '<br>' }));
+        }
+    };
+
+    const blockOf = (node) => {
+        let at = node?.nodeType === 1 ? node : node?.parentNode;
+        while (at && at.parentNode !== body) at = at.parentNode;
+
+        return at && at.parentNode === body ? at : null;
+    };
+    const caretBlock = () => {
+        const selection = win.getSelection();
+
+        return selection?.rangeCount ? blockOf(selection.getRangeAt(0).startContainer) : null;
+    };
+    const placeCaret = (node, atEnd = false) => {
+        const range = doc.createRange();
+        range.selectNodeContents(node);
+        range.collapse(!atEnd);
+        const selection = win.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        node.focus?.();
+    };
+
+    const changed = () => {
+        dirty = true;
+        win.clearTimeout(timer);
+        timer = win.setTimeout(() => void flush(), wait);
+        showPlus();
+    };
+
+    const flush = async () => {
+        win.clearTimeout(timer);
+        if (!dirty) return saving;
+        const html = proseHtml(body);
+        if (html === last) {
+            dirty = false;
+
+            return saving;
+        }
+        dirty = false;
+        saving = Promise.resolve(save(html)).then(() => { last = html; }, (error) => {
+            dirty = true;
+            notify(error?.message || 'Your post could not be saved. Check your connection; it will try again as you type.');
+        });
+
+        return saving;
+    };
+
+    // ---- making blocks ----
+    const make = (kind, from = caretBlock()) => {
+        const anchor = from && from.parentNode === body ? from : null;
+        const words = anchor && !isCode(anchor) && !isIsland(anchor) && anchor.tagName !== 'HR' ? anchor : null;
+        const put = (node) => {
+            if (words && !words.textContent.trim() && !words.querySelector('img')) words.replaceWith(node);
+            else if (anchor) anchor.after(node);
+            else body.append(node);
+        };
+        if (kind === 'code') {
+            const pre = doc.createElement('pre');
+            pre.className = 'prose-code';
+            const code = doc.createElement('code');
+            code.append(doc.createTextNode(''));
+            pre.append(code);
+            put(pre);
+            const typed = codeBlock(pre);
+            ensureAfter(pre);
+            placeCaret(typed);
+        } else if (kind === 'hr') {
+            const hr = doc.createElement('hr');
+            put(hr);
+            placeCaret(ensureAfter(hr));
+        } else if (kind === 'image') {
+            if (!pickImage) return notify('Pictures cannot be added here.');
+            void Promise.resolve(pickImage()).then((src) => {
+                if (!src) return;
+                const figure = doc.createElement('figure');
+                const img = doc.createElement('img');
+                img.src = src;
+                img.alt = '';
+                const caption = doc.createElement('figcaption');
+                caption.setAttribute('data-placeholder', 'Say what the picture shows (optional)');
+                figure.append(img, caption);
+                put(figure);
+                ensureAfter(figure);
+                placeCaret(caption);
+                changed();
+            }, (error) => notify(error?.message || 'The picture could not be added.'));
+
+            return;
+        } else if (kind === 'ul' || kind === 'ol') {
+            const list = doc.createElement(kind);
+            const item = doc.createElement('li');
+            item.innerHTML = words?.innerHTML && words.textContent.trim() ? inlineHtml(words) : '<br>';
+            list.append(item);
+            if (words) words.replaceWith(list); else put(list);
+            placeCaret(item, true);
+        } else {
+            const block = doc.createElement(kind);
+            block.innerHTML = words && words.textContent.trim() ? inlineHtml(words) : '<br>';
+            if (words) words.replaceWith(block); else put(block);
+            placeCaret(block, true);
+        }
+        changed();
+    };
+    const ensureAfter = (node) => {
+        let next = node.nextElementSibling;
+        if (!next || isCode(next) || isIsland(next) || next.tagName === 'HR') {
+            next = doc.createElement('p');
+            next.innerHTML = '<br>';
+            node.after(next);
+        }
+
+        return next;
+    };
+
+    // ---- the + and / menu ----
+    const plus = doc.createElement('button');
+    plus.type = 'button';
+    plus.className = 'le-prose-plus';
+    plus.setAttribute('data-le-chrome', '');
+    plus.setAttribute('aria-label', 'Add a heading, list, quote, code, picture or divider');
+    plus.textContent = '+';
+    plus.hidden = true;
+    const menu = doc.createElement('div');
+    menu.className = 'le-prose-menu';
+    menu.setAttribute('data-le-chrome', '');
+    menu.setAttribute('role', 'menu');
+    menu.hidden = true;
+    let slashFrom = null;
+    let menuChoices = [];
+    let menuAt = 0;
+    const drawMenu = (choices) => {
+        menuChoices = choices;
+        menuAt = Math.min(menuAt, Math.max(0, choices.length - 1));
+        menu.replaceChildren(...choices.map((block, index) => {
+            const item = doc.createElement('button');
+            item.type = 'button';
+            item.setAttribute('role', 'menuitem');
+            item.dataset.block = block.id;
+            item.textContent = block.label;
+            item.classList.toggle('is-active', index === menuAt);
+            item.addEventListener('mousedown', (event) => event.preventDefault());
+            item.addEventListener('click', () => choose(block.id));
+            return item;
+        }));
+        if (!choices.length) menu.append(Object.assign(doc.createElement('p'), { textContent: 'Nothing called that. Keep typing, or press Escape.' }));
+    };
+    const openMenu = (near, choices = BLOCKS) => {
+        menuAt = 0;
+        drawMenu(choices);
+        const box = near.getBoundingClientRect();
+        menu.style.top = `${win.scrollY + box.bottom + 6}px`;
+        menu.style.left = `${win.scrollX + Math.max(8, Math.min(box.left, win.innerWidth - 240))}px`;
+        menu.hidden = false;
+    };
+    const closeMenu = () => {
+        menu.hidden = true;
+        slashFrom = null;
+    };
+    const choose = (id) => {
+        const block = caretBlock() ?? lastEmpty;
+        // the "/" and what was typed after it go, the block takes their line
+        if (slashFrom && block && block.textContent.trim().startsWith('/')) block.innerHTML = '<br>';
+        closeMenu();
+        if (block) placeCaret(block, true);
+        make(id, block);
+    };
+    plus.addEventListener('mousedown', (event) => event.preventDefault());
+    plus.addEventListener('click', () => (menu.hidden ? openMenu(plus) : closeMenu()));
+    let lastEmpty = null;
+    const showPlus = () => {
+        const block = caretBlock();
+        const empty = block && (block.tagName === 'P' || block.tagName === 'DIV') && !block.textContent.trim() && !block.querySelector('img');
+        lastEmpty = empty ? block : lastEmpty;
+        if (!empty) {
+            plus.hidden = true;
+
+            return;
+        }
+        const box = block.getBoundingClientRect();
+        plus.style.top = `${win.scrollY + box.top + Math.max(0, (box.height - 32) / 2)}px`;
+        plus.style.left = `${win.scrollX + Math.max(4, box.left - 44)}px`;
+        plus.hidden = false;
+    };
+
+    // ---- the bar over selected words (and above the keyboard on a phone) ----
+    const bar = doc.createElement('div');
+    bar.className = `le-prose-bar${onTouch ? ' is-docked' : ''}`;
+    bar.setAttribute('data-le-chrome', '');
+    bar.setAttribute('role', 'toolbar');
+    bar.setAttribute('aria-label', 'Format');
+    bar.hidden = true;
+    const tools = [
+        ['bold', 'B', 'Bold'], ['italic', 'I', 'Italic'], ['link', 'Link', 'Link'], ['h2', 'H', 'Heading'],
+        ['h3', 'h', 'Subheading'], ['blockquote', '“', 'Quote'], ['code', '</>', 'Code in a line'],
+        ...(onTouch ? [['add', '+', 'Add a block']] : []),
+    ];
+    for (const [id, text, label] of tools) {
+        const button = doc.createElement('button');
+        button.type = 'button';
+        button.dataset.tool = id;
+        button.textContent = text;
+        button.title = label;
+        button.setAttribute('aria-label', label);
+        button.addEventListener('mousedown', (event) => event.preventDefault());
+        button.addEventListener('click', () => tool(id, button));
+        bar.append(button);
+    }
+    const tool = (id, button) => {
+        const block = caretBlock();
+        if (id === 'bold' || id === 'italic') doc.execCommand(id);
+        else if (id === 'link') {
+            const selection = win.getSelection();
+            const inLink = selection?.anchorNode?.parentElement?.closest?.('a');
+            if (inLink) {
+                doc.execCommand('unlink');
+            } else {
+                const address = win.prompt?.('Where does this link go? (a web address)', 'https://');
+                if (address && address !== 'https://') doc.execCommand('createLink', false, /^(https?:|mailto:|\/|#)/i.test(address) ? address : `https://${address}`);
+            }
+        } else if (id === 'code') {
+            const selection = win.getSelection();
+            if (selection?.rangeCount && !selection.isCollapsed) {
+                const words = selection.toString();
+                doc.execCommand('insertHTML', false, `<code>${escape(words)}</code>`);
+            }
+        } else if (id === 'add') {
+            openMenu(button);
+
+            return;
+        } else if (block && !isCode(block) && !isIsland(block)) {
+            // a heading again is a paragraph again
+            const kind = block.tagName.toLowerCase() === id ? 'p' : id;
+            const turned = doc.createElement(kind);
+            turned.innerHTML = inlineHtml(block) || '<br>';
+            block.replaceWith(turned);
+            placeCaret(turned, true);
+        }
+        changed();
+        place();
+    };
+    const place = () => {
+        const selection = win.getSelection();
+        const inside = selection?.rangeCount && body.contains(selection.getRangeAt(0).commonAncestorContainer)
+            && !blockOf(selection.anchorNode)?.matches?.('[data-prose-code], [data-prose-island]');
+        if (onTouch) {
+            bar.hidden = !(inside || body.contains(doc.activeElement));
+            const view = win.visualViewport;
+            if (!bar.hidden && view) bar.style.top = `${view.offsetTop + view.height - bar.offsetHeight - 8}px`;
+
+            return;
+        }
+        if (!inside || selection.isCollapsed) {
+            bar.hidden = true;
+
+            return;
+        }
+        const box = selection.getRangeAt(0).getBoundingClientRect();
+        bar.hidden = false;
+        bar.style.top = `${win.scrollY + box.top - bar.offsetHeight - 8}px`;
+        bar.style.left = `${win.scrollX + Math.max(8, Math.min(box.left + box.width / 2 - bar.offsetWidth / 2, win.innerWidth - bar.offsetWidth - 8))}px`;
+    };
+
+    // ---- typing ----
+    const onKeydown = (event) => {
+        if (!menu.hidden) {
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                menuAt = (menuAt + (event.key === 'ArrowDown' ? 1 : -1) + menuChoices.length) % Math.max(1, menuChoices.length);
+                drawMenu(menuChoices);
+
+                return;
+            }
+            if (event.key === 'Enter' && menuChoices[menuAt]) {
+                event.preventDefault();
+                choose(menuChoices[menuAt].id);
+
+                return;
+            }
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                closeMenu();
+
+                return;
+            }
+        }
+        const block = caretBlock();
+        const inCode = event.target.closest?.('[data-prose-code]');
+        if (inCode) {
+            // Tab in code is two spaces; Enter is a new line of code; Enter on an empty last line leaves the code
+            if (event.key === 'Tab') {
+                event.preventDefault();
+                doc.execCommand('insertText', false, '  ');
+            } else if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                const code = inCode.querySelector('code') ?? inCode;
+                const text = codeText(code);
+                const selection = win.getSelection();
+                const rest = doc.createRange();
+                rest.selectNodeContents(code);
+                if (selection?.rangeCount) rest.setStart(selection.getRangeAt(0).endContainer, selection.getRangeAt(0).endOffset);
+                const atTheEnd = !rest.toString().replace(/\n+$/, '').length;
+                if (atTheEnd && text.endsWith('\n')) {
+                    code.textContent = text.replace(/\n+$/, '');
+                    placeCaret(ensureAfter(inCode));
+                } else {
+                    doc.execCommand('insertText', false, '\n');
+                }
+                changed();
+            }
+
+            return;
+        }
+        if (event.key === 'Enter' && !event.shiftKey && block && /^H[1-6]$/.test(block.tagName)) {
+            // a heading's Enter at its end starts a paragraph, not another heading
+            const selection = win.getSelection();
+            const range = selection.getRangeAt(0);
+            const after = doc.createRange();
+            after.selectNodeContents(block);
+            after.setStart(range.endContainer, range.endOffset);
+            if (!after.toString().length) {
+                event.preventDefault();
+                const paragraph = doc.createElement('p');
+                paragraph.innerHTML = '<br>';
+                block.after(paragraph);
+                placeCaret(paragraph);
+                changed();
+            }
+        }
+        if ((event.metaKey || event.ctrlKey) && !event.altKey && ['b', 'i', 'k'].includes(event.key.toLowerCase())) {
+            event.preventDefault();
+            tool({ b: 'bold', i: 'italic', k: 'link' }[event.key.toLowerCase()]);
+        }
+        if (event.key === 'Backspace' && block && !block.textContent.trim() && block.previousElementSibling && isIsland(block.previousElementSibling)) {
+            // a part of the design is not taken out by a stray Backspace on the empty line after it
+            event.preventDefault();
+            placeCaret(block);
+        }
+    };
+    const onInput = (event) => {
+        if (event.target.closest?.('[data-prose-code]')) {
+            changed();
+
+            return;
+        }
+        const block = caretBlock();
+        // a paragraph made with Enter is a plain one: not a second lead, not the design's marks copied
+        if (event.inputType === 'insertParagraph' && block) {
+            block.removeAttribute('class');
+            for (const name of block.getAttributeNames()) if (name.startsWith('data-prose-was-') || name === 'id') block.removeAttribute(name);
+        }
+        if (block && (block.tagName === 'P' || block.tagName === 'DIV')) {
+            const line = block.textContent;
+            const kind = shortcutFor(line);
+            if (kind) {
+                block.innerHTML = '<br>';
+                placeCaret(block);
+                const language = kind === 'code' ? line.replace(/^```/, '').trim() : '';
+                make(kind, block);
+                if (language) {
+                    const made = caretBlock()?.closest?.('[data-prose-code]') ?? body.querySelector('[data-prose-code]:last-of-type');
+                    if (made) {
+                        made.dataset.lang = languageOf(language);
+                        const select = made.querySelector('.le-prose-codebar select');
+                        if (select) select.value = made.dataset.lang;
+                    }
+                }
+
+                return;
+            }
+            // "/" at the start of an empty line: the blocks, found as the owner types
+            if (line.startsWith('/') && !line.includes(' ', 1) && line.length <= 20) {
+                slashFrom = block;
+                openMenu(block, blocksFor(line.slice(1)));
+            } else if (slashFrom) closeMenu();
+        }
+        // a browser's own line (<div>) is a paragraph
+        if (block?.tagName === 'DIV' && !block.hasAttribute('data-prose-island') && !block.hasAttribute('data-prose-code')) {
+            const paragraph = doc.createElement('p');
+            paragraph.append(...block.childNodes);
+            block.replaceWith(paragraph);
+            placeCaret(paragraph, true);
+        }
+        changed();
+    };
+    const onPaste = (event) => {
+        const inCode = event.target.closest?.('[data-prose-code]');
+        const data = event.clipboardData;
+        if (!data) return;
+        event.preventDefault();
+        if (inCode) {
+            doc.execCommand('insertText', false, data.getData('text/plain'));
+        } else {
+            const html = data.getData('text/html');
+            const cleaned = html ? pastedHtml(html, doc) : pastedText(data.getData('text/plain'));
+            if (cleaned) doc.execCommand('insertHTML', false, cleaned);
+            // code pasted as a block (``` fenced, or from a code page) becomes code blocks
+            for (const pre of [...body.querySelectorAll(':scope > pre:not([data-prose-code])')]) codeBlock(pre);
+        }
+        changed();
+    };
+    const onClick = (event) => {
+        const link = event.target.closest?.('a');
+        if (link && body.contains(link) && !link.closest('[data-prose-island]')) event.preventDefault();
+        win.setTimeout(showPlus, 0);
+    };
+    const onSelection = () => {
+        place();
+        showPlus();
+    };
+    const onLeave = () => void flush();
+    const onHidden = () => { if (doc.visibilityState === 'hidden') void flush(); };
+
+    doc.execCommand?.('defaultParagraphSeparator', false, 'p');
+    prepare();
+    last = proseHtml(body);
+    body.contentEditable = 'true';
+    body.spellcheck = true;
+    body.classList.add('le-prose-writing');
+    body.setAttribute('aria-label', 'Your post. Type, or press / for a heading, list, quote, code or picture.');
+    body.setAttribute('data-placeholder', 'Write your post…');
+    doc.body.append(plus, menu, bar);
+    body.addEventListener('keydown', onKeydown);
+    body.addEventListener('input', onInput);
+    body.addEventListener('paste', onPaste);
+    body.addEventListener('click', onClick);
+    body.addEventListener('focusout', onLeave);
+    doc.addEventListener('selectionchange', onSelection);
+    doc.addEventListener('visibilitychange', onHidden);
+    win.visualViewport?.addEventListener('resize', place);
+    win.addEventListener('pagehide', onLeave);
+
+    return {
+        flush,
+        get dirty() { return dirty; },
+        detach: () => {
+            void flush();
+            body.contentEditable = 'false';
+            body.classList.remove('le-prose-writing');
+            body.removeEventListener('keydown', onKeydown);
+            body.removeEventListener('input', onInput);
+            body.removeEventListener('paste', onPaste);
+            body.removeEventListener('click', onClick);
+            body.removeEventListener('focusout', onLeave);
+            doc.removeEventListener('selectionchange', onSelection);
+            doc.removeEventListener('visibilitychange', onHidden);
+            win.visualViewport?.removeEventListener('resize', place);
+            win.removeEventListener('pagehide', onLeave);
+            body.querySelectorAll('[contenteditable]').forEach((one) => one.removeAttribute('contenteditable'));
+            plus.remove();
+            menu.remove();
+            bar.remove();
+        },
+    };
+}
+
+/** The writing area's own look, on the page (it is part of the page, not of the editor's panels). */
+export const PROSE_CSS = `
+.le-prose-writing{outline:none;caret-color:currentColor;min-height:6em}
+.le-prose-writing:focus-within{box-shadow:0 0 0 2px rgba(26,115,232,.25);border-radius:6px}
+.le-prose-writing [data-prose-island]{outline:1px dashed rgba(127,127,127,.5);outline-offset:4px;border-radius:4px}
+.le-prose-writing figcaption:empty::before,.le-prose-writing>p:only-child:empty::before,.le-prose-writing>p:only-child:has(>br:only-child)::before{content:attr(data-placeholder);opacity:.45}
+.le-prose-writing>p:only-child:has(>br:only-child)::before{content:'Write your post…'}
+.le-prose-writing [data-prose-code]{position:relative}
+.le-prose-writing [data-prose-code] code{outline:none;white-space:pre;display:block;min-height:1.5em}
+.le-prose-codebar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 6px;font:13px/1.3 system-ui,sans-serif;color:#1f2328}
+.le-prose-codebar select,.le-prose-codebar input{font:inherit;padding:4px 6px;border:1px solid #c9ced6;border-radius:6px;background:#fff;color:#1f2328;min-width:0}
+.le-prose-codebar input{flex:1 1 10em}
+.le-prose-codebar button{font:inherit;border:0;background:none;color:#b42318;cursor:pointer;padding:4px 6px}
+.le-prose-plus{position:absolute;z-index:2147483000;width:32px;height:32px;border-radius:50%;border:1px solid #c9ced6;background:#fff;color:#1f2328;font:20px/1 system-ui,sans-serif;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.le-prose-menu{position:absolute;z-index:2147483001;min-width:200px;padding:6px;border-radius:10px;background:#fff;box-shadow:0 8px 28px rgba(0,0,0,.18);display:grid;font:14px/1.3 system-ui,sans-serif;color:#1f2328}
+.le-prose-menu button{all:unset;cursor:pointer;padding:8px 10px;border-radius:6px}
+.le-prose-menu button:hover,.le-prose-menu button.is-active{background:#eef2f7}
+.le-prose-menu p{margin:6px 8px;color:#57606a}
+.le-prose-bar{position:absolute;z-index:2147483001;display:flex;gap:2px;padding:4px;border-radius:10px;background:#1f2328;box-shadow:0 6px 20px rgba(0,0,0,.25);font:600 14px/1 system-ui,sans-serif}
+.le-prose-bar.is-docked{position:fixed;left:8px;right:8px;justify-content:space-around}
+.le-prose-bar button{all:unset;cursor:pointer;color:#fff;min-width:34px;height:34px;display:grid;place-items:center;border-radius:6px;padding:0 6px}
+.le-prose-bar button:hover{background:rgba(255,255,255,.14)}
+.le-prose-bar [data-tool="italic"]{font-style:italic}
+[hidden].le-prose-plus,[hidden].le-prose-menu,[hidden].le-prose-bar{display:none}
+`;
