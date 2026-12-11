@@ -1,5 +1,13 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.74 (11 Dec 2026)
+
+- In a product's form, each choice holds its own price and SKU, instead of a table of prices under the options. With
+  several options (length, density, lace, colour), a choice has one price for all its combinations, says Varies when
+  they differ, and opens to a price for each.
+- Delete and Remove are always red buttons, and the small × on choices, sizes and photos is red.
+- Folds in the product form use the editor's line chevron.
+
 ## 0.23.73 (11 Dec 2026)
 
 - A blog post is written as one, like a document: headings, lists, quotes, pictures and code blocks are typed with
