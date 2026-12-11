@@ -17,7 +17,7 @@
  *             href, page, priced }   // `priced`: the page shows a price for each choice (else options have none)
  */
 import { glyphIcon } from './glyphs.js';
-import { amountOf, writePrice } from './sale.js';
+import { amountOf, priceStyleOf, writePrice } from './sale.js';
 
 export const PRODUCT_FORM_JOIN = ' · ';
 
@@ -29,6 +29,41 @@ export const combinationsOf = (options, join = PRODUCT_FORM_JOIN) => options.red
 
 /** A price as a shopper reads it, a number in it: what the host accepts (TheProductRecord::read). */
 export const readsAsAPrice = (price) => /\d/.test(String(price ?? '')) && String(price).length <= 40 && !/[<>"]/.test(String(price));
+
+/**
+ * One price, not a range: "₦150,000", never "200 - 300" or "₦190,000 – ₦250,000". A range read as a price is charged
+ * at its first figure and compared as its digits run together (owner, 11 Dec 2026: "does the 200 - 300 affects how
+ * price is calculated"), so neither the form nor the host keeps one. The website's TheProductRecord says the same.
+ */
+export const isOnePrice = (price) => readsAsAPrice(price) && (String(price).match(/\d[\d,]*(?:\.\d+)?/g) ?? []).length === 1;
+
+/** The price a box shows as typed: its figure alone, thousands grouped ("150000" is "150,000"), at most one point. */
+export const figureTyped = (typed, { signed = false, grouped = true } = {}) => {
+    const raw = String(typed ?? '');
+    const minus = signed && /^\s*[^\d]*[-−]/.test(raw) ? '-' : '';
+    const kept = raw.replace(/[^\d.]/g, '');
+    const [whole = '', ...rest] = kept.split('.');
+    const pence = rest.length ? `.${rest.join('').slice(0, 2)}` : '';
+    const digits = whole.replace(/^0+(?=\d)/, '');
+    return `${minus}${grouped ? digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : digits}${pence}`;
+};
+
+/**
+ * A price far below the others, as "200" typed for ₦200,000: { said, meant } with the likely price, or null. Not a
+ * refusal: a cheap thing can be cheap.
+ */
+export const priceSlip = (minor, others, like) => {
+    const known = (others ?? []).filter((one) => Number.isFinite(one) && one > 0).sort((a, b) => a - b);
+    if (!minor || minor <= 0 || !known.length) return null;
+    const middle = known[Math.floor(known.length / 2)];
+    if (minor * 50 > middle) return null;
+    const meant = minor * 1000;
+    const near = meant * 10 >= middle && meant <= middle * 10;
+    return {
+        said: `${writePrice(minor, like)} is much less than your other prices.${near ? ` Did you mean ${writePrice(meant, like)}?` : ' Check it before you save.'}`,
+        meant: near ? meant : null,
+    };
+};
 
 /** The combinations a choice is in: `which` = { option, value } (option counts the options that have choices), or null for all. */
 export const combinationsWith = (combinations, which, join = PRODUCT_FORM_JOIN) => (which
@@ -58,7 +93,7 @@ export const pricesChangedAtOnce = (prices, combinations, { how, amount = '', ba
         return { prices: out, changed };
     }
     if (how === 'set') {
-        if (!readsAsAPrice(typed) || amountOf(typed) === null || amountOf(typed) <= 0) return { error: 'Type the new price, like ₦150,000.' };
+        if (!isOnePrice(typed) || amountOf(typed) === null || amountOf(typed) <= 0) return { error: 'Type the new price, like ₦150,000.' };
         const price = /^\D*\d/.test(typed) && /^[\d.,\s]+$/.test(typed) ? writePrice(amountOf(typed), base || '₦0') : typed;
         for (const combination of combinations) {
             const set = out[combination] ?? { price: '', sku: '' };
@@ -93,6 +128,7 @@ export const productToSave = (draft, { join = PRODUCT_FORM_JOIN, limits = { phot
     if (name.length > 120) return { error: 'A product’s name can be up to 120 letters.' };
     const price = String(draft.price ?? '').trim();
     if (!readsAsAPrice(price)) return { error: `Give ${name} a price, like ₦4,000.` };
+    if (!isOnePrice(price)) return { error: `Give ${name} one price, like ₦4,000, not a range.` };
     const sku = String(draft.sku ?? '').trim();
     if (sku && !/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(sku)) return { error: 'An SKU uses letters, numbers and dashes, like CWA-1010.' };
     const photos = (draft.photos ?? []).filter(Boolean);
@@ -116,6 +152,7 @@ export const productToSave = (draft, { join = PRODUCT_FORM_JOIN, limits = { phot
         const own = String(set.price ?? '').trim();
         const code = String(set.sku ?? '').trim();
         if (own && !readsAsAPrice(own)) return { error: `The price of ${combination} needs a number, like ₦4,000.` };
+        if (own && !isOnePrice(own)) return { error: `Give ${combination} one price, like ₦4,000, not a range.` };
         if (code && !/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(code)) return { error: `The SKU of ${combination} uses letters, numbers and dashes.` };
         if ((own && own !== price) || code || set.off) prices[combination] = { price: own === price ? '' : own, sku: code, ...(set.off ? { off: true } : {}) };
     }
@@ -174,11 +211,11 @@ export const renderProductForm = ({
         return node;
     };
     let fieldCount = 0;
-    const field = (label, control, hint) => {
+    const field = (label, control, hint, target = control.querySelector?.('.le-money-box') ?? control) => {
         const wrap = el('div', 'le-field');
         const tag = el('label', 'le-label', label);
-        control.id = `le-product-${product.id}-${fieldCount += 1}`;
-        tag.htmlFor = control.id;
+        target.id = `le-product-${product.id}-${fieldCount += 1}`;
+        tag.htmlFor = target.id;
         wrap.append(tag, control);
         if (hint) wrap.append(el('p', 'le-hint', hint));
         return wrap;
@@ -192,6 +229,140 @@ export const renderProductForm = ({
         if (label) box.setAttribute('aria-label', label);
         box.addEventListener('input', () => onInput(box.value));
         return box;
+    };
+    /*
+     * A price box (owner, 11 Dec 2026: "i'm looking for the best UX/UI to avoid any complications"): the currency stands
+     * before it and is not typed, only a figure can be typed (the phone shows its number keys), thousands are grouped as
+     * typed, and pasting two figures ("₦190,000 – ₦250,000") keeps what was there and says why. It gives the price
+     * written as the shop writes them ("₦150,000"). `percent` is a percentage, `signed` lets a minus take off,
+     * `others` the prices it is checked against for a slip ("200" for ₦200,000), `shown` says what shoppers see.
+     */
+    const like = () => draft.price || Object.values(draft.prices ?? {}).map((set) => set?.price).find(Boolean) || start.price || '₦0';
+    const money = (value, onInput, { label = '', placeholder = '', percent = false, signed = false, others = null, shown = false } = {}) => {
+        const style = () => priceStyleOf(like());
+        const wrap = el('div', 'le-money-field');
+        const line = el('div', percent ? 'le-money le-money--percent' : 'le-money');
+        const before = el('span', 'le-money-sign');
+        const after = el('span', 'le-money-sign le-money-sign--after');
+        before.setAttribute('aria-hidden', 'true');
+        after.setAttribute('aria-hidden', 'true');
+        const box = el('input', 'le-input le-money-box');
+        box.type = 'text';
+        box.inputMode = 'decimal';
+        box.autocomplete = 'off';
+        if (label) box.setAttribute('aria-label', label);
+        const note = el('p', 'le-hint le-money-note');
+        note.setAttribute('role', 'status');
+        note.hidden = true;
+        const see = el('p', 'le-hint le-money-shown');
+        const minorOf = (figure) => (figure.replace(/[-,]/g, '') === '' ? null : amountOf(figure.replace(/^-/, '')));
+        const written = (figure) => {
+            const minor = minorOf(figure);
+            if (minor === null) return '';
+            if (percent) return figure.replace(/,/g, '');
+            return `${figure.startsWith('-') ? '-' : ''}${writePrice(minor, style())}`;
+        };
+        let kept = '';
+        let dismissed = null;
+        let warned = '';
+        let stopped = false;
+        const sayWhat = (figure) => {
+            const minor = minorOf(figure);
+            see.textContent = minor === null ? '' : `Shoppers see ${writePrice(minor, style())}`;
+            see.hidden = !shown || minor === null || percent;
+            note.replaceChildren();
+            note.hidden = !warned;
+            note.classList.toggle('le-hint--warn', Boolean(warned));
+            if (warned) note.append(el('span', 'le-money-warned', warned));
+            if (!others || percent || signed || minor === null || minor === dismissed) return;
+            const slip = priceSlip(minor, others(), style());
+            if (!slip) return;
+            note.hidden = false;
+            note.classList.add('le-hint--warn');
+            note.append(el('span', null, `${warned ? ' ' : ''}${slip.said}`));
+            if (slip.meant) {
+                const use = button('le-chip-btn le-money-use', `Use ${writePrice(slip.meant, style())}`);
+                use.addEventListener('click', () => { set(figureTyped(String(slip.meant / 100))); box.focus(); });
+                note.append(use);
+            }
+            const keep = button('le-chip-btn le-money-keep', `Keep ${writePrice(minor, style())}`);
+            keep.addEventListener('click', () => { dismissed = minor; sayWhat(kept); box.focus(); });
+            note.append(keep);
+            // pressing them keeps the box focused, so the note does not shift under the pointer mid-click
+            for (const one of note.querySelectorAll('button')) one.addEventListener('mousedown', (event) => event.preventDefault());
+        };
+        const set = (figure, tell = true) => {
+            kept = figure;
+            box.value = figure;
+            if (tell) onInput(written(figure));
+            sayWhat(figure);
+        };
+        const decorate = () => {
+            const { before: b, after: a } = style();
+            before.textContent = percent ? '' : b.trim();
+            after.textContent = percent ? '%' : a.trim();
+            before.hidden = !before.textContent;
+            line.style.setProperty('--le-sign', String(Math.max(1, [...before.textContent].length)));
+            after.hidden = !after.textContent;
+        };
+        const ONE = `One price only, in numbers, like ${percent ? '10' : '150,000'}.`;
+        box.addEventListener('input', () => {
+            const raw = box.value;
+            const figures = raw.match(/\d[\d,]*(?:\.\d*)?/g) ?? [];
+            if (figures.length > 1) {
+                // two figures at once: a range, or two prices pasted together. What was there stays.
+                warned = `${ONE} Shoppers are charged one price, so a range cannot be kept.`;
+                box.value = kept;
+                sayWhat(kept);
+                return;
+            }
+            // after "200 -", "200 to" or "200 ", what is typed next is not added on: "200 - 300" stays 200, not 200,300
+            const grew = raw.length > kept.length;
+            if (stopped && grew && raw.startsWith(kept)) { box.value = kept; sayWhat(kept); return; }
+            if (!grew) stopped = false;
+            if (/\d[\d,.]*\s*(?:[-–—~]|to|\s)\s*$/i.test(raw)) { stopped = true; warned = ONE; }
+            // a letter or any other sign typed is not kept either
+            const extra = raw.replace(/[\d,.]/g, '').replace(signed || percent ? /^\s*[-−]/ : /^$/, '');
+            if (extra.trim() !== '') warned = ONE;
+            const at = box.selectionStart ?? raw.length;
+            const digitsBefore = raw.slice(0, at).replace(/[^\d.]/g, '').length;
+            const figure = figureTyped(raw, { signed: signed || percent, grouped: !percent });
+            set(figure);
+            // the caret stays after the same figure it was after
+            let seen = 0;
+            let place = figure.length;
+            if (digitsBefore === 0) place = figure.startsWith('-') ? 1 : 0;
+            else for (let i = 0; i < figure.length; i += 1) if (/[\d.]/.test(figure[i]) && (seen += 1) === digitsBefore) { place = i + 1; break; }
+            try { box.setSelectionRange(place, place); } catch { /* not focused */ }
+        });
+        // a slip's buttons stay to be pressed: the note is said again only when a warning about typing ends
+        box.addEventListener('blur', () => {
+            stopped = false;
+            if (!warned) return;
+            // only the words about typing go: a slip's buttons stay where they are, to be pressed
+            warned = '';
+            note.querySelector('.le-money-warned')?.remove();
+            const span = note.querySelector('span');
+            if (span) span.textContent = span.textContent.trimStart();
+            if (!note.childElementCount) { note.hidden = true; note.classList.remove('le-hint--warn'); }
+        });
+        const show = (price) => {
+            const text = String(price ?? '');
+            const figure = text.trim() === '' ? '' : (percent ? figureTyped(text, { signed: true, grouped: false }) : `${/^\s*[^\d]*[-−]/.test(text) && signed ? '-' : ''}${figureTyped(writePrice(amountOf(text) ?? 0, { ...style(), before: '', after: '' }))}`);
+            kept = figure;
+            box.value = figure;
+            sayWhat(figure);
+        };
+        const hint = (words) => {
+            const text = String(words ?? '');
+            box.placeholder = text && amountOf(text) !== null && !/[–-]/.test(text) && isOnePrice(text) ? figureTyped(writePrice(amountOf(text), { ...style(), before: '', after: '' })) : text;
+        };
+        decorate();
+        show(value);
+        hint(placeholder);
+        line.append(before, box, after);
+        wrap.append(line, see, note);
+        return { wrap, box, show, hint, note, set, value: () => written(kept) };
     };
     const section = (title, hint, name) => {
         const box = el('section', `le-product-part le-product-part-${name}`);
@@ -280,9 +451,13 @@ export const renderProductForm = ({
 
     /* ---------------- Its words ---------------- */
     const wordsPart = section('Name and price', null, 'words');
-    const priceBox = text(draft.price, (value) => { draft.price = value; drawPrices(); }, { placeholder: '₦15,000' });
+    const amountsOf = (prices) => prices.map((price) => amountOf(String(price ?? ''))).filter((amount) => amount !== null);
+    const priceBox = money(draft.price, (value) => { draft.price = value; drawPrices(); }, {
+        label: 'Price', placeholder: '15,000', shown: true, others: () => amountsOf(Object.values(draft.prices ?? {}).map((set) => set?.price)),
+    });
+    priceBox.box.title = 'The price on its cards and its page, for example 15,000. The currency is added for you.';
     const wordsPrice = el('div');
-    const wordsPriceField = field('Price', priceBox, 'As shoppers see it, with the currency: ₦15,000.');
+    const wordsPriceField = field('Price', priceBox.wrap);
     wordsPart.append(
         field('Name', text(draft.name, (value) => { draft.name = value; }, { placeholder: 'The name shoppers see' })),
         wordsPrice,
@@ -311,7 +486,7 @@ export const renderProductForm = ({
             draft.options = [{ name: draft.options[0]?.name || sizeName, hint: draft.options[0]?.hint ?? '', values: named.map((size) => size.name.trim()) }];
             draft.prices = Object.fromEntries(named.map((size) => [size.name.trim(), { price: size.price.trim(), sku: size.sku }]));
             draft.price = named[0].price.trim();
-            priceBox.value = draft.price;
+            priceBox.show(draft.price);
         }
         wordsPrice.hidden = named.length > 0;
     };
@@ -320,12 +495,15 @@ export const renderProductForm = ({
         sizes.forEach((size, n) => {
             const row = el('div', 'le-row le-product-size');
             const name = text(size.name, (value) => { size.name = value; sizesToDraft(); gone.setAttribute('aria-label', `Delete size ${value.trim() || n + 1}`); }, { placeholder: n === 0 ? '1L' : '2L', label: `Size ${n + 1}` });
-            const price = text(size.price, (value) => { size.price = value; sizesToDraft(); }, { placeholder: '₦5,000', label: `Price of size ${n + 1}` });
+            const price = money(size.price, (value) => { size.price = value; sizesToDraft(); }, {
+                placeholder: '5,000', label: `Price of size ${n + 1}`, others: () => amountsOf(sizes.filter((one) => one !== size).map((one) => one.price)),
+            });
+            price.box.title = 'The price of this size, for example 5,000. The currency is added for you.';
             name.classList.add('le-product-size-name');
-            price.classList.add('le-product-size-price');
+            price.wrap.classList.add('le-product-size-price');
             const gone = button('le-chip-x le-product-size-remove', '×', `Delete size ${size.name || n + 1}`);
             gone.addEventListener('click', () => { sizes.splice(n, 1); sizesToDraft(); drawSizes(); });
-            row.append(name, price, gone);
+            row.append(name, price.wrap, gone);
             sizeRows.append(row);
         });
         addSize.hidden = sizes.length >= limits.combinations;
@@ -407,7 +585,7 @@ export const renderProductForm = ({
         drawPrices();
     };
     /* "We sell it": a combination the shop does not sell is not on the page and cannot be bought. */
-    const selling = (combination, boxes, row) => {
+    const selling = (combination, boxes, row, then = () => {}) => {
         const wrap = el('label', 'le-product-sell');
         const tick = el('input');
         tick.type = 'checkbox';
@@ -425,12 +603,14 @@ export const renderProductForm = ({
             const set = draft.prices[combination] ?? { price: '', sku: '' };
             if (tick.checked) { const { off, ...rest } = set; draft.prices[combination] = rest; } else draft.prices[combination] = { ...set, off: true };
             show();
+            then();
         });
         wrap.append(tick, words);
         show();
         return wrap;
     };
     let bulkSaid = '';
+    let lastSet = null;
     let bulkWhich = '';
     let bulkHow = 'set';
     const choice = (words, value) => {
@@ -456,11 +636,21 @@ export const renderProductForm = ({
         how.setAttribute('aria-label', 'How');
         how.title = 'Set one price, add an amount or a percentage (a minus takes off), or stop or start selling them. For example, Add an amount of ₦10,000 makes each one ₦10,000 more.';
         for (const [value, words] of [['set', 'Set the price to'], ['add', 'Add an amount (or -₦ to take off)'], ['percent', 'Add a percentage (or - to take off)'], ['off', 'Stop selling these'], ['on', 'Sell these again']]) how.append(choice(words, value));
-        const amount = text('', () => {}, { placeholder: '₦150,000', label: 'Amount' });
-        amount.classList.add('le-product-bulk-amount');
+        const amountSlot = el('div', 'le-product-bulk-amount-slot');
+        let amount = null;
         const showHow = () => {
-            amount.hidden = how.value === 'off' || how.value === 'on';
-            amount.placeholder = { set: `New price, like ${draft.price || '₦150,000'}`, add: 'Amount, like ₦10,000 or -₦5,000', percent: 'Percentage, like 10 or -10' }[how.value] ?? '';
+            amount = money('', () => {}, {
+                label: 'Amount', percent: how.value === 'percent', signed: how.value !== 'set',
+                placeholder: { set: 'New price, like 150,000', add: '10,000, or -5,000 to take off', percent: '10, or -10 to take off' }[how.value] ?? '',
+            });
+            amount.wrap.classList.add('le-product-bulk-amount');
+            amount.box.title = {
+                set: 'The new price of each one, for example 150,000.',
+                add: 'Added to each price, for example 10,000 makes each one 10,000 more; -5,000 takes 5,000 off.',
+                percent: 'Added to each price, for example 10 makes each one 10% more; -10 takes 10% off.',
+            }[how.value] ?? '';
+            amountSlot.replaceChildren(amount.wrap);
+            amountSlot.hidden = how.value === 'off' || how.value === 'on';
         };
         // what was picked stays picked after a change, so the next one starts from it
         if ([...which.options].some((one) => one.value === bulkWhich)) which.value = bulkWhich;
@@ -474,8 +664,9 @@ export const renderProductForm = ({
         go.addEventListener('click', () => {
             const [n, value] = which.value === '' ? [null, null] : which.value.split('\u0000');
             const picked = combinationsWith(combinations, n === null ? null : { option: Number(n), value }, join);
-            const answer = pricesChangedAtOnce(draft.prices, picked, { how: how.value, amount: amount.value, base: draft.price });
-            if (answer.error) { said.textContent = answer.error; said.classList.add('le-hint--warn'); amount.focus(); return; }
+            const answer = pricesChangedAtOnce(draft.prices, picked, { how: how.value, amount: amount.value(), base: draft.price });
+            if (answer.error) { said.textContent = answer.error; said.classList.add('le-hint--warn'); amount.box.focus(); return; }
+            lastSet = null;
             draft.prices = answer.prices;
             const whom = which.value === '' ? 'every combination' : `every ${value}`;
             bulkSaid = answer.changed
@@ -485,7 +676,7 @@ export const renderProductForm = ({
             optionsPart.querySelector('.le-product-bulk-go')?.focus();
         });
         const row = el('div', 'le-product-bulk-row');
-        row.append(which, how, amount, go);
+        row.append(which, how, amountSlot, go);
         box.append(row, said);
         return box;
     };
@@ -511,50 +702,93 @@ export const renderProductForm = ({
                 const cost = slot('cost', group);
                 const more = slot('more', group);
                 if (options.length === 1) {
-                    const price = text(draft.prices[group]?.price ?? '', (value) => { draft.prices[group] = { price: value, sku: draft.prices[group]?.sku ?? '' }; }, { placeholder: draft.price || '₦', label: `Price of ${group}` });
+                    const price = money(draft.prices[group]?.price ?? '', (value) => { draft.prices[group] = { ...(draft.prices[group] ?? { sku: '' }), price: value }; }, {
+                        placeholder: draft.price, label: `Price of ${group}`,
+                        others: () => amountsOf([draft.price, ...options[0].values.filter((one) => one !== group).map((one) => draft.prices[one]?.price)]),
+                    });
                     const code = text(draft.prices[group]?.sku ?? '', (value) => { draft.prices[group] = { price: draft.prices[group]?.price ?? '', sku: value }; }, { placeholder: 'SKU', label: `SKU of ${group}` });
-                    price.classList.add('le-product-value-price');
+                    price.wrap.classList.add('le-product-value-price');
                     code.classList.add('le-product-value-sku');
-                    price.title = `The price of ${group}, for example ₦150,000. Leave it empty to sell it at ${draft.price || 'the product’s price'}.`;
+                    price.box.title = `The price of ${group}, for example 150,000. Leave it empty to sell it at ${draft.price || 'the product’s price'}.`;
                     code.placeholder = 'SKU (optional)';
                     code.title = 'Your own code for it, on orders. Letters, numbers and dashes, for example MT-1002-14-NB.';
-                    cost.replaceChildren(price, code, selling(group, [price, code], cost.closest('.le-product-value')));
+                    cost.replaceChildren(price.wrap, code, selling(group, [price.box, code], cost.closest('.le-product-value')));
                     more.replaceChildren();
                     continue;
                 }
                 const mine = combinations.filter((combination) => combination.startsWith(`${group}${join}`));
-                const same = () => {
-                    const all = [...new Set(mine.map((combination) => draft.prices[combination]?.price ?? ''))];
-                    return all.length === 1 ? all[0] : '';
+                const priceOf = (combination) => draft.prices[combination]?.price || draft.price;
+                /*
+                 * Owner, 11 Dec 2026: "is textbox the right control for range?"; "i'm looking for the best UX/UI to avoid
+                 * any complications". The range its prices span is words, always shown; a box is for one price. When they
+                 * all cost the same the box is that price, and typing changes them all; when they differ, one price for
+                 * all is a button, then Apply, then Undo: 18 prices set one by one are not lost to a key pressed.
+                 */
+                const sold = () => mine.filter((combination) => !draft.prices[combination]?.off);
+                const span = () => {
+                    const counted = sold().length ? sold() : mine;
+                    const amounts = amountsOf(counted.map(priceOf));
+                    if (!amounts.length) return { low: '', high: '', count: counted.length };
+                    const like = counted.map(priceOf).find(Boolean);
+                    return { low: writePrice(Math.min(...amounts), like), high: writePrice(Math.max(...amounts), like), count: counted.length };
                 };
+                const summary = el('p', 'le-hint le-product-value-range');
+                const panel = el('div', 'le-product-value-set');
                 const inputs = [];
-                // Owner, 11 Dec 2026: "what is the meaning of varies"; "placeholder is important for textbox … or we use
-                // tooltip … to help them understand". The box shows the range its combinations' prices span, as
-                // Shopify shows a product's price range, and its tooltip says what typing a price does.
-                const range = () => {
-                    const own = mine.map((combination) => draft.prices[combination]?.price || draft.price).filter(Boolean);
-                    const amounts = own.map((price) => amountOf(price)).filter((amount) => amount !== null);
-                    if (!amounts.length) return { low: '', high: '' };
-                    const like = own[0];
-                    return { low: writePrice(Math.min(...amounts), like), high: writePrice(Math.max(...amounts), like) };
+                let shownSame = null;
+                let every = null;
+                const sayRange = () => {
+                    const { low, high, count } = span();
+                    summary.textContent = !low
+                        ? `${count} ${count === 1 ? 'price' : 'prices'}, none set yet`
+                        : low === high ? `${count === 1 ? '1 price' : `All ${count}`} at ${low}` : `${count} prices · ${low} – ${high}`;
+                    return low !== '' && low === high || !low;
                 };
-                const hint = () => {
-                    const { low, high } = range();
-                    every.title = !low
-                        ? `Type the price of every ${group}. For example, ₦150,000 sells every ${group} at ₦150,000.`
-                        : low === high
-                            ? `Every ${group} costs ${low}. Type a price to change all ${mine.length}: for example, ₦150,000 sells every ${group} at ₦150,000.`
-                            : `${mine.length} prices for ${group}, from ${low} to ${high}. Type one price to give them all the same (for example, ₦150,000 sells every ${group} at ₦150,000), or open "Price with each other choice" to change one.`;
-                    return !low ? draft.price || '₦' : low === high ? low : `${low} – ${high}`;
+                const openSet = () => {
+                    const { low } = span();
+                    const box = money('', () => {}, {
+                        label: `One price for every ${group}`, placeholder: low || draft.price, shown: true, others: () => amountsOf(mine.map(priceOf)),
+                    });
+                    box.box.title = `All ${mine.length} ${group} will cost this. For example, 150,000 sells every ${group} at ${writePrice(15000000, like())}.`;
+                    const apply = button('le-btn-outline le-product-value-apply', 'Apply', `Give every ${group} this price`);
+                    const cancel = button('le-link-btn le-product-value-cancel', 'Cancel');
+                    apply.addEventListener('click', () => {
+                        const price = box.value();
+                        if (!price) { box.note.hidden = false; box.note.classList.add('le-hint--warn'); box.note.textContent = 'Type the price first, like 150,000.'; box.box.focus(); return; }
+                        const before = Object.fromEntries(mine.map((combination) => [combination, draft.prices[combination] ? { ...draft.prices[combination] } : null]));
+                        for (const combination of mine) draft.prices[combination] = { ...(draft.prices[combination] ?? { sku: '' }), price };
+                        lastSet = { group, before, said: `${mine.length} prices set to ${price}. Save product to keep them.` };
+                        drawPrices();
+                        [...optionsList.querySelectorAll('.le-product-value-undo')].find((one) => one.dataset.group === group)?.focus();
+                    });
+                    cancel.addEventListener('click', () => { panel.replaceChildren(); head(); });
+                    const row = el('div', 'le-row le-product-value-set-row');
+                    row.append(box.wrap, apply, cancel);
+                    panel.replaceChildren(row);
+                    box.box.focus();
                 };
-                const every = text(same(), (value) => {
-                    for (const combination of mine) draft.prices[combination] = { price: value, sku: draft.prices[combination]?.sku ?? '' };
-                    for (const one of inputs) one.value = value;
-                    every.placeholder = hint();
-                }, { placeholder: '', label: `Price of every ${group}` });
-                every.placeholder = hint();
-                every.classList.add('le-product-value-price', 'le-product-value-every');
-                cost.replaceChildren(every);
+                const head = () => {
+                    const same = sayRange();
+                    shownSame = same;
+                    if (same) {
+                        const all = [...new Set(mine.map((combination) => draft.prices[combination]?.price ?? ''))];
+                        every = money(all.length === 1 ? all[0] : priceOf(mine[0]), (value) => {
+                            for (const combination of mine) draft.prices[combination] = { ...(draft.prices[combination] ?? { sku: '' }), price: value };
+                            for (const one of inputs) one.show(value);
+                            sayRange();
+                        }, { label: `Price of every ${group}`, placeholder: draft.price, others: () => amountsOf([draft.price, ...options[0].values.filter((one) => one !== group).flatMap((one) => combinations.filter((c) => c.startsWith(`${one}${join}`)).map(priceOf))]) });
+                        every.wrap.classList.add('le-product-value-price', 'le-product-value-every');
+                        every.box.title = `The price of every ${group}, all ${mine.length}, for example 150,000. To give some their own price, open “Price with each other choice”.`;
+                        cost.replaceChildren(every.wrap);
+                    } else {
+                        every = null;
+                        const setAll = button('le-chip-btn le-product-value-set-all', 'Set one price for all', `Set one price for every ${group}`);
+                        setAll.title = `Give all ${mine.length} ${group} the same price. You can undo it.`;
+                        setAll.addEventListener('click', () => { setAll.hidden = true; openSet(); });
+                        cost.replaceChildren(setAll);
+                    }
+                };
+                const changed = () => { if (sayRange() !== shownSame) { panel.replaceChildren(); head(); } };
                 const open = more.querySelector('details')?.open ?? false;
                 const box = el('details', 'le-product-value-each');
                 box.open = open;
@@ -567,23 +801,41 @@ export const renderProductForm = ({
                     const tr = el('tr', 'le-product-price-row');
                     tr.dataset.choice = combination;
                     tr.append(el('th', null, combination.slice(group.length + join.length)));
-                    const price = text(draft.prices[combination]?.price ?? '', (value) => { draft.prices[combination] = { price: value, sku: draft.prices[combination]?.sku ?? '' }; every.value = same(); every.placeholder = hint(); }, { placeholder: every.value || draft.price, label: `Price of ${combination}` });
-                    price.title = `The price of ${combination}, for example ₦150,000. Leave it empty to sell it at ${every.value || draft.price || 'the product’s price'}.`;
-                    const code = text(draft.prices[combination]?.sku ?? '', (value) => { draft.prices[combination] = { price: draft.prices[combination]?.price ?? '', sku: value }; }, { placeholder: 'SKU (optional)', label: `SKU of ${combination}` });
+                    const price = money(draft.prices[combination]?.price ?? '', (value) => { draft.prices[combination] = { ...(draft.prices[combination] ?? { sku: '' }), price: value }; changed(); }, {
+                        placeholder: draft.price, label: `Price of ${combination}`, others: () => amountsOf(mine.filter((one) => one !== combination).map(priceOf)),
+                    });
+                    price.box.title = `The price of ${combination}, for example 150,000. Leave it empty to sell it at ${draft.price || 'the product’s price'}.`;
+                    const code = text(draft.prices[combination]?.sku ?? '', (value) => { draft.prices[combination] = { ...(draft.prices[combination] ?? { price: '' }), sku: value }; }, { placeholder: 'SKU (optional)', label: `SKU of ${combination}` });
                     code.title = 'Your own code for it, on orders. Letters, numbers and dashes, for example MT-1002-14-NB.';
                     inputs.push(price);
                     const a = el('td');
-                    a.append(price);
+                    a.append(price.wrap);
                     const b = el('td');
                     b.append(code);
                     const c = el('td', 'le-product-price-sell');
-                    c.append(selling(combination, [price, code], tr));
+                    c.append(selling(combination, [price.box, code], tr, changed));
                     tr.append(a, b, c);
                     tbody.append(tr);
                 }
                 table.append(tbody);
                 box.append(table);
-                more.replaceChildren(box);
+                head();
+                const parts = [summary, panel];
+                if (lastSet?.group === group) {
+                    const done = el('p', 'le-hint le-product-value-done');
+                    done.setAttribute('role', 'status');
+                    const undo = button('le-chip-btn le-product-value-undo', 'Undo', `Undo the prices set for every ${group}`);
+                    undo.dataset.group = group;
+                    const was = lastSet;
+                    undo.addEventListener('click', () => {
+                        for (const [combination, set] of Object.entries(was.before)) { if (set) draft.prices[combination] = set; else delete draft.prices[combination]; }
+                        lastSet = null;
+                        drawPrices();
+                    });
+                    done.append(el('span', null, `${lastSet.said} `), undo);
+                    parts.push(done);
+                }
+                more.replaceChildren(...parts, box);
             }
             return;
         }
@@ -594,14 +846,14 @@ export const renderProductForm = ({
             if (group !== null) {
                 const head = el('div', 'le-row le-product-price-group');
                 head.append(el('strong', null, group));
-                const every = text('', () => {}, { placeholder: draft.price || '₦', label: `A price for every ${group}` });
-                every.classList.add('le-product-price-every');
+                const every = money('', () => {}, { placeholder: draft.price, label: `A price for every ${group}` });
+                every.wrap.classList.add('le-product-price-every');
                 const set = button('le-chip-btn', `Set every ${group} to this`);
                 set.addEventListener('click', () => {
-                    for (const combination of mine) draft.prices[combination] = { price: every.value.trim(), sku: draft.prices[combination]?.sku ?? '' };
+                    for (const combination of mine) draft.prices[combination] = { ...(draft.prices[combination] ?? { sku: '' }), price: every.value() };
                     drawPrices();
                 });
-                head.append(every, set);
+                head.append(every.wrap, set);
                 pricesPart.append(head);
             }
             const tbody = el('tbody');
@@ -609,10 +861,10 @@ export const renderProductForm = ({
                 const tr = el('tr', 'le-product-price-row');
                 tr.dataset.choice = combination;
                 tr.append(el('th', null, group === null ? combination : combination.slice(group.length + join.length)));
-                const cost = text(draft.prices[combination]?.price ?? '', (value) => { draft.prices[combination] = { price: value, sku: draft.prices[combination]?.sku ?? '' }; }, { placeholder: draft.price, label: `Price of ${combination}` });
+                const cost = money(draft.prices[combination]?.price ?? '', (value) => { draft.prices[combination] = { ...(draft.prices[combination] ?? { sku: '' }), price: value }; }, { placeholder: draft.price, label: `Price of ${combination}` });
                 const code = text(draft.prices[combination]?.sku ?? '', (value) => { draft.prices[combination] = { price: draft.prices[combination]?.price ?? '', sku: value }; }, { placeholder: 'SKU', label: `SKU of ${combination}` });
                 const a = el('td');
-                a.append(cost);
+                a.append(cost.wrap);
                 const b = el('td');
                 b.append(code);
                 tr.append(a, b);

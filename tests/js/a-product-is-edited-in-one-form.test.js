@@ -43,9 +43,9 @@ describe('a product is edited in one form', () => {
         expect(photos).toEqual(['https://site.test/assets/images/coat.jpg', 'https://cdn.example.com/coat-2.jpg']);
         expect(container.querySelector('.le-product-photo-first').textContent).toBe('On cards');
         expect(input(container, 'Name').value).toBe('Ceramic coat');
-        expect(input(container, 'Price').value).toBe('₦45,000');
-        expect([...container.querySelectorAll('.le-product-value span')].map((one) => one.textContent)).toEqual(['Small', 'Large']);
-        expect(input(container, 'Price of Large').value).toBe('₦60,000');
+        expect(input(container, 'Price').value).toBe('45,000');
+        expect([...container.querySelectorAll('.le-product-value > span, .le-product-value-head > span')].map((one) => one.textContent)).toEqual(['Small', 'Large']);
+        expect(input(container, 'Price of Large').value).toBe('60,000');
         expect(input(container, 'Price of Small').value).toBe('');
     });
 
@@ -132,7 +132,7 @@ describe('a product is edited in one form', () => {
         type(input(container, 'Size 1'), '1L');
         type(input(container, 'Price of size 1'), '₦5,000');
         pressed(container, '+ Add a size').click();
-        expect(input(container, 'Price of size 2').value).toBe('₦5,000');
+        expect(input(container, 'Price of size 2').value).toBe('5,000');
         type(input(container, 'Size 2'), '2L');
         type(input(container, 'Price of size 2'), '₦9,000');
         expect(input(container, 'Price').closest('div[hidden]')).not.toBeNull();
@@ -151,7 +151,7 @@ describe('a product is edited in one form', () => {
         renderProductForm({ container, product: product(), save: async (key, value) => saved.push([key, value]) });
 
         expect([...container.querySelectorAll('.le-product-size-name')].map((box) => box.value)).toEqual(['Small', 'Large']);
-        expect([...container.querySelectorAll('.le-product-size-price')].map((box) => box.value)).toEqual(['₦45,000', '₦60,000']);
+        expect([...container.querySelectorAll('.le-product-size-price input')].map((box) => box.value)).toEqual(['45,000', '60,000']);
         type(input(container, 'Size 2'), 'Big');
         pressed(container, '+ Add a size').click();
         type(input(container, 'Size 3'), 'Trade');
@@ -179,7 +179,7 @@ describe('a product is edited in one form', () => {
         renderProductForm({ container: plain, product: product(), save: async () => {} });
         pressed(plain, 'More choices, like colour').click();
         expect(plain.querySelector('.le-product-part-options').hidden).toBe(false);
-        expect([...plain.querySelectorAll('.le-product-value span')].map((one) => one.textContent)).toEqual(['Small', 'Large']);
+        expect([...plain.querySelectorAll('.le-product-value > span, .le-product-value-head > span')].map((one) => one.textContent)).toEqual(['Small', 'Large']);
     });
 
     it('hides the price table where the design shows one price for every choice', () => {

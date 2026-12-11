@@ -644,9 +644,33 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-product-value-head { display: flex; align-items: center; gap: 6px; }
 .le-product-value-head > span { flex: 1 1 auto; min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
 .le-product-value-cost { display: flex; gap: 6px; flex: 0 1 auto; }
-.le-product-form .le-product-value-cost input { width: 112px; min-width: 0; }
+.le-product-form .le-product-value-cost input:not(.le-money-box) { width: 112px; min-width: 0; }
 .le-product-form .le-product-value-cost .le-product-value-sku { width: 84px; }
-.le-product-form .le-product-value-cost .le-product-value-every { width: 190px; }
+/* a price box: its currency inside the box's left edge, not typed; a % at its right; what shoppers see and a slip under it */
+.le-money-field { display: grid; gap: 4px; min-width: 0; }
+.le-money { position: relative; display: flex; align-items: center; min-width: 0; }
+.le-product-form .le-money .le-money-box { width: 100%; min-width: 0; box-sizing: border-box; padding-left: calc(var(--le-sign, 1) * 1ch + 18px); font-variant-numeric: tabular-nums; }
+.le-product-form .le-money--percent .le-money-box { padding-left: 12px; padding-right: 28px; }
+.le-money-sign { position: absolute; left: 10px; color: var(--le-body); font-size: 14px; pointer-events: none; }
+.le-money-sign--after { left: auto; right: 10px; }
+.le-money-sign[hidden] { display: none; }
+.le-money-field .le-hint { margin: 0; font-size: 12px; }
+.le-money-note { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.le-money-note .le-chip-btn { padding: 4px 10px; min-height: 32px; }
+.le-product-form .le-product-value-cost .le-money-field { width: 132px; }
+.le-product-form .le-product-value-cost .le-product-value-every { width: 150px; }
+.le-product-value-range { margin: 2px 0 0; font-size: 12px; color: var(--le-body); font-variant-numeric: tabular-nums; }
+.le-product-value-set-all { white-space: nowrap; }
+.le-product-value-set { margin-top: 6px; }
+.le-product-value-set:empty { display: none; }
+.le-product-form .le-product-value-set-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; align-items: center; }
+.le-product-value-done { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0 0; font-size: 12px; }
+.le-product-value-done .le-chip-btn { padding: 4px 12px; min-height: 32px; }
+.le-money-field [hidden] { display: none !important; }
+/* what is said under a combination's price, or under one price for all, spans the whole row beneath, not its narrow column */
+.le-product-value-each .le-product-price-row td:first-of-type, .le-product-value-each .le-product-price-row .le-money-field,
+.le-product-value-set-row > .le-money-field { display: contents; }
+.le-product-value-each .le-product-price-row .le-money-field > .le-hint, .le-product-value-set-row > .le-money-field > .le-hint { grid-column: 1 / -1; order: 1; }
 .le-product-value-each { margin-top: 4px; }
 .le-product-sell { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--le-body); white-space: nowrap; cursor: pointer; }
 .le-product-sell input { width: 16px; height: 16px; margin: 0; accent-color: var(--le-ink); }

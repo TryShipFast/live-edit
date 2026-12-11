@@ -85,7 +85,7 @@ describe('many prices change at once, and a combination can be left unsold', () 
         press(container, 'Change prices').click();
 
         expect(container.querySelector('.le-product-bulk-said').textContent).toBe('4 prices changed (every Brown). Save product to keep them.');
-        expect(by(container, 'Price of 14" · Closure · Brown').value).toBe('₦110,000');
+        expect(by(container, 'Price of 14" · Closure · Brown').value).toBe('110,000');
         expect(by(container, 'Price of 14" · Closure · Black').value).toBe('');
 
         pick(by(container, 'Which prices'), '1\u0000Frontal');
