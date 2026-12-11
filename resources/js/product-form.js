@@ -494,6 +494,18 @@ export const renderProductForm = ({
     wherePart.hidden = Boolean(card);
     form.append(said, photosPart, wordsPart, sizesPart, optionsPart, wherePart, foot);
     container.append(form);
+    // A field pressed or reached with Tab is never left under the Save bar, which stays at the bottom of the panel
+    // (an owner on a phone, 11 Dec 2026: the Price box sat behind Save product). Again once a phone's keyboard is up.
+    form.addEventListener('focusin', (event) => {
+        const field = event.target;
+        if (!field?.matches?.('input, textarea, select')) return;
+        const clear = () => {
+            const box = field.getBoundingClientRect(), bar = foot.getBoundingClientRect();
+            if (box.bottom > bar.top - 8) field.scrollIntoView?.({ block: 'nearest' });
+        };
+        clear();
+        setTimeout(clear, 350);
+    });
     wordsPrice.append(wordsPriceField);
     wordsPrice.hidden = !sizesPart.hidden && sizes.length > 0;
     drawPhotos();

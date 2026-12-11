@@ -652,6 +652,10 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-product-price-table input { width: 100%; min-width: 0; }
 .le-product-collections { display: grid; gap: 4px; margin: 0; padding: 0; border: 0; min-width: 0; }
 .le-product-form .le-product-foot { position: sticky; bottom: 0; z-index: 1; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: nowrap; padding: 12px 0 16px; background: #fff; border-top: 1px solid var(--le-line); }
+.le-product-form :is(input, textarea, select) { scroll-margin-bottom: 96px; }
+/* A product being changed on a phone has the whole screen but the site's top line: at the sheet's usual height the
+   form showed a field or two between the tabs and Save product, fewer once the keyboard is up. */
+@media (max-width: 760px) { .le-drawer:has(.le-product-form) { max-height: calc(100dvh - 24px); } }
 /* the Save bar at the very bottom, nothing showing under it */
 .le-fields:has(> .le-product-holder) { padding-bottom: 0; }
 .le-product-error:empty { display: none; }

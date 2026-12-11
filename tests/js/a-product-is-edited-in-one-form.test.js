@@ -232,4 +232,27 @@ describe('a product is edited in one form', () => {
         expect(opened).toEqual(['ceramic-coat']);
         expect(container.textContent).toContain('Every product with its photo and price: press one to change it.');
     });
+
+    // An owner on a phone, 11 Dec 2026: the Price box sat behind the Save bar at the bottom of the panel.
+    it('brings a field out from under the Save bar when it is pressed, and leaves one in clear view alone', () => {
+        const container = document.createElement('div');
+        document.body.append(container);
+        renderProductForm({ container, product: product(), save: async () => {}, upload: async () => '/u.jpg', photoBase: 'https://site.test/' });
+        const foot = container.querySelector('.le-product-foot');
+        const at = (node, top, bottom) => { node.getBoundingClientRect = () => ({ top, bottom, left: 0, right: 300, width: 300, height: bottom - top }); };
+        at(foot, 700, 770);
+        const price = input(container, 'Price'), name = input(container, 'Name');
+        const moved = [];
+        price.scrollIntoView = () => moved.push('price');
+        name.scrollIntoView = () => moved.push('name');
+
+        at(name, 300, 340);
+        name.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+        at(price, 720, 760);
+        price.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+
+        expect(moved).toEqual(['price']);
+        container.remove();
+    });
 });
+
