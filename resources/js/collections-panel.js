@@ -253,7 +253,7 @@ export function renderTableEditor({ ui, collection, save, done, notify, openImpo
                     tr.append(td);
                 }
                 const td = el('td', 'le-table-actions');
-                const remove = button('le-link-btn le-table-delete', 'Delete', `Delete ${name}`);
+                const remove = button('le-btn-danger le-btn-danger--small le-table-delete', 'Delete', `Delete ${name}`);
                 remove.addEventListener('click', () => {
                     rows = rows.filter((r) => r !== row);
                     dirty.delete(row.id);
@@ -347,7 +347,7 @@ export function renderTableEditor({ ui, collection, save, done, notify, openImpo
                 radio.addEventListener('change', () => { schema.title = field.was ?? field.key; });
                 title.append(radio, doc.createTextNode(' The record\'s name'));
                 actions.append(title);
-                const remove = button('le-link-btn le-shop-remove', 'Remove', `Remove the field ${field.label}`);
+                const remove = button('le-btn-danger le-btn-danger--small le-shop-remove', 'Remove', `Remove the field ${field.label}`);
                 remove.addEventListener('click', () => {
                     if (!(doc.defaultView ?? window).confirm(`Remove ${field.label}? What every record holds in it goes too.`)) return;
                     work.splice(i, 1);

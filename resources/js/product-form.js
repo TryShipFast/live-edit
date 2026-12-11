@@ -342,7 +342,7 @@ export const renderProductForm = ({
             adding.append(typed, addValue);
             box.append(el('p', 'le-label', 'Choices'), chips, adding);
             box.append(field('Help line (optional)', text(option.hint, (value) => { option.hint = value; }, { placeholder: 'How to choose a size' })));
-            const gone = button('le-link-btn le-product-option-remove', `Delete this option`);
+            const gone = button('le-btn-danger le-product-option-remove', `Delete this option`);
             gone.addEventListener('click', () => { draft.options.splice(n, 1); drawOptions(); });
             box.append(gone);
             optionsList.append(box);
@@ -544,7 +544,7 @@ export const renderProductForm = ({
     saveButton.addEventListener('click', () => { void saveNow(); });
     foot.append(saveButton);
     if (remove) {
-        const gone = button('le-link-btn le-danger le-product-delete', 'Delete product');
+        const gone = button('le-btn-danger le-product-delete', 'Delete product');
         gone.addEventListener('click', async () => {
             const name = draft.name || start.name || 'this product';
             const yes = ask
@@ -635,7 +635,7 @@ export const renderProductsList = ({ container, products, open, add = null, alik
         press.addEventListener('click', () => open(gift));
         li.append(press);
         if (removeGift) {
-            const gone = el('button', 'le-link-btn le-danger le-products-list-delete', 'Delete');
+            const gone = el('button', 'le-btn-danger le-btn-danger--small le-products-list-delete', 'Delete');
             gone.type = 'button';
             gone.setAttribute('aria-label', `Delete ${gift.name ?? gift.id}`);
             gone.addEventListener('click', () => removeGift(gift));

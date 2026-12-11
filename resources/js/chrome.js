@@ -386,7 +386,7 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-chip { display: inline-flex; align-items: center; gap: 4px; padding: 5px 6px 5px 11px; border-radius: 999px; background: var(--le-soft); color: var(--le-ink); font-size: 13px; font-weight: 400; }
 .le-chip:not(:has(button)) { padding-right: 11px; }
 .le-chip-x { width: 22px; height: 22px; border: 0; border-radius: 50%; background: none; color: var(--le-muted); font-size: 14px; line-height: 1; cursor: pointer; }
-.le-chip-x:hover { background: #fff; color: var(--le-danger); }
+.le-chip-x:hover { background: rgba(225,29,72,.1); color: var(--le-danger); }
 .le-name-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: start; }
 .le-name-look .le-start-thumb { height: 300px; border: 1px solid var(--le-line); border-radius: 12px; }
 .le-name-look .le-start-frame { transform: scale(.34); height: 900px; }
@@ -634,7 +634,7 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-product-values { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .le-product-value { display: inline-flex; align-items: center; gap: 2px; padding: 0 2px 0 12px; min-height: 36px; border-radius: 999px; background: var(--le-soft); border: 1px solid var(--le-line); font-size: 13px; color: var(--le-ink); }
 .le-chip-x { border: 0; background: transparent; min-width: 32px; min-height: 32px; border-radius: 999px; font-size: 16px; line-height: 1; color: var(--le-muted); cursor: pointer; }
-.le-chip-x:hover { background: var(--le-line); color: var(--le-danger); }
+.le-chip-x:hover { background: rgba(225,29,72,.1); color: var(--le-danger); }
 .le-product-form .le-product-sizes { display: grid; gap: 8px; margin-bottom: 10px; }
 .le-product-form .le-product-size { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: center; }
 .le-product-form .le-product-size .le-input { width: 100%; min-width: 0; box-sizing: border-box; }
@@ -999,6 +999,9 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 }
 .le-btn-danger:hover { background: rgba(225,29,72,.12); }
 .le-btn-danger.le-start { margin-right: auto; }
+.le-btn-danger--small { padding: 4px 12px; font-size: 12px; }
+/* Owner, 11 Dec 2026: "delete should always be a danger, not just like regular text": a remove or delete is a red button, its × red too */
+.le-chip-x, .le-product-photo-remove { color: var(--le-danger) !important; }
 /* what a window asking "Delete ...?" is about: the words quoted, or the picture */
 .le-ask-shows { margin: 0; padding: 12px 14px; border: 1px solid var(--le-line); border-radius: 10px; background: var(--le-soft); color: var(--le-ink); font-size: 14px; line-height: 1.5; max-height: 168px; overflow: auto; overflow-wrap: anywhere; }
 .le-ask-shows img { display: block; max-width: 100%; max-height: 150px; border-radius: 8px; object-fit: contain; }
@@ -1147,7 +1150,7 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-shop-section .le-link-btn:hover { text-decoration: underline; }
 /* a link that deletes reads as one: red, as the bin is */
 .le-link-btn.le-danger, .le-shop-section .le-link-btn.le-danger { color: var(--le-danger); }
-.le-shop-section .le-shop-remove { color: #A1260D; }
+.le-shop-section .le-shop-remove { color: var(--le-danger); justify-self: start; }
 .le-shop-choice { display: grid; gap: 10px; margin: 0; padding: 12px; border: 1px solid var(--le-line); border-radius: 10px; }
 .le-shop-choice legend { padding: 0 4px; }
 .le-shop-choice-name { margin: 0; font-size: 14px; font-weight: 600; color: var(--le-ink); }
@@ -1214,7 +1217,7 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-table .le-cell[aria-invalid="true"] { border-color: var(--le-danger); box-shadow: 0 0 0 1px var(--le-danger); }
 .le-table .le-cell-check { width: 18px; height: 18px; accent-color: var(--le-accent); }
 .le-table-actions { white-space: nowrap; }
-.le-table-delete { color: #A1260D !important; }
+.le-table-delete { color: var(--le-danger) !important; }
 .le-table-more { align-self: center; }
 .le-table-more[hidden] { display: none; }
 .le-table-why { display: grid; gap: 4px; }
@@ -1226,7 +1229,7 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-field-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 6px 10px; padding: 10px; border: 1px solid var(--le-line); border-radius: 10px; }
 .le-field-row > .le-hint, .le-field-row > .le-check, .le-field-row > .le-shop-actions, .le-field-options { grid-column: 1 / -1; margin: 0; }
 .le-field-row .le-link-btn { color: var(--le-ink); font-weight: 600; text-decoration: none; }
-.le-field-row .le-shop-remove { color: #A1260D; }
+.le-field-row .le-shop-remove { color: var(--le-danger); }
 .le-import-map { border-collapse: collapse; font-size: 13px; width: 100%; }
 .le-import-map th { text-align: left; font-weight: 600; color: var(--le-ink); padding: 6px 10px 6px 0; overflow-wrap: anywhere; }
 .le-import-map td { padding: 4px 6px; }

@@ -660,7 +660,7 @@ export const renderShopPanel = ({
                 box.append(line);
             }
             if (!choice.standard) {
-                const remove = button('le-link-btn le-shop-remove le-shop-remove-choice', 'Remove this choice', `Remove ${choice.name || 'this delivery choice'}`);
+                const remove = button('le-btn-danger le-shop-remove le-shop-remove-choice', 'Remove this choice', `Remove ${choice.name || 'this delivery choice'}`);
                 remove.addEventListener('click', async () => {
                     const win = doc.defaultView ?? window;
                     if (!(ask ? await ask({ title: `Remove “${choice.name}” from your checkout?`, subtitle: 'Customers no longer see it as a delivery choice.', yes: 'Remove', no: 'Keep it' }) : win.confirm(`Remove “${choice.name}” from your checkout?`))) return;
@@ -972,7 +972,7 @@ export const renderShopPanel = ({
             );
             if (saved) box.append(el('p', 'le-hint le-shop-code-used', times === 1 ? 'Used by 1 order.' : `Used by ${times} orders.`));
             box.append(on);
-            const remove = button('le-link-btn le-shop-remove le-shop-remove-code', 'Remove this code', `Remove ${item.code || 'this code'}`);
+            const remove = button('le-btn-danger le-shop-remove le-shop-remove-code', 'Remove this code', `Remove ${item.code || 'this code'}`);
             const row = {
                 box,
                 code,

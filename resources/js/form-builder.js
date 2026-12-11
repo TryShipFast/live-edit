@@ -134,7 +134,7 @@ export function renderFormBuilder({ ui, form: handed, types, save, saved, open =
                     input.value = option.label;
                     input.setAttribute('aria-label', 'Choice');
                     input.addEventListener('change', () => apply(renameOption(form, field.key, option.value, input.value)));
-                    row.append(input, button('Remove', 'le-btn-outline le-fb-small', () => apply(removeOption(form, field.key, option.value))));
+                    row.append(input, button('Remove', 'le-btn-danger le-fb-small', () => apply(removeOption(form, field.key, option.value))));
                     choices.append(row);
                 }
                 const adding = el('div', 'le-fb-option');
