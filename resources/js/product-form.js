@@ -284,10 +284,10 @@ export const renderProductForm = ({
     const wordsPrice = el('div');
     const wordsPriceField = field('Price', priceBox, 'As shoppers see it, with the currency: ₦15,000.');
     wordsPart.append(
-        field('Name', text(draft.name, (value) => { draft.name = value; })),
+        field('Name', text(draft.name, (value) => { draft.name = value; }, { placeholder: 'The name shoppers see' })),
         wordsPrice,
         ...(!card || card.sku ? [field('SKU (optional)', text(draft.sku, (value) => { draft.sku = value; }, { placeholder: 'CWA-1010' }), 'Your own code for it, on orders. Letters, numbers and dashes.')] : []),
-        ...(!card || card.desc ? [field('Description', text(draft.desc, (value) => { draft.desc = value; }, { kind: 'area' }), card ? 'What it is, as its card says it.' : 'What it is, what it is for and why customers will like it. A new line starts a new line on its page.')] : []),
+        ...(!card || card.desc ? [field('Description', text(draft.desc, (value) => { draft.desc = value; }, { kind: 'area', placeholder: 'What it is, what it is made of and who it is for' }), card ? 'What it is, as its card says it.' : 'What it is, what it is for and why customers will like it. A new line starts a new line on its page.')] : []),
     );
 
     /* ---------------- Sizes and prices ---------------- */
@@ -397,7 +397,7 @@ export const renderProductForm = ({
             const adding = el('div', 'le-row le-product-value-new');
             adding.append(typed, addValue);
             box.append(el('p', 'le-label', 'Choices'), chips, adding);
-            box.append(field('Help line (optional)', text(option.hint, (value) => { option.hint = value; }, { placeholder: 'How to choose a size' })));
+            box.append(field('Help line (optional)', text(option.hint, (value) => { option.hint = value; }, { placeholder: `How to choose a ${(option.name || (n === 0 ? 'size' : 'colour')).toLowerCase()}` })));
             const gone = button('le-btn-danger le-product-option-remove', `Delete this option`);
             gone.addEventListener('click', () => { draft.options.splice(n, 1); drawOptions(); });
             box.append(gone);
@@ -413,6 +413,7 @@ export const renderProductForm = ({
         tick.type = 'checkbox';
         tick.checked = !draft.prices[combination]?.off;
         tick.setAttribute('aria-label', `Sell ${combination}`);
+        wrap.title = 'Untick it if you do not sell this one: it leaves your website and cannot be bought. For example, untick 28" Dark brown if you never make it.';
         const words = el('small', null, 'Sell');
         const show = () => {
             const off = !tick.checked;
@@ -443,6 +444,7 @@ export const renderProductForm = ({
         box.append(el('p', 'le-hint', 'Pick which choices, then how. Every price they are part of changes; Save product keeps it.'));
         const which = el('select', 'le-input le-product-bulk-which');
         which.setAttribute('aria-label', 'Which prices');
+        which.title = 'Which prices to change: every one, or every one with a choice. For example, Every Dark brown changes all the Dark brown ones.';
         which.append(choice(`Every one (${combinations.length})`, ''));
         options.forEach((option, n) => {
             const group = doc.createElement('optgroup');
@@ -452,12 +454,13 @@ export const renderProductForm = ({
         });
         const how = el('select', 'le-input le-product-bulk-how');
         how.setAttribute('aria-label', 'How');
+        how.title = 'Set one price, add an amount or a percentage (a minus takes off), or stop or start selling them. For example, Add an amount of ₦10,000 makes each one ₦10,000 more.';
         for (const [value, words] of [['set', 'Set the price to'], ['add', 'Add an amount (or -₦ to take off)'], ['percent', 'Add a percentage (or - to take off)'], ['off', 'Stop selling these'], ['on', 'Sell these again']]) how.append(choice(words, value));
         const amount = text('', () => {}, { placeholder: '₦150,000', label: 'Amount' });
         amount.classList.add('le-product-bulk-amount');
         const showHow = () => {
             amount.hidden = how.value === 'off' || how.value === 'on';
-            amount.placeholder = { set: draft.price || '₦150,000', add: '₦10,000', percent: '10' }[how.value] ?? '';
+            amount.placeholder = { set: `New price, like ${draft.price || '₦150,000'}`, add: 'Amount, like ₦10,000 or -₦5,000', percent: 'Percentage, like 10 or -10' }[how.value] ?? '';
         };
         // what was picked stays picked after a change, so the next one starts from it
         if ([...which.options].some((one) => one.value === bulkWhich)) which.value = bulkWhich;
@@ -512,6 +515,9 @@ export const renderProductForm = ({
                     const code = text(draft.prices[group]?.sku ?? '', (value) => { draft.prices[group] = { price: draft.prices[group]?.price ?? '', sku: value }; }, { placeholder: 'SKU', label: `SKU of ${group}` });
                     price.classList.add('le-product-value-price');
                     code.classList.add('le-product-value-sku');
+                    price.title = `The price of ${group}, for example ₦150,000. Leave it empty to sell it at ${draft.price || 'the product’s price'}.`;
+                    code.placeholder = 'SKU (optional)';
+                    code.title = 'Your own code for it, on orders. Letters, numbers and dashes, for example MT-1002-14-NB.';
                     cost.replaceChildren(price, code, selling(group, [price, code], cost.closest('.le-product-value')));
                     more.replaceChildren();
                     continue;
@@ -522,14 +528,32 @@ export const renderProductForm = ({
                     return all.length === 1 ? all[0] : '';
                 };
                 const inputs = [];
-                const hint = () => (same() || mine.every((combination) => !draft.prices[combination]?.price) ? draft.price || '₦' : 'Varies');
+                // Owner, 11 Dec 2026: "what is the meaning of varies"; "placeholder is important for textbox … or we use
+                // tooltip … to help them understand". The box shows the range its combinations' prices span, as
+                // Shopify shows a product's price range, and its tooltip says what typing a price does.
+                const range = () => {
+                    const own = mine.map((combination) => draft.prices[combination]?.price || draft.price).filter(Boolean);
+                    const amounts = own.map((price) => amountOf(price)).filter((amount) => amount !== null);
+                    if (!amounts.length) return { low: '', high: '' };
+                    const like = own[0];
+                    return { low: writePrice(Math.min(...amounts), like), high: writePrice(Math.max(...amounts), like) };
+                };
+                const hint = () => {
+                    const { low, high } = range();
+                    every.title = !low
+                        ? `Type the price of every ${group}. For example, ₦150,000 sells every ${group} at ₦150,000.`
+                        : low === high
+                            ? `Every ${group} costs ${low}. Type a price to change all ${mine.length}: for example, ₦150,000 sells every ${group} at ₦150,000.`
+                            : `${mine.length} prices for ${group}, from ${low} to ${high}. Type one price to give them all the same (for example, ₦150,000 sells every ${group} at ₦150,000), or open "Price with each other choice" to change one.`;
+                    return !low ? draft.price || '₦' : low === high ? low : `${low} – ${high}`;
+                };
                 const every = text(same(), (value) => {
                     for (const combination of mine) draft.prices[combination] = { price: value, sku: draft.prices[combination]?.sku ?? '' };
                     for (const one of inputs) one.value = value;
                     every.placeholder = hint();
                 }, { placeholder: '', label: `Price of every ${group}` });
                 every.placeholder = hint();
-                every.classList.add('le-product-value-price');
+                every.classList.add('le-product-value-price', 'le-product-value-every');
                 cost.replaceChildren(every);
                 const open = more.querySelector('details')?.open ?? false;
                 const box = el('details', 'le-product-value-each');
@@ -544,7 +568,9 @@ export const renderProductForm = ({
                     tr.dataset.choice = combination;
                     tr.append(el('th', null, combination.slice(group.length + join.length)));
                     const price = text(draft.prices[combination]?.price ?? '', (value) => { draft.prices[combination] = { price: value, sku: draft.prices[combination]?.sku ?? '' }; every.value = same(); every.placeholder = hint(); }, { placeholder: every.value || draft.price, label: `Price of ${combination}` });
-                    const code = text(draft.prices[combination]?.sku ?? '', (value) => { draft.prices[combination] = { price: draft.prices[combination]?.price ?? '', sku: value }; }, { placeholder: 'SKU', label: `SKU of ${combination}` });
+                    price.title = `The price of ${combination}, for example ₦150,000. Leave it empty to sell it at ${every.value || draft.price || 'the product’s price'}.`;
+                    const code = text(draft.prices[combination]?.sku ?? '', (value) => { draft.prices[combination] = { price: draft.prices[combination]?.price ?? '', sku: value }; }, { placeholder: 'SKU (optional)', label: `SKU of ${combination}` });
+                    code.title = 'Your own code for it, on orders. Letters, numbers and dashes, for example MT-1002-14-NB.';
                     inputs.push(price);
                     const a = el('td');
                     a.append(price);

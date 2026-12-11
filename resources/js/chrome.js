@@ -646,6 +646,7 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-product-value-cost { display: flex; gap: 6px; flex: 0 1 auto; }
 .le-product-form .le-product-value-cost input { width: 112px; min-width: 0; }
 .le-product-form .le-product-value-cost .le-product-value-sku { width: 84px; }
+.le-product-form .le-product-value-cost .le-product-value-every { width: 190px; }
 .le-product-value-each { margin-top: 4px; }
 .le-product-sell { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--le-body); white-space: nowrap; cursor: pointer; }
 .le-product-sell input { width: 16px; height: 16px; margin: 0; accent-color: var(--le-ink); }
