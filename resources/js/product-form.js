@@ -301,15 +301,25 @@ export const renderProductForm = ({
             const box = el('fieldset', 'le-product-option');
             box.append(el('legend', 'le-label', `Option ${n + 1}`));
             box.append(field('Name', text(option.name, (value) => { option.name = value; drawPrices(); }, { placeholder: n === 0 ? 'Size' : 'Colour' })));
-            const chips = el('ul', 'le-product-values');
+            // Owner, 11 Dec 2026: "the price for each is below the options … it would be great for the price and all to be
+            // in each option". The first option's choices are rows, each holding its own price and SKU (drawPrices fills them).
+            const priced = n === 0 && product.priced !== false;
+            const chips = el('ul', priced ? 'le-product-values le-product-values--priced' : 'le-product-values');
             const drawValues = () => {
                 chips.replaceChildren();
                 option.values.forEach((value, v) => {
-                    const chip = el('li', 'le-product-value');
-                    chip.append(el('span', null, value));
+                    const chip = el('li', priced ? 'le-product-value le-product-value--priced' : 'le-product-value');
                     const gone = button('le-chip-x', '×', `Delete ${value}`);
                     gone.addEventListener('click', () => { option.values.splice(v, 1); drawValues(); drawPrices(); });
-                    chip.append(gone);
+                    if (priced) {
+                        const head = el('div', 'le-product-value-head');
+                        const cost = el('div', 'le-product-value-cost');
+                        cost.dataset.group = value;
+                        head.append(el('span', null, value), cost, gone);
+                        const more = el('div', 'le-product-value-more');
+                        more.dataset.group = value;
+                        chip.append(head, more);
+                    } else chip.append(el('span', null, value), gone);
                     chips.append(chip);
                 });
             };
@@ -351,6 +361,63 @@ export const renderProductForm = ({
             return;
         }
         pricesPart.append(el('p', 'le-hint', `Leave a price empty to sell it at ${draft.price || 'the product’s price'}.`));
+        const slot = (part, group) => [...optionsList.querySelectorAll(`.le-product-value-${part}`)].find((one) => one.dataset.group === group);
+        const inline = options[0] === draft.options[0] && options[0].values.every((value) => slot('cost', value));
+        if (inline) {
+            pricesPart.replaceChildren(el('p', 'le-hint', `Each choice of ${options[0].name || 'the first option'} holds its price. Leave one empty to sell it at ${draft.price || 'the product’s price'}.`));
+            for (const group of options[0].values) {
+                const cost = slot('cost', group);
+                const more = slot('more', group);
+                if (options.length === 1) {
+                    const price = text(draft.prices[group]?.price ?? '', (value) => { draft.prices[group] = { price: value, sku: draft.prices[group]?.sku ?? '' }; }, { placeholder: draft.price || '₦', label: `Price of ${group}` });
+                    const code = text(draft.prices[group]?.sku ?? '', (value) => { draft.prices[group] = { price: draft.prices[group]?.price ?? '', sku: value }; }, { placeholder: 'SKU', label: `SKU of ${group}` });
+                    price.classList.add('le-product-value-price');
+                    code.classList.add('le-product-value-sku');
+                    cost.replaceChildren(price, code);
+                    more.replaceChildren();
+                    continue;
+                }
+                const mine = combinations.filter((combination) => combination.startsWith(`${group}${join}`));
+                const same = () => {
+                    const all = [...new Set(mine.map((combination) => draft.prices[combination]?.price ?? ''))];
+                    return all.length === 1 ? all[0] : '';
+                };
+                const inputs = [];
+                const hint = () => (same() || mine.every((combination) => !draft.prices[combination]?.price) ? draft.price || '₦' : 'Varies');
+                const every = text(same(), (value) => {
+                    for (const combination of mine) draft.prices[combination] = { price: value, sku: draft.prices[combination]?.sku ?? '' };
+                    for (const one of inputs) one.value = value;
+                    every.placeholder = hint();
+                }, { placeholder: '', label: `Price of every ${group}` });
+                every.placeholder = hint();
+                every.classList.add('le-product-value-price');
+                cost.replaceChildren(every);
+                const open = more.querySelector('details')?.open ?? false;
+                const box = el('details', 'le-product-value-each');
+                box.open = open;
+                box.append(el('summary', null, `Price with each other choice (${mine.length})`));
+                const table = el('table', 'le-product-price-table');
+                const tbody = el('tbody');
+                for (const combination of mine) {
+                    const tr = el('tr', 'le-product-price-row');
+                    tr.dataset.choice = combination;
+                    tr.append(el('th', null, combination.slice(group.length + join.length)));
+                    const price = text(draft.prices[combination]?.price ?? '', (value) => { draft.prices[combination] = { price: value, sku: draft.prices[combination]?.sku ?? '' }; every.value = same(); every.placeholder = hint(); }, { placeholder: every.value || draft.price, label: `Price of ${combination}` });
+                    const code = text(draft.prices[combination]?.sku ?? '', (value) => { draft.prices[combination] = { price: draft.prices[combination]?.price ?? '', sku: value }; }, { placeholder: 'SKU', label: `SKU of ${combination}` });
+                    inputs.push(price);
+                    const a = el('td');
+                    a.append(price);
+                    const b = el('td');
+                    b.append(code);
+                    tr.append(a, b);
+                    tbody.append(tr);
+                }
+                table.append(tbody);
+                box.append(table);
+                more.replaceChildren(box);
+            }
+            return;
+        }
         const groups = options.length > 1 ? options[0].values : [null];
         for (const group of groups) {
             const mine = group === null ? combinations : combinations.filter((combination) => combination.startsWith(`${group}${join}`));
