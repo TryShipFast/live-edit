@@ -611,8 +611,10 @@ export function attachProse(body, { save, pickImage = null, notify = () => {}, d
     bar.setAttribute('aria-label', 'Format');
     bar.hidden = true;
     const tools = [
-        ['bold', 'B', 'Bold'], ['italic', 'I', 'Italic'], ['link', 'Link', 'Link'], ['h2', 'H', 'Heading'],
-        ['h3', 'h', 'Subheading'], ['blockquote', '“', 'Quote'], ['code', '</>', 'Code in a line'],
+        // the block's kind first, so a heading is turned back into words, or into a smaller heading, in one press
+        // (owner, 12 Dec 2026: "change heading"); then the words' own look
+        ['p', '¶', 'Text'], ['h2', 'H', 'Heading'], ['h3', 'h', 'Subheading'], ['blockquote', '“', 'Quote'],
+        ['bold', 'B', 'Bold'], ['italic', 'I', 'Italic'], ['link', 'Link', 'Link'], ['code', '</>', 'Code in a line'],
         ...(onTouch ? [['add', '+', 'Add a block']] : []),
     ];
     for (const [id, text, label] of tools) {
@@ -648,7 +650,7 @@ export function attachProse(body, { save, pickImage = null, notify = () => {}, d
             openMenu(button);
 
             return;
-        } else if (id === 'blockquote' && block && !isCode(block) && !isIsland(block)) {
+        } else if ((id === 'blockquote' || (id === 'p' && block?.tagName === 'BLOCKQUOTE')) && block && !isCode(block) && !isIsland(block)) {
             // a quote again is its paragraphs again; words made a quote are a paragraph in it
             if (block.tagName === 'BLOCKQUOTE') {
                 const lines = [...block.querySelectorAll(':scope > p')];
@@ -685,16 +687,76 @@ export function attachProse(body, { save, pickImage = null, notify = () => {}, d
 
             return;
         }
-        if (!inside || selection.isCollapsed) {
+        const block = inside ? blockOf(selection.anchorNode) : null;
+        // every paragraph and heading shows its tools where the caret is, not only words selected (owner, 12 Dec
+        // 2026: "not all paragraph shows the editing tool"); a list, a picture or a divider has its own
+        if (!inside || (selection.isCollapsed && (!block || !/^(P|H[1-6]|BLOCKQUOTE|DIV)$/.test(block.tagName)))) {
             bar.hidden = true;
 
             return;
         }
-        const box = selection.getRangeAt(0).getBoundingClientRect();
+        const kind = { P: 'p', DIV: 'p', H2: 'h2', H3: 'h3', BLOCKQUOTE: 'blockquote' }[block?.tagName] ?? '';
+        bar.querySelectorAll('[data-tool]').forEach((one) => one.classList.toggle('is-active', one.dataset.tool === kind));
         bar.hidden = false;
-        bar.style.top = `${win.scrollY + box.top - bar.offsetHeight - 8}px`;
-        bar.style.left = `${win.scrollX + Math.max(8, Math.min(box.left + box.width / 2 - bar.offsetWidth / 2, win.innerWidth - bar.offsetWidth - 8))}px`;
+        const box = selection.isCollapsed ? block.getBoundingClientRect() : selection.getRangeAt(0).getBoundingClientRect();
+        const left = selection.isCollapsed ? box.left : box.left + box.width / 2 - bar.offsetWidth / 2;
+        bar.style.top = `${win.scrollY + Math.max(8, box.top - bar.offsetHeight - 8)}px`;
+        bar.style.left = `${win.scrollX + Math.max(8, Math.min(left, win.innerWidth - bar.offsetWidth - 8))}px`;
     };
+
+    // ---- a picture's own tools: replace it or take it out (owner, 12 Dec 2026: "no way to replace image") ----
+    const picBar = doc.createElement('div');
+    picBar.className = 'le-prose-bar le-prose-picbar';
+    picBar.setAttribute('data-le-chrome', '');
+    picBar.setAttribute('role', 'toolbar');
+    picBar.setAttribute('aria-label', 'Picture');
+    picBar.hidden = true;
+    let picture = null;
+    const showPicture = (img) => {
+        picture = img;
+        if (!img) {
+            picBar.hidden = true;
+
+            return;
+        }
+        picBar.hidden = false;
+        const box = img.getBoundingClientRect();
+        picBar.style.top = `${win.scrollY + box.top + 10}px`;
+        picBar.style.left = `${win.scrollX + Math.max(8, box.right - picBar.offsetWidth - 10)}px`;
+    };
+    for (const [id, text] of [['replace', 'Replace picture'], ['remove', 'Remove picture']]) {
+        const button = doc.createElement('button');
+        button.type = 'button';
+        button.dataset.picture = id;
+        button.textContent = text;
+        button.addEventListener('mousedown', (event) => event.preventDefault());
+        button.addEventListener('click', () => {
+            const img = picture;
+            if (!img || !body.contains(img)) return showPicture(null);
+            const figure = img.closest('figure') && body.contains(img.closest('figure')) ? img.closest('figure') : img;
+            if (id === 'remove') {
+                const paragraph = doc.createElement('p');
+                paragraph.append(doc.createElement('br'));
+                (blockOf(figure) === figure ? figure : img).replaceWith(paragraph);
+                placeCaret(paragraph);
+                showPicture(null);
+                changed();
+
+                return;
+            }
+            if (!pickImage) return notify('Pictures cannot be changed here.');
+            void Promise.resolve(pickImage()).then((src) => {
+                if (!src) return;
+                // the new picture is the one shown: a design's own sizes of the old one would show it instead
+                img.removeAttribute('srcset');
+                img.removeAttribute('sizes');
+                img.src = src;
+                changed();
+                showPicture(img);
+            }, (error) => notify(error?.message || 'The picture could not be changed.'));
+        });
+        picBar.append(button);
+    }
 
     // ---- typing ----
     // a line typed as a shortcut ("## ", "```js") becomes that block, and code takes the language typed
@@ -890,6 +952,8 @@ export function attachProse(body, { save, pickImage = null, notify = () => {}, d
         changed();
     };
     const onClick = (event) => {
+        const img = event.target.closest?.('img');
+        showPicture(img && body.contains(img) && !img.closest('[data-prose-island], [data-prose-code]') ? img : null);
         const link = event.target.closest?.('a');
         if (link && body.contains(link) && !link.closest('[data-prose-island]')) event.preventDefault();
         win.setTimeout(showPlus, 0);
@@ -909,7 +973,7 @@ export function attachProse(body, { save, pickImage = null, notify = () => {}, d
     body.classList.add('le-prose-writing');
     body.setAttribute('aria-label', 'Your post. Type, or press / for a heading, list, quote, code or picture.');
     body.setAttribute('data-placeholder', 'Write your post…');
-    doc.body.append(plus, menu, bar);
+    doc.body.append(plus, menu, bar, picBar);
     body.addEventListener('keydown', onKeydown);
     body.addEventListener('input', onInput);
     body.addEventListener('paste', onPaste);
@@ -940,6 +1004,7 @@ export function attachProse(body, { save, pickImage = null, notify = () => {}, d
             plus.remove();
             menu.remove();
             bar.remove();
+            picBar.remove();
         },
     };
 }
@@ -966,6 +1031,8 @@ export const PROSE_CSS = `
 .le-prose-bar.is-docked{position:fixed;left:8px;right:8px;justify-content:space-around}
 .le-prose-bar button{all:unset;cursor:pointer;color:#fff;min-width:34px;height:34px;display:grid;place-items:center;border-radius:6px;padding:0 6px}
 .le-prose-bar button:hover{background:rgba(255,255,255,.14)}
+.le-prose-bar button.is-active{background:rgba(255,255,255,.24)}
+.le-prose-picbar button{font-weight:500;padding:0 10px}
 .le-prose-bar [data-tool="italic"]{font-style:italic}
-[hidden].le-prose-plus,[hidden].le-prose-menu,[hidden].le-prose-bar{display:none}
+[hidden].le-prose-plus,[hidden].le-prose-menu,[hidden].le-prose-bar,[hidden].le-prose-picbar{display:none}
 `;

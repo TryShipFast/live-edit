@@ -10822,6 +10822,12 @@ const bootLiveEdit = () => {
 
                 return;
             }
+            // a post being written has its own tools on its words and pictures: no outline or name over them
+            if (event.target.closest?.('.le-prose-writing, [data-le-chrome]')) {
+                hideHover();
+
+                return;
+            }
             if (hoverFrame) return;
             hoverFrame = requestAnimationFrame(() => {
                 hoverFrame = null;
