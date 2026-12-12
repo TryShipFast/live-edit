@@ -47,6 +47,16 @@ class ATableKeepsItsColumnsInStepTest extends TestCase
         $this->assertCount(count(array_unique(array_keys($keys))), $keys);
     }
 
+    public function test_a_row_added_stays_in_the_list_of_columns_every_row_shares(): void
+    {
+        // A row is itself the list of its columns: a copy keeps the key its siblings have, so a column added, moved or
+        // taken away later reaches it too (a list inside a copied page-builder block is the copy's own instead).
+        $html = (new MarkupScanner)->applyOverrides(self::TABLE, ['cols' => '["c1","c2","nc"]', 'rows' => '["r1","r2","nr"]']);
+
+        $this->assertStringContainsString('<tr data-edit-item="nr" data-edit-list="cols">', $html);
+        $this->assertStringNotContainsString('cols@nr', $html);
+    }
+
     public function test_a_column_that_names_what_it_copies_keeps_its_keys_when_moved(): void
     {
         $this->assertSame('Typed', $this->keys(['cols' => '["c1","nk_c2","c2"]', 'h2@nk_c2' => 'Typed'])['h2@nk_c2']);

@@ -1345,7 +1345,9 @@ class MarkupScanner
             if ($node->hasAttribute('data-edit-section')) {
                 $node->setAttribute('data-edit-section', $newId);
             }
-            $listKey = $node->getAttribute('data-edit-list');
+            // A list inside the copy (a page-builder block's photos) is the copy's own. A copy that is itself a list
+            // (a table's row, the list of its columns) keeps the key it shares with its siblings.
+            $listKey = $node === $item ? '' : $node->getAttribute('data-edit-list');
             if ($listKey !== '') {
                 $node->setAttribute('data-edit-list', $this->derivedKey($listKey, $newId, $from));
             }

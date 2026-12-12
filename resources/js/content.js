@@ -906,7 +906,10 @@ const rekeyRepeatedItem = (item, id, partner = new Set(), from = null) => {
 
     for (const node of nodes) {
         if (node.hasAttribute('data-edit-section')) node.setAttribute('data-edit-section', id);
-        const listKey = node.getAttribute('data-edit-list') ?? '';
+        // A list inside the copy (a page-builder block's photos) is the copy's own. A copy that is itself a list (a
+        // table's row, the list of its columns) keeps the key it shares with its siblings: every row has the same
+        // columns, the ones added included.
+        const listKey = node === item ? '' : (node.getAttribute('data-edit-list') ?? '');
         if (listKey) node.setAttribute('data-edit-list', derivedKey(listKey, id, from));
         const instance = node.getAttribute('data-instance') ?? '';
         if (instance) {

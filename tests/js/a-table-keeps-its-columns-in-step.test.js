@@ -39,6 +39,14 @@ describe('a table keeps its columns in step', () => {
         expect(keys(again)).toEqual(keys(root));
     });
 
+    it('a row added stays in the list of columns every row shares, so a column taken away later leaves it too', () => {
+        const root = table();
+        applyContent(root, { rows: '["r1","r2","nr"]' });
+        expect(root.querySelector('[data-edit-item="nr"]').getAttribute('data-edit-list')).toBe('cols');
+        applyContent(root, { cols: '["c1"]', rows: '["r1","r2","nr"]' });
+        expect(keys(root)).toEqual([['h1'], ['a1'], ['b1'], ['b1@nr']]);
+    });
+
     it('applied again in the browser over a page already drawn, the keys do not change', () => {
         const root = table();
         const settings = { cols: '["c1","c2","nc","nd"]', rows: '["r1","r2","nr"]' };
