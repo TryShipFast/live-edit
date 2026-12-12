@@ -1028,7 +1028,8 @@ export const PROSE_CSS = `
 .le-prose-menu button:hover,.le-prose-menu button.is-active{background:#eef2f7}
 .le-prose-menu p{margin:6px 8px;color:#57606a}
 .le-prose-bar{position:absolute;z-index:2147483001;display:flex;gap:2px;padding:4px;border-radius:10px;background:#1f2328;box-shadow:0 6px 20px rgba(0,0,0,.25);font:600 14px/1 system-ui,sans-serif}
-.le-prose-bar.is-docked{position:fixed;left:8px;right:8px;justify-content:space-around}
+.le-prose-bar.is-docked{position:fixed;left:8px;right:8px;justify-content:space-around;overflow-x:auto;scrollbar-width:none}
+.le-prose-bar.is-docked button{flex:1 1 0;min-width:0;padding:0 2px}
 .le-prose-bar button{all:unset;cursor:pointer;color:#fff;min-width:34px;height:34px;display:grid;place-items:center;border-radius:6px;padding:0 6px}
 .le-prose-bar button:hover{background:rgba(255,255,255,.14)}
 .le-prose-bar button.is-active{background:rgba(255,255,255,.24)}

@@ -97,6 +97,8 @@ button, input, select, textarea { font: inherit; color: inherit; margin: 0; }
 .le-ask-dock-mic[hidden] { display: none; }
 :host(.le-drawer-open) .le-ask-dock { right: 416px; }
 @media (max-width: 900px) { :host(.le-drawer-open) .le-ask-dock { display: none; } }
+/* the More sheet goes over the Ask AI box, never under it (owner, 12 Dec 2026, on a phone) */
+:host(.le-sheet-open) .le-ask-dock { display: none; }
 @media (max-width: 600px) { .le-ask-dock { right: 8px; left: 8px; width: auto; bottom: 76px; } }
 .le-toolbar {
   position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
@@ -2697,6 +2699,7 @@ export function createChrome() {
         sheet.hidden = true;
         sheetScrim.hidden = true;
         moreButton.setAttribute('aria-expanded', 'false');
+        sheet.getRootNode()?.host?.classList.remove('le-sheet-open');
         document.removeEventListener('keydown', onSheetKey, true);
         // The entry pushed when it opened is taken off again, unless Back did that already or a link is leaving.
         if (sheetHistory && !fromHistory && !leaving) history.back();
@@ -2786,6 +2789,7 @@ export function createChrome() {
         sheet.hidden = false;
         sheetScrim.hidden = false;
         moreButton.setAttribute('aria-expanded', 'true');
+        sheet.getRootNode()?.host?.classList.add('le-sheet-open');
         document.addEventListener('keydown', onSheetKey, true);
         // Back (a phone's back gesture) closes the sheet rather than leaving the page.
         try {
