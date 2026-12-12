@@ -3178,7 +3178,76 @@ const bootLiveEdit = () => {
         const writingIn = (node) => {
             const body = node?.closest?.(PROSE);
 
-            return Boolean(body && writing.has(body) && !node.closest('[data-prose-island]'));
+            return Boolean(body && writing.has(body) && !node.closest('[data-prose-island]'))
+                || [...lines.keys()].some((line) => line.contains(node));
+        };
+        /*
+         * A post's title and the line under it, written where they are like its words, never in a panel (owner, 12 Dec
+         * 2026, on a Galaxy Z Fold 4: a panel opened over the post's tools from its title). Plain words: saved as the
+         * owner pauses, Enter ends them, an emptied title has its words back. A post the owner wrote is renamed by its
+         * title, as from its card. The category and the date keep their pickers: they are choices, not writing.
+         */
+        const lines = new Map();
+        const startLines = (on) => {
+            lines.forEach((stop) => stop());
+            lines.clear();
+            if (!on || !document.querySelector(PROSE)) return;
+            // a card in a list is not the post's own title; the page's sections are list items too, and the post's head is one
+            const inACard = (node) => Boolean(node.closest('[data-edit-item]')?.closest('[data-edit-list]:not([data-edit-list-kind="sections"])'));
+            const plain = (node) => node && !node.children.length && !inACard(node) && !node.closest('header:not(main header), nav, [data-live-lock], [data-kit-computed]')
+                && parseEditKey(node.dataset.edit).kind === 'setting' && parseEditKey(node.dataset.edit).key;
+            const title = [...document.querySelectorAll('h1[data-edit]')].find(plain) ?? null;
+            const under = title?.nextElementSibling?.matches?.('p[data-edit]') && plain(title.nextElementSibling) ? title.nextElementSibling : null;
+            for (const [node, what] of [[title, 'the title of this post'], [under, 'the line under the title']]) {
+                if (!node) continue;
+                const { key } = parseEditKey(node.dataset.edit);
+                let was = node.textContent.replace(/\s+/g, ' ').trim();
+                let timer = null;
+                const save = async () => {
+                    window.clearTimeout(timer);
+                    const words = node.textContent.replace(/\s+/g, ' ').trim();
+                    if (!words || words === was) return;
+                    was = words;
+                    await saveSetting(key, words, what);
+                    const builder = window.liveEditPages;
+                    if (node === title && builder?.pagesKey && Array.isArray(builder.made) && builder.made.some((page) => page.id === builder.page && page.title !== words)) {
+                        const made = builder.made.map((page) => page.id === builder.page ? { ...page, title: words } : page);
+                        await saveSetting(builder.pagesKey, JSON.stringify(made), `the name of ${words}`);
+                        builder.made = made;
+                        builder.pages = (builder.pages ?? []).map((page) => page.id === builder.page ? { ...page, title: words } : page);
+                    }
+                };
+                const onInput = () => { window.clearTimeout(timer); timer = window.setTimeout(() => { void save(); }, 800); };
+                const onKey = (event) => {
+                    if (event.key === 'Enter') { event.preventDefault(); node.blur(); }
+                    if ((event.metaKey || event.ctrlKey) && /^[biu]$/i.test(event.key)) event.preventDefault();
+                };
+                const onPaste = (event) => {
+                    event.preventDefault();
+                    document.execCommand('insertText', false, (event.clipboardData?.getData('text/plain') ?? '').replace(/\s+/g, ' '));
+                };
+                const onBlur = () => {
+                    if (!node.textContent.trim()) node.textContent = was;
+                    void save();
+                };
+                // "true", which the editor's own keys stand back for; its words are kept plain here (paste, no bold)
+                node.contentEditable = 'true';
+                node.spellcheck = true;
+                node.classList.add('le-line-writing');
+                node.addEventListener('input', onInput);
+                node.addEventListener('keydown', onKey);
+                node.addEventListener('paste', onPaste);
+                node.addEventListener('blur', onBlur);
+                lines.set(node, () => {
+                    void save();
+                    node.removeAttribute('contenteditable');
+                    node.classList.remove('le-line-writing');
+                    node.removeEventListener('input', onInput);
+                    node.removeEventListener('keydown', onKey);
+                    node.removeEventListener('paste', onPaste);
+                    node.removeEventListener('blur', onBlur);
+                });
+            }
         };
         const startWriting = (on) => {
             if (!on) {
@@ -3246,6 +3315,7 @@ const bootLiveEdit = () => {
         const setEditing = (on) => {
             keepConsentNotesInPlace(on);
             startWriting(on);
+            startLines(on);
             // a note the website shows a moment after loading (Maren's starts hidden) is found when it appears
             if (on) [900, 3000].forEach((wait) => window.setTimeout(() => { if (document.body.classList.contains('editing')) keepConsentNotesInPlace(true); }, wait));
             // the lists from a link show their rows, as visitors see them, from the first moment of editing
@@ -10835,7 +10905,7 @@ const bootLiveEdit = () => {
                 return;
             }
             // a post being written has its own tools on its words and pictures: no outline or name over them
-            if (event.target.closest?.('.le-prose-writing, [data-le-chrome]')) {
+            if (event.target.closest?.('.le-prose-writing, .le-line-writing, [data-le-chrome]')) {
                 hideHover();
 
                 return;
@@ -11271,6 +11341,8 @@ const bootLiveEdit = () => {
             if (event.key !== 'Enter' && event.key !== ' ') return;
             if (ui.shadow.activeElement) return;
             const focused = document.activeElement;
+            // words being written where they are (a post's title, its body) take their own Space and Enter
+            if (focused?.isContentEditable || writingIn(focused)) return;
             if (focused?.matches('[data-edit-img], [data-edit-bg]')) {
                 event.preventDefault();
                 editImage(focused);

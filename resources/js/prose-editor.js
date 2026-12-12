@@ -1070,6 +1070,8 @@ export function attachProse(body, { save, pickImage = null, notify = () => {}, d
 /** The writing area's own look, on the page (it is part of the page, not of the editor's panels). */
 export const PROSE_CSS = `
 .le-prose-writing{outline:none;caret-color:currentColor;min-height:6em}
+.le-line-writing{outline:none;caret-color:currentColor;cursor:text}
+.le-line-writing:focus{box-shadow:0 0 0 2px rgba(26,115,232,.25);border-radius:6px}
 .le-prose-writing:focus-within{box-shadow:0 0 0 2px rgba(26,115,232,.25);border-radius:6px}
 .le-prose-writing [data-prose-island]{outline:1px dashed rgba(127,127,127,.5);outline-offset:4px;border-radius:4px}
 .le-prose-writing figcaption:empty::before,.le-prose-writing>p:only-child:empty::before,.le-prose-writing>p:only-child:has(>br:only-child)::before{content:attr(data-placeholder);opacity:.45}
