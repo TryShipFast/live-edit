@@ -5119,7 +5119,9 @@ const bootLiveEdit = () => {
 
                 return [wrap, input];
             };
-            const [titleWrap, title] = field('Title', 'What I learned shipping our first release');
+            // standard names, each with a plain line under it on what it is and where readers see it, and an example in
+            // its box (owner, 12 Dec 2026: "so you can't use standard words", "how will novices understand them")
+            const [titleWrap, title] = field('Title', 'What I learned shipping our first release', `The name of your ${noun}. Readers see it at the top of the ${noun} and on its card.`);
             /*
              * Its category and its tags (owner, 12 Dec 2026: "each blog has a category", "as well tags"). The category
              * is the one word on a post's card and page (.tag, data-field="tag" outside a list): picked from the
@@ -5137,7 +5139,8 @@ const bootLiveEdit = () => {
             tag.placeholder = 'A new category';
             tag.setAttribute('aria-label', 'New category');
             tag.hidden = true;
-            const tagHelp = el('span', 'le-hint', `Shown on its card and its page. The filters above your ${noun}s use it.`);
+            const said_ = () => `The topic it belongs to, such as Engineering. It groups ${noun}s like it, and readers use it to filter your ${noun}s.`;
+            const tagHelp = el('span', 'le-hint', said_());
             tagWrap.append(tagLabel, pick, tag, tagHelp);
             const NEW = '\u0000new';
             const categoriesSaid = (categories, buttons) => {
@@ -5150,7 +5153,7 @@ const bootLiveEdit = () => {
                     const typed = tag.value.trim().toLowerCase();
                     tagHelp.textContent = pick.value === NEW && buttons.length && typed && !buttons.some((one) => one.toLowerCase() === typed)
                         ? `Your filters show ${buttons.join(', ')}. A ${noun} in a new category is found under All; rename a filter button to give it one.`
-                        : `Shown on its card and its page. The filters above your ${noun}s use it.`;
+                        : said_();
                 };
                 pick.onchange = () => { shown(); if (pick.value === NEW) tag.focus(); };
                 tag.oninput = shown;
@@ -5158,7 +5161,7 @@ const bootLiveEdit = () => {
             };
             categoriesSaid(topic ? [topic] : [], []);
             const category = () => (pick.value === NEW ? tag.value : pick.value).replace(/\s+/g, ' ').trim();
-            const [tagsWrap, tags] = field('Tags', 'postgres, go, performance', 'Separate them with commas.');
+            const [tagsWrap, tags] = field('Tags', 'postgres, go, performance', `A few words on what the ${noun} covers, separated by commas. Shown on the ${noun} under its title.`);
             tagsWrap.hidden = true;
             // a list whose items are tags themselves (The Developer: <li class="tag" data-field="tag">), never a list of
             // cards that each say a tag, nor the page's list of sections
