@@ -3231,10 +3231,18 @@ const bootLiveEdit = () => {
                 button.className = 'le-first-post';
                 button.setAttribute('data-live-edit-ui', '');
                 button.textContent = `+ Write a new ${window.liveEditPages.posts.noun || 'post'}`;
-                button.addEventListener('click', (event) => { event.preventDefault(); event.stopPropagation(); newPostForm(); });
                 list.after(button);
             }
         };
+        // Caught before the editor's own press on the page (which opened the section around it, not New post): on the
+        // window, as it starts
+        ['pointerdown', 'mousedown', 'click'].forEach((type) => window.addEventListener(type, (event) => {
+            const button = event.target instanceof Element ? event.target.closest('.le-first-post') : null;
+            if (!button) return;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            if (type === 'click') newPostForm();
+        }, true));
         const setEditing = (on) => {
             keepConsentNotesInPlace(on);
             startWriting(on);
