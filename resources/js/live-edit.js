@@ -36,7 +36,7 @@ import { attachADownload, downloadAttachedWords, mainShopCollection, renderShopP
 import { renderProductForm, renderProductsList } from './product-form.js';
 import { renderCsvImport, renderNewCollection, renderSearchPanel, renderTableEditor } from './collections-panel.js';
 import { renderImport, undoTheLastImport, UNDO_KEY } from './catalogue.js';
-import { AT_THE_TOP, aChartOrTable, addedWith, besidePlace, describeStructure, hrefTo, legalPageCopy, namesItsPage, newAddedId, pageSharedByCards, nounFor, orderWith, pageBase, pageOfLink, renderCategoryProducts, renderNewCategory, renderNewPage, renderSectionBrowser, renamedPageAddress } from './pages.js';
+import { AT_THE_TOP, aChartOrTable, addedWith, besidePlace, describeStructure, factTargets, hrefTo, legalPageCopy, namesItsPage, newAddedId, pageSharedByCards, nounFor, orderWith, pageBase, pageOfLink, renderCategoryProducts, renderNewCategory, renderNewPage, renderSectionBrowser, renamedPageAddress } from './pages.js';
 import { legalPageStart, menuOrder, renderPagesList, startsOffered } from './pages-list.js';
 import { LEAVE_QUESTION, guardLeaving } from './unsaved.js';
 import { insertionNear, sectionName, sectionUnder, shownSectionLists, shownSections } from './section-inserter.js';
@@ -5048,7 +5048,7 @@ const bootLiveEdit = () => {
          * edit included, then the card's own name, photo, price and notes
          * where they differ, and the card pointed at it. Returns the page.
          */
-        const giveItsOwnPage = async ({ page, link, item, builder, progress = () => {} }) => {
+        const giveItsOwnPage = async ({ page, link, item, builder, progress = () => {}, fresh = false }) => {
             if (!addressesOfTheCardsPage(item, link, page, builder).length) throw new Error('This card’s link to its page cannot be changed, so it cannot have a page of its own.');
             const title = cardNameOf(item) || page.title;
             const id = await copyPageForCard({
@@ -5056,6 +5056,7 @@ const bootLiveEdit = () => {
                 title,
                 card: item,
                 builder,
+                fresh,
                 fetchPage: (pageId) => fetchEditorPage(builder, pageId),
                 readContent: readSavedContent,
                 save: (key, value) => patiently(() => saveSetting(key, value), progress),
@@ -5083,12 +5084,125 @@ const bootLiveEdit = () => {
             return { ...page, id, title };
         };
 
+        /** Whether a page holds a blog post: a body the post editor writes in (data-edit-prose). */
+        const opensAPost = async (builder, page) => {
+            try {
+                return Boolean((await fetchEditorPage(builder, page.id)).querySelector('[data-edit-prose]'));
+            } catch {
+                return false;
+            }
+        };
+
+        /*
+         * + Add a post, on a card that opens a blog post (owner, 12 Dec 2026: "when you click on add a post ... it
+         * duplicate the post ... instead of a clean slate"; "give me a drawer outlook for a new post because duplicating
+         * an old post"). A form in the panel: its title, its topic, a line about it. Create post adds a card of the
+         * list's design saying those, gives it a page of its own laid out like the post it was pressed on, with
+         * nothing of that post written in it (copyPageForCard's `fresh`), and opens it to write.
+         */
+        const newPostForm = ({ item, list, id, at, reordered, page, noun, saveOrder }) => {
+            const builder = window.liveEditPages;
+            current = { kind: 'new-post' };
+            const opened = current;
+            drawerTitle.textContent = `New ${noun}`;
+            drawerDelete.classList.add('le-hidden');
+            setTrail(null);
+            showTab('Edit');
+            ui.drawerFoot.classList.add('le-hidden');
+
+            const form = el('form', 'le-new-post');
+            form.noValidate = true;
+            const hint = el('p', 'le-hint', `Your ${noun} gets a card here and a page of its own, laid out like your other ${noun}s, with nothing written in it yet. You write it on its page.`);
+            const field = (label, placeholder, help = '') => {
+                const wrap = el('label', 'le-field', label);
+                const input = el('input', 'le-input');
+                input.type = 'text';
+                input.maxLength = 160;
+                input.placeholder = placeholder;
+                wrap.append(input);
+                if (help) wrap.append(el('span', 'le-hint', help));
+
+                return [wrap, input];
+            };
+            const [titleWrap, title] = field('Title', 'What I learned shipping our first release');
+            const tagOf = item.querySelector('[data-field="tag"][data-edit], .tag[data-edit]');
+            const shownText = (node) => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
+            const [tagWrap, tag] = field('Topic', tagOf ? shownText(tagOf) : 'Engineering', 'Shown on its card, and used by the filters above the list.');
+            if (tagOf) tag.value = shownText(tagOf);
+            const [aboutWrap, about] = field('In one line', 'What a reader gets from it', 'Shown under its title on the card and at the top of its page.');
+            const said = el('p', 'le-hint le-new-post-said');
+            said.setAttribute('role', 'status');
+            const cancel = el('button', 'le-btn-outline', 'Cancel');
+            cancel.type = 'button';
+            cancel.addEventListener('click', () => closeDrawer(true));
+            const create = el('button', 'le-btn-publish', `Create ${noun}`);
+            create.type = 'submit';
+            create.disabled = true;
+            title.addEventListener('input', () => { create.disabled = !title.value.trim(); });
+            const actions = el('div', 'le-row');
+            actions.append(cancel, create);
+            form.append(hint, titleWrap, tagWrap, aboutWrap, actions, said);
+            if (!tagOf) tagWrap.remove();
+
+            form.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                const name = title.value.replace(/\s+/g, ' ').trim();
+                if (!name || create.disabled) return;
+                create.disabled = true;
+                cancel.disabled = true;
+                const progress = (words) => { if (current === opened) said.textContent = words; };
+                try {
+                    progress(`Adding its card…`);
+                    await storeTheCopysContent(item, id);
+                    const { copyOfItem } = await import('./content.js');
+                    const keys = keyMap([[item, copyOfItem(item, id)]]).keys;
+                    const keyOf = (element) => {
+                        const own = element?.matches?.('[data-edit]') ? element : element?.querySelector?.('[data-edit]');
+                        const key = String(own?.getAttribute('data-edit') ?? '').replace(/^setting:/, '');
+
+                        return key ? keys.get(key) ?? null : null;
+                    };
+                    const heading = item.querySelector('h1, h2, h3, h4');
+                    // the card's line about the post: its longest words of their own, outside its title and links
+                    const line = [...item.querySelectorAll('p[data-edit]')]
+                        .filter((p) => !p.querySelector('[data-edit]') && !p.closest('a') && !heading?.contains(p))
+                        .sort((a, b) => b.textContent.length - a.textContent.length)[0];
+                    const writes = [
+                        [keyOf(heading), name],
+                        [keyOf(line), about.value.trim() || `Say in one line what ${name} is about.`],
+                        [tagOf ? keyOf(tagOf) : null, tag.value.trim()],
+                    ].filter(([key, value]) => key && value);
+                    for (const [key, value] of writes) await patiently(() => saveSetting(key, value, name), progress);
+                    reordered.splice(at + 1, 0, id);
+                    await saveOrder(reordered, 'Added ✓');
+                    const added = document.querySelector(`[data-edit-item="${CSS.escape(id)}"]`);
+                    const link = added ? cardOpens(added, builder)?.[0] : null;
+                    if (!added || !link) throw new Error(`The ${noun}'s card was added, but its page could not be made. Press Give it its own page on it.`);
+                    progress(`Making its page…`);
+                    const made = await giveItsOwnPage({ page, link, item: added, builder, fresh: true, progress });
+                    const headed = factTargets((await fetchEditorPage(builder, made.id)).querySelector('main') ?? document.body);
+                    const lead = headed.notes ? String(headed.notes.getAttribute('data-edit')).replace(/^setting:/, '') : '';
+                    if (lead && about.value.trim()) await patiently(() => saveSetting(lead, about.value.trim(), name), progress);
+                    progress(`Opening ${name}…`);
+                    window.location.href = `${builder.editorBase ?? ''}${made.id}`;
+                } catch (error) {
+                    progress(error.message);
+                    create.disabled = false;
+                    cancel.disabled = false;
+                }
+            });
+            drawerFields.scrollTop = 0;
+            drawerFields.replaceChildren(form);
+            openDrawer();
+            title.focus();
+        };
+
         /**
          * Edit the page a card opens, from the card, without leaving the list.
          * A copy that still shares its original's page is given its own first,
          * so nothing done here can reach the original.
          */
-        const editLinkedPage = async ({ page, link, item, builder, separate = false }) => {
+        const editLinkedPage = async ({ page, link, item, builder, separate = false, fresh = false }) => {
             const cardName = cardNameOf(item);
             let changed = false;
             const heard = (event) => {
@@ -5117,7 +5231,7 @@ const bootLiveEdit = () => {
                 if (separate) {
                     modal.allowDismiss(false);
                     wait.textContent = `Giving this card its own page, a copy of ${page.title}…`;
-                    target = await giveItsOwnPage({ page, link, item, builder, progress: (said) => { wait.textContent = said; } });
+                    target = await giveItsOwnPage({ page, link, item, builder, fresh, progress: (said) => { wait.textContent = said; } });
                     changed = true;
                     modal.allowDismiss(true);
                     wait.textContent = 'Opening its page…';
@@ -6148,6 +6262,14 @@ const bootLiveEdit = () => {
                         const at = reordered.indexOf(item.dataset.editItem);
                         const id = copyId(item.dataset.editItem, sections);
                         duplicate.disabled = true;
+                        // A card that opens a blog post of its own adds a new post, from a form of its own in the
+                        // panel: never a copy of this post (newPostForm).
+                        if (opens && !shared && builder?.pagesKey && await opensAPost(builder, opens[1])) {
+                            duplicate.disabled = false;
+                            newPostForm({ item, list, id, at, reordered, page: opens[1], noun: itemNoun(list) || 'post', saveOrder });
+
+                            return 'form';
+                        }
                         try {
                             // The copy's words first, so it is never drawn without them.
                             await storeTheCopysContent(item, id);
