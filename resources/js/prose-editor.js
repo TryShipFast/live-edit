@@ -564,18 +564,53 @@ export function attachProse(body, { save, pickImage = null, notify = () => {}, d
             return item;
         }));
         if (!choices.length) menu.append(Object.assign(doc.createElement('p'), { textContent: 'Nothing called that. Keep typing, or press Escape.' }));
+        // on a phone it says what it is and closes from its own button: there is no Escape key (owner, 12 Dec 2026)
+        if (onTouch) {
+            const head = doc.createElement('div');
+            head.className = 'le-prose-menu-head';
+            const close = doc.createElement('button');
+            close.type = 'button';
+            close.className = 'le-prose-menu-close';
+            close.setAttribute('aria-label', 'Close');
+            close.textContent = '×';
+            close.addEventListener('mousedown', (event) => event.preventDefault());
+            close.addEventListener('click', () => closeMenu());
+            head.append(Object.assign(doc.createElement('span'), { textContent: 'Add' }), close);
+            menu.prepend(head);
+        }
     };
     const openMenu = (near, choices = BLOCKS) => {
         menuAt = 0;
         drawMenu(choices);
         const box = near.getBoundingClientRect();
-        menu.style.top = `${win.scrollY + box.bottom + 6}px`;
-        menu.style.left = `${win.scrollX + Math.max(8, Math.min(box.left, win.innerWidth - 240))}px`;
         menu.hidden = false;
+        if (onTouch && !bar.hidden) {
+            // on a phone it opens above the docked tools, across the screen, never down among the editor's own bars
+            // (owner, 12 Dec 2026, Galaxy Z Fold 4: it opened under the Ask AI box and could not be closed)
+            const view = win.visualViewport;
+            const above = bar.getBoundingClientRect().top - 8;
+            const room = Math.max(120, above - ((view?.offsetTop ?? 0) + 8));
+            menu.classList.add('is-docked');
+            menu.style.left = '';
+            menu.style.maxHeight = `${room}px`;
+            menu.style.top = `${Math.max((view?.offsetTop ?? 0) + 8, above - Math.min(menu.scrollHeight, room))}px`;
+        } else {
+            menu.classList.remove('is-docked');
+            menu.style.maxHeight = '';
+            menu.style.top = `${win.scrollY + box.bottom + 6}px`;
+            menu.style.left = `${win.scrollX + Math.max(8, Math.min(box.left, win.innerWidth - 240))}px`;
+        }
+        doc.getElementById('live-edit-ui')?.classList.add('le-prose-open');
     };
     const closeMenu = () => {
         menu.hidden = true;
         slashFrom = null;
+        if (bar.hidden) doc.getElementById('live-edit-ui')?.classList.remove('le-prose-open');
+    };
+    // a tap anywhere else closes it
+    const onPointerDown = (event) => {
+        if (menu.hidden || menu.contains(event.target) || plus.contains(event.target) || bar.contains(event.target)) return;
+        closeMenu();
     };
     const choose = (id) => {
         const block = caretBlock() ?? lastEmpty;
@@ -647,7 +682,7 @@ export function attachProse(body, { save, pickImage = null, notify = () => {}, d
                 doc.execCommand('insertHTML', false, `<code>${escape(words)}</code>`);
             }
         } else if (id === 'add') {
-            openMenu(button);
+            if (menu.hidden) openMenu(button); else closeMenu();
 
             return;
         } else if ((id === 'blockquote' || (id === 'p' && block?.tagName === 'BLOCKQUOTE')) && block && !isCode(block) && !isIsland(block)) {
@@ -681,12 +716,15 @@ export function attachProse(body, { save, pickImage = null, notify = () => {}, d
         const inside = selection?.rangeCount && body.contains(selection.getRangeAt(0).commonAncestorContainer)
             && !blockOf(selection.anchorNode)?.matches?.('[data-prose-code], [data-prose-island]');
         if (onTouch) {
-            bar.hidden = !(inside || body.contains(doc.activeElement));
+            const host = doc.getElementById('live-edit-ui');
+            // never over a panel's own buttons: a panel open at the foot of a phone has the screen (Fold 4 walk, 12 Dec 2026)
+            const panelOpen = Boolean(host?.classList.contains('le-drawer-open')) && win.innerWidth <= 900;
+            bar.hidden = panelOpen || !(inside || body.contains(doc.activeElement));
+            if (panelOpen && !menu.hidden) closeMenu();
             // While writing, the tools are the one thing at the foot: the Ask AI box steps aside (it is in More), and
             // the tools sit above the editor's bar wherever the keyboard leaves it (owner, 12 Dec 2026, Galaxy Z
             // Fold 4: the Ask AI box covered them)
-            const host = doc.getElementById('live-edit-ui');
-            host?.classList.toggle('le-prose-open', !bar.hidden);
+            host?.classList.toggle('le-prose-open', !bar.hidden || !menu.hidden);
             const view = win.visualViewport;
             if (!bar.hidden && view) {
                 let top = view.offsetTop + view.height - bar.offsetHeight - 8;
@@ -993,6 +1031,12 @@ export function attachProse(body, { save, pickImage = null, notify = () => {}, d
     doc.addEventListener('visibilitychange', onHidden);
     win.visualViewport?.addEventListener('resize', place);
     win.addEventListener('pagehide', onLeave);
+    doc.addEventListener('pointerdown', onPointerDown, true);
+    // a tap where the caret already was moves nothing, so no selectionchange says it: the tools are placed again
+    // (after a panel closed over the post, Fold 4 walk, 12 Dec 2026)
+    const placeAgain = () => win.requestAnimationFrame?.(place) ?? place();
+    body.addEventListener('pointerup', placeAgain);
+    body.addEventListener('focusin', placeAgain);
 
     return {
         flush,
@@ -1011,6 +1055,9 @@ export function attachProse(body, { save, pickImage = null, notify = () => {}, d
             doc.removeEventListener('visibilitychange', onHidden);
             win.visualViewport?.removeEventListener('resize', place);
             win.removeEventListener('pagehide', onLeave);
+            doc.removeEventListener('pointerdown', onPointerDown, true);
+            body.removeEventListener('pointerup', placeAgain);
+            body.removeEventListener('focusin', placeAgain);
             body.querySelectorAll('[contenteditable]').forEach((one) => one.removeAttribute('contenteditable'));
             plus.remove();
             menu.remove();
@@ -1038,6 +1085,9 @@ export const PROSE_CSS = `
 .le-prose-menu button{all:unset;cursor:pointer;padding:8px 10px;border-radius:6px}
 .le-prose-menu button:hover,.le-prose-menu button.is-active{background:#eef2f7}
 .le-prose-menu p{margin:6px 8px;color:#57606a}
+.le-prose-menu.is-docked{position:fixed;left:8px;right:8px;min-width:0;overflow-y:auto;overscroll-behavior:contain}
+.le-prose-menu-head{display:flex;align-items:center;justify-content:space-between;padding:4px 4px 6px 10px;font-weight:600}
+.le-prose-menu .le-prose-menu-close{padding:0;width:36px;height:36px;display:grid;place-items:center;font-size:22px;border-radius:8px}
 .le-prose-bar{position:absolute;z-index:2147483001;display:flex;gap:2px;padding:4px;border-radius:10px;background:#1f2328;box-shadow:0 6px 20px rgba(0,0,0,.25);font:600 14px/1 system-ui,sans-serif}
 .le-prose-bar.is-docked{position:fixed;left:8px;right:8px;justify-content:space-around;overflow-x:auto;scrollbar-width:none}
 .le-prose-bar.is-docked button{flex:1 1 0;min-width:0;padding:0 2px}
