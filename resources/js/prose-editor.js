@@ -682,8 +682,18 @@ export function attachProse(body, { save, pickImage = null, notify = () => {}, d
             && !blockOf(selection.anchorNode)?.matches?.('[data-prose-code], [data-prose-island]');
         if (onTouch) {
             bar.hidden = !(inside || body.contains(doc.activeElement));
+            // While writing, the tools are the one thing at the foot: the Ask AI box steps aside (it is in More), and
+            // the tools sit above the editor's bar wherever the keyboard leaves it (owner, 12 Dec 2026, Galaxy Z
+            // Fold 4: the Ask AI box covered them)
+            const host = doc.getElementById('live-edit-ui');
+            host?.classList.toggle('le-prose-open', !bar.hidden);
             const view = win.visualViewport;
-            if (!bar.hidden && view) bar.style.top = `${view.offsetTop + view.height - bar.offsetHeight - 8}px`;
+            if (!bar.hidden && view) {
+                let top = view.offsetTop + view.height - bar.offsetHeight - 8;
+                const foot = host?.shadowRoot?.querySelector('.le-toolbar')?.getBoundingClientRect();
+                if (foot?.height && foot.top < top + bar.offsetHeight + 8) top = Math.min(top, foot.top - bar.offsetHeight - 8);
+                bar.style.top = `${Math.max(view.offsetTop + 8, top)}px`;
+            }
 
             return;
         }
@@ -991,6 +1001,7 @@ export function attachProse(body, { save, pickImage = null, notify = () => {}, d
             void flush();
             body.contentEditable = 'false';
             body.classList.remove('le-prose-writing');
+            doc.getElementById('live-edit-ui')?.classList.remove('le-prose-open');
             body.removeEventListener('keydown', onKeydown);
             body.removeEventListener('input', onInput);
             body.removeEventListener('paste', onPaste);

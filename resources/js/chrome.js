@@ -99,6 +99,8 @@ button, input, select, textarea { font: inherit; color: inherit; margin: 0; }
 @media (max-width: 900px) { :host(.le-drawer-open) .le-ask-dock { display: none; } }
 /* the More sheet goes over the Ask AI box, never under it (owner, 12 Dec 2026, on a phone) */
 :host(.le-sheet-open) .le-ask-dock { display: none; }
+/* and steps aside while the post tools are docked at the foot of a phone (prose-editor.js) */
+:host(.le-prose-open) .le-ask-dock { display: none; }
 @media (max-width: 600px) { .le-ask-dock { right: 8px; left: 8px; width: auto; bottom: 76px; } }
 .le-toolbar {
   position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
