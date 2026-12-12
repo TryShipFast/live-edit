@@ -21,12 +21,54 @@ const PICTURE = /^\s*!\[([^\]]*)\]\(\s*(\S+?)(?:\s+"[^"]*")?\s*\)\s*$/;
 /** A heading's level in a post: # and ## are its headings, ### and #### its subheadings (as the editor's shortcuts). */
 const headingTag = (hashes) => (hashes <= 2 ? 'h2' : hashes <= 4 ? 'h3' : 'h4');
 
-/** Markdown in a line of words, the words escaped: `code`, [links](…), **bold**, *italic*, ~~struck~~. */
+/** The rel words a link may carry (a sponsored or affiliate link says so to search engines). */
+const RELS = ['sponsored', 'nofollow', 'ugc', 'noopener', 'noreferrer', 'external', 'me'];
+
+const decoded = (value) => String(value ?? '').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+
+/**
+ * A link written in HTML, as a post keeps it: its address (web, mail, the site's own pages), the rel words it may
+ * carry, and a new tab. Null for a link to nowhere safe.
+ */
+export const anchorOf = (attributes) => {
+    const found = {};
+    for (const [, name, , double, single, bare] of String(attributes ?? '').matchAll(/([\w-]+)\s*=\s*("([^"]*)"|'([^']*)'|([^\s"'>]+))/g)) {
+        found[name.toLowerCase()] ??= decoded(double ?? single ?? bare ?? '').trim();
+    }
+    const href = found.href ?? '';
+    if (!href || /^(javascript|data|vbscript):/i.test(href.replace(/[\s\u0000-\u001f]/g, ''))) return null;
+    const rel = [...new Set((found.rel ?? '').toLowerCase().split(/\s+/).filter((one) => RELS.includes(one)))].join(' ');
+    const target = (found.target ?? '').toLowerCase() === '_blank' ? '_blank' : '';
+
+    return { href, rel, target };
+};
+
+const anchorHtml = ({ href, rel, target }) => `<a href="${escape(href)}"${rel ? ` rel="${rel}"` : ''}${target ? ` target="${target}"` : ''}>`;
+
+/** HTML's own marks in a line, as a post keeps them (b is strong, i is em). */
+const TAGS = { strong: 'strong', b: 'strong', em: 'em', i: 'em', code: 'code', del: 'del', s: 's', u: 'u', mark: 'mark', sub: 'sub', sup: 'sup' };
+
+/**
+ * Markdown in a line of words, the words escaped: `code`, [links](…), **bold**, *italic*, ~~struck~~; and HTML's own
+ * marks written as words (<a href="…" rel="sponsored">, <strong>, <br>), as a post keeps them.
+ */
 export const inlineMarkdown = (text) => {
     const kept = [];
     const keep = (html) => `\u0000${kept.push(html) - 1}\u0000`;
-    let out = escape(text)
-        .replace(/`([^`\n]+)`/g, (_, code) => keep(`<code>${code}</code>`))
+    const raw = String(text ?? '')
+        .replace(/`([^`\n]+)`/g, (_, code) => keep(`<code>${escape(code)}</code>`))
+        .replace(/<a\s+([^>]*)>([\s\S]*?)<\/a\s*>/gi, (whole, attributes, words) => {
+            const anchor = anchorOf(attributes);
+
+            return anchor ? keep(`${anchorHtml(anchor)}${inlineMarkdown(words)}</a>`) : whole;
+        })
+        .replace(/<(strong|b|em|i|code|del|s|u|mark|sub|sup)>([\s\S]*?)<\/\1\s*>/gi, (_, tag, words) => {
+            const kept_ = TAGS[tag.toLowerCase()];
+
+            return keep(`<${kept_}>${tag.toLowerCase() === 'code' ? escape(words) : inlineMarkdown(words)}</${kept_}>`);
+        })
+        .replace(/<br\s*\/?>/gi, () => keep('<br>'));
+    let out = escape(raw)
         .replace(/!\[([^\]]*)\]\(\s*([^)\s]+?)(?:\s+&quot;[^&]*&quot;)?\s*\)/g, (_, alt) => alt)
         .replace(/\[([^\]\n]+)\]\(\s*([^)\s]+?)(?:\s+&quot;[^&]*&quot;)?\s*\)/g, (_, words, href) => keep(`<a href="${href}">${words}</a>`));
     out = out
@@ -45,7 +87,7 @@ export const looksLikeMarkdown = (text) => {
     if (lines.some((line) => FENCE.test(line) || HEADING.test(line) || PICTURE.test(line))) return true;
     if (lines.filter((line) => BULLET.test(line) || NUMBER.test(line) || QUOTE.test(line)).length >= 2) return true;
 
-    return /\*\*\S[^\n]*?\S\*\*|\[[^\]\n]+\]\(\s*(?:https?:|mailto:|\/|#)[^)\s]*\s*\)|`[^`\n]+`/.test(String(text ?? ''));
+    return /\*\*\S[^\n]*?\S\*\*|\[[^\]\n]+\]\(\s*(?:https?:|mailto:|\/|#)[^)\s]*\s*\)|`[^`\n]+`|<a\s[^>]*href\s*=|<(strong|b|em|i|code|del|s|u|mark|sub|sup)>[^<]*<\/\1>/i.test(String(text ?? ''));
 };
 
 /** Markdown as a post's blocks. */
@@ -146,6 +188,12 @@ export const closedMark = (before) => {
         const found = said.match(rule);
         if (found) return { tag, words: found[1], href: tag === 'a' ? found[2] : null, length: found[0].length };
     }
+    // HTML's own: <a href="…" rel="sponsored">words</a>, <strong>words</strong>
+    const link = said.match(/<a\s+([^>]*)>([^<\n]+)<\/a\s*>$/i);
+    const anchor = link && anchorOf(link[1]);
+    if (anchor) return { tag: 'a', words: link[2], href: anchor.href, rel: anchor.rel || undefined, target: anchor.target || undefined, length: link[0].length };
+    const pair = said.match(/<(strong|b|em|i|code|del|s|u|mark|sub|sup)>([^<\n]+)<\/\1\s*>$/i);
+    if (pair) return { tag: TAGS[pair[1].toLowerCase()], words: pair[2], href: null, length: pair[0].length };
 
     return null;
 };

@@ -44,7 +44,57 @@ final class ProseMarkdown
         return $hashes <= 2 ? 'h2' : ($hashes <= 4 ? 'h3' : 'h4');
     }
 
-    /** Markdown in a line of words, the words escaped: `code`, [links](…), **bold**, *italic*, ~~struck~~. */
+    /** The rel words a link may carry (a sponsored or affiliate link says so to search engines). */
+    public const RELS = ['sponsored', 'nofollow', 'ugc', 'noopener', 'noreferrer', 'external', 'me'];
+
+    /** HTML's own marks in a line, as a post keeps them (b is strong, i is em). */
+    private const TAGS = ['strong' => 'strong', 'b' => 'strong', 'em' => 'em', 'i' => 'em', 'code' => 'code', 'del' => 'del', 's' => 's', 'u' => 'u', 'mark' => 'mark', 'sub' => 'sub', 'sup' => 'sup'];
+
+    private static function decoded(string $value): string
+    {
+        return str_replace(['&quot;', '&#39;', '&#039;', '&lt;', '&gt;', '&amp;'], ['"', "'", "'", '<', '>', '&'], $value);
+    }
+
+    /**
+     * A link written in HTML, as a post keeps it: its address, the rel words it may carry, and a new tab; null for a
+     * link to nowhere safe. Which addresses a post may link to is ProseHtml's to say.
+     *
+     * @return array{href: string, rel: string, target: string}|null
+     */
+    public static function anchorOf(string $attributes): ?array
+    {
+        $found = [];
+        preg_match_all('/([\w-]+)\s*=\s*("([^"]*)"|\'([^\']*)\'|([^\s"\'>]+))/u', $attributes, $matches, PREG_SET_ORDER);
+        foreach ($matches as $m) {
+            $name = strtolower($m[1]);
+            if (! array_key_exists($name, $found)) {
+                $found[$name] = trim(self::decoded(($m[3] ?? '') !== '' ? $m[3] : ((($m[4] ?? '') !== '') ? $m[4] : ($m[5] ?? ''))));
+            }
+        }
+        $href = $found['href'] ?? '';
+        if ($href === '' || preg_match('/^(javascript|data|vbscript):/i', (string) preg_replace('/[\s\x00-\x1f]/', '', $href)) === 1) {
+            return null;
+        }
+
+        return ['href' => $href, 'rel' => self::rel($found['rel'] ?? ''), 'target' => strtolower($found['target'] ?? '') === '_blank' ? '_blank' : ''];
+    }
+
+    /** The rel words a post keeps, once each, in the order given. */
+    public static function rel(string $rel): string
+    {
+        return implode(' ', array_values(array_unique(array_filter(preg_split('/\s+/', strtolower($rel)) ?: [], fn (string $one) => in_array($one, self::RELS, true)))));
+    }
+
+    /** @param  array{href: string, rel: string, target: string}  $anchor */
+    private static function anchorHtml(array $anchor): string
+    {
+        return '<a href="'.self::escape($anchor['href']).'"'.($anchor['rel'] !== '' ? ' rel="'.$anchor['rel'].'"' : '').($anchor['target'] !== '' ? ' target="'.$anchor['target'].'"' : '').'>';
+    }
+
+    /**
+     * Markdown in a line of words, the words escaped: `code`, [links](…), **bold**, *italic*, ~~struck~~; and HTML's
+     * own marks written as words (<a href="…" rel="sponsored">, <strong>, <br>), as a post keeps them.
+     */
     public static function inline(string $text): string
     {
         $kept = [];
@@ -53,8 +103,19 @@ final class ProseMarkdown
 
             return "\0".(count($kept) - 1)."\0";
         };
-        $out = self::escape($text);
-        $out = (string) preg_replace_callback('/`([^`\n]+)`/u', fn (array $m) => $keep('<code>'.$m[1].'</code>'), $out);
+        $raw = (string) preg_replace_callback('/`([^`\n]+)`/u', fn (array $m) => $keep('<code>'.self::escape($m[1]).'</code>'), $text);
+        $raw = (string) preg_replace_callback('/<a\s+([^>]*)>([\s\S]*?)<\/a\s*>/iu', function (array $m) use ($keep): string {
+            $anchor = self::anchorOf($m[1]);
+
+            return $anchor !== null ? $keep(self::anchorHtml($anchor).self::inline($m[2]).'</a>') : $m[0];
+        }, $raw);
+        $raw = (string) preg_replace_callback('/<(strong|b|em|i|code|del|s|u|mark|sub|sup)>([\s\S]*?)<\/\1\s*>/iu', function (array $m) use ($keep): string {
+            $tag = self::TAGS[strtolower($m[1])];
+
+            return $keep("<{$tag}>".(strtolower($m[1]) === 'code' ? self::escape($m[2]) : self::inline($m[2]))."</{$tag}>");
+        }, $raw);
+        $raw = (string) preg_replace_callback('/<br\s*\/?>/iu', fn () => $keep('<br>'), $raw);
+        $out = self::escape($raw);
         $out = (string) preg_replace_callback('/!\[([^\]]*)\]\(\s*([^)\s]+?)(?:\s+&quot;[^&]*&quot;)?\s*\)/u', fn (array $m) => $m[1], $out);
         $out = (string) preg_replace_callback('/\[([^\]\n]+)\]\(\s*([^)\s]+?)(?:\s+&quot;[^&]*&quot;)?\s*\)/u', fn (array $m) => $keep('<a href="'.$m[2].'">'.$m[1].'</a>'), $out);
         $out = (string) preg_replace('/\*\*(?=\S)([^\n]+?)(?<=\S)\*\*/u', '<strong>$1</strong>', $out);
@@ -195,7 +256,7 @@ final class ProseMarkdown
     public static function inPost(string $html): string
     {
         if (! str_contains($html, '#') && ! str_contains($html, '*') && ! str_contains($html, '`') && ! str_contains($html, '](')
-            && ! str_contains($html, '__') && ! str_contains($html, '~~') && ! str_contains($html, '&gt;') && ! preg_match('/<p>\s*(?:[-+]|\d{1,9}[.)])\s/', $html)) {
+            && ! str_contains($html, '__') && ! str_contains($html, '~~') && ! str_contains($html, '&gt;') && ! str_contains($html, '&lt;') && ! preg_match('/<p>\s*(?:[-+]|\d{1,9}[.)])\s/', $html)) {
             return $html;
         }
         $doc = new DOMDocument('1.0', 'UTF-8');
@@ -248,7 +309,7 @@ final class ProseMarkdown
         // marks in a line, in any text not in code, a link or a kept part of the design
         $xpath = new DOMXPath($doc);
         foreach (iterator_to_array($xpath->query('.//text()[not(ancestor::pre or ancestor::code or ancestor::a or ancestor::*[@data-prose-island])]', $root)) as $text) {
-            if (! $text instanceof DOMText || ! preg_match('/[*_`~\]]/', $text->data)) {
+            if (! $text instanceof DOMText || ! preg_match('/[*_`~\]<]/', $text->data)) {
                 continue;
             }
             $made = self::inline($text->data);

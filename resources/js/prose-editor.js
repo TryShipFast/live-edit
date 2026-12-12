@@ -16,7 +16,7 @@
  * Saved a moment after the owner stops typing, as plain blocks (ProseHtml::clean on the server is the last word).
  */
 
-import { closedMark, looksLikeMarkdown, markdownHtml } from './markdown.js';
+import { anchorOf, closedMark, looksLikeMarkdown, markdownHtml } from './markdown.js';
 
 export const PROSE = '[data-edit-prose]';
 
@@ -164,7 +164,10 @@ export const inlineHtml = (node) => {
         }
         if (tag === 'a') {
             const href = child.getAttribute('href') ?? '';
-            out += /^\s*(javascript|data|vbscript):/i.test(href) || !href ? inlineHtml(child) : `<a href="${escape(href)}">${inlineHtml(child)}</a>`;
+            // a link keeps the rel words it may carry (sponsored, nofollow) and a new tab, as the server does
+            const anchor = anchorOf(`href="${escape(href)}" rel="${escape(child.getAttribute('rel') ?? '')}" target="${escape(child.getAttribute('target') ?? '')}"`);
+            out += !anchor ? inlineHtml(child)
+                : `<a href="${escape(anchor.href)}"${anchor.rel ? ` rel="${anchor.rel}"` : ''}${anchor.target ? ` target="${anchor.target}"` : ''}>${inlineHtml(child)}</a>`;
             continue;
         }
         out += `<${tag}>${inlineHtml(child)}</${tag}>`;
@@ -275,7 +278,7 @@ export const pastedHtml = (html, doc = document) => {
 };
 
 /** The characters that close Markdown in a line (see closedMark). */
-const MARK_ENDS = ['*', '_', '`', '~', ')'];
+const MARK_ENDS = ['*', '_', '`', '~', ')', '>'];
 
 /** Pasted markup that carries a post's own shape (headings, bold, lists, links), not a code editor's coloured lines. */
 export const richPaste = (html) => /<(h[1-6]|strong|em|ul|ol|li|blockquote|a|img|table)\b|<b\b(?![^>]*font-weight:\s*normal)|<i\b/i.test(String(html ?? ''));
@@ -1013,6 +1016,8 @@ export function attachProse(body, { save, pickImage = null, notify = () => {}, d
         const made = doc.createElement(mark.tag);
         made.textContent = mark.words;
         if (mark.href) made.setAttribute('href', mark.href);
+        if (mark.rel) made.setAttribute('rel', mark.rel);
+        if (mark.target) made.setAttribute('target', mark.target);
         range.insertNode(made);
         // the caret after it, in plain words: what is typed next is not bold too
         // (a browser puts a caret at the start of the words after a mark inside the mark, so a zero-width space,

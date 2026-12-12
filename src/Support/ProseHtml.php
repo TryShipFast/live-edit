@@ -157,7 +157,8 @@ final class ProseHtml
                 }
                 foreach (iterator_to_array($imported->getElementsByTagName('a')) as $a) {
                     if (preg_match('#^https?://#i', $a->getAttribute('href')) === 1) {
-                        $a->setAttribute('rel', 'noopener');
+                        // noopener added to what the link says of itself (rel="sponsored" stays)
+                        $a->setAttribute('rel', ProseMarkdown::rel($a->getAttribute('rel').' noopener'));
                     }
                 }
             }
@@ -563,6 +564,14 @@ final class ProseHtml
                 $element = $out->createDocumentFragment();
             } else {
                 $element->setAttribute('href', $href);
+                // a link keeps the rel words it may carry (sponsored, nofollow) and a new tab
+                $rel = ProseMarkdown::rel($node->getAttribute('rel'));
+                if ($rel !== '') {
+                    $element->setAttribute('rel', $rel);
+                }
+                if (strtolower(trim($node->getAttribute('target'))) === '_blank') {
+                    $element->setAttribute('target', '_blank');
+                }
             }
         }
         foreach ($node->childNodes as $child) {

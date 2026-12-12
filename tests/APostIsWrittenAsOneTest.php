@@ -21,7 +21,8 @@ class APostIsWrittenAsOneTest extends Plain
             .'<script>alert(1)</script><ul><li>one <i>two</i></li><li></li></ul><img src="javascript:x"><figure><img src="https://x.test/a.jpg" alt="A"><figcaption>Cap</figcaption></figure>'
             .'Loose words<blockquote><p>Said</p></blockquote><hr><iframe src="https://evil.test"></iframe><p>   </p>');
 
-        $this->assertSame('<h2>Title</h2><p class="x">Hello <strong>bold</strong> plain bad <a href="https://example.com">good</a></p>'
+        // a link keeps a new tab and the rel words it may carry (12 Dec 2026: rel="sponsored"), nothing else of its own
+        $this->assertSame('<h2>Title</h2><p class="x">Hello <strong>bold</strong> plain bad <a href="https://example.com" target="_blank">good</a></p>'
             .'<ul><li>one <em>two</em></li></ul><figure><img src="https://x.test/a.jpg" alt="A"><figcaption>Cap</figcaption></figure>'
             .'<p>Loose words</p><blockquote><p>Said</p></blockquote><hr>', $saved);
     }

@@ -49,6 +49,28 @@ class APostReadsMarkdownTest extends TestCase
         $this->assertSame('<p>Make it <strong>quick</strong> now</p>', ProseHtml::clean("<p>Make it <strong>quick</strong>\u{200B} now</p>"));
     }
 
+    public function test_a_link_written_in_html_is_a_link_that_keeps_its_rel(): void
+    {
+        $link = '<a href="https://laravel.com/cloud/pricing" rel="sponsored">Growth plan and above</a>';
+
+        $this->assertSame('<p>'.$link.'.</p>', ProseHtml::clean($link.'.'));
+        // typed or pasted as words before the editor read it: made a link when saved and when drawn
+        $this->assertSame('<p>'.$link.'.</p>', ProseHtml::clean('<p>'.htmlspecialchars($link).'.</p>'));
+        $this->assertSame('<p>Try <a href="https://x.com" rel="sponsored" target="_blank">x</a></p>',
+            ProseHtml::clean('<p>Try <a href="https://x.com" rel="sponsored evil" target="_blank" onclick="x()">x</a></p>'));
+        $this->assertStringNotContainsString('<a href="javascript', ProseHtml::clean('<p>&lt;a href="javascript:alert(1)"&gt;bad&lt;/a&gt;</p>'));
+    }
+
+    public function test_the_live_site_adds_noopener_to_what_a_link_says_of_itself(): void
+    {
+        $doc = new \DOMDocument;
+        $doc->loadHTML('<html><body><article><div data-edit-prose="post.prose"><p>Old</p></div></article></body></html>');
+        $prose = $doc->getElementsByTagName('div')->item(0);
+        ProseHtml::drawnInto($prose, '<p><a href="https://laravel.com/cloud/pricing" rel="sponsored">Growth plan</a></p>');
+
+        $this->assertStringContainsString('rel="sponsored noopener"', $doc->saveHTML($prose));
+    }
+
     public function test_plain_words_are_paragraphs_as_before(): void
     {
         $this->assertSame('<p>One paragraph.</p><p>Another, with 5 * 3 in it.</p>', ProseHtml::clean("One paragraph.\n\nAnother, with 5 * 3 in it."));

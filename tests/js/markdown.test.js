@@ -63,7 +63,10 @@ describe('a post reads Markdown', () => {
 
     it('is read the same by the server, rule for rule', () => {
         const texts = [DRAFT, 'plain words\n\nin two paragraphs', '<script>alert(1)</script> **x**', '```\nno fence end', '> a\n>\n> b',
-            '1) one\n2) two', 'a [link](javascript:alert(1)) and [ok](/about)', '***', '`a` and `b`', '**unclosed and *also*'];
+            '1) one\n2) two', 'a [link](javascript:alert(1)) and [ok](/about)', '***', '`a` and `b`', '**unclosed and *also*',
+            '<a href="https://laravel.com/cloud/pricing" rel="sponsored">Growth plan and above</a>.',
+            "See <a href='https://x.com?a=1&amp;b=2' target=_blank rel=\"sponsored nofollow evil\">this</a>, <b>bold</b><br>and <a href=\"javascript:alert(1)\">bad</a> `<a href=x>code</a>`",
+            '- <a href="/pricing">Pricing</a> with <em>care</em>'];
         expect(server(texts)).toEqual(texts.map(markdownHtml));
     });
 
@@ -88,6 +91,19 @@ describe('a post reads Markdown', () => {
         expect(richPaste('<div style="color:#ccc"><div><span style="color:#569cd6">##</span><span> Steps</span></div></div>')).toBe(false);
         expect(pastedHtml(markdownHtml('## Steps\n\n- one\n- two\n\nA **bold** [link](https://example.com).')))
             .toBe('<h2>Steps</h2><ul><li>one</li><li>two</li></ul><p>A <strong>bold</strong> <a href="https://example.com">link</a>.</p>');
+    });
+
+    it('takes a link written in HTML as a link, with the rel it carries', () => {
+        expect(markdownHtml('<a href="https://laravel.com/cloud/pricing" rel="sponsored">Growth plan and above</a>.'))
+            .toBe('<p><a href="https://laravel.com/cloud/pricing" rel="sponsored">Growth plan and above</a>.</p>');
+        expect(looksLikeMarkdown('<a href="https://laravel.com/cloud/pricing" rel="sponsored">Growth plan and above</a>.')).toBe(true);
+        expect(inlineMarkdown('<a href="javascript:alert(1)">bad</a>')).toBe('&lt;a href=&quot;javascript:alert(1)&quot;&gt;bad&lt;/a&gt;');
+        expect(inlineMarkdown('`<a href="/x">kept as code</a>`')).toBe('<code>&lt;a href=&quot;/x&quot;&gt;kept as code&lt;/a&gt;</code>');
+        expect(pastedHtml('<p>Try <a href="https://x.com" rel="sponsored evil" target="_blank" onclick="x()">x</a></p>'))
+            .toBe('<p>Try <a href="https://x.com" rel="sponsored" target="_blank">x</a></p>');
+        expect(closedMark('the <a href="https://laravel.com/cloud/pricing" rel="sponsored">Growth plan</a>'))
+            .toEqual({ tag: 'a', words: 'Growth plan', href: 'https://laravel.com/cloud/pricing', rel: 'sponsored', length: 75 });
+        expect(closedMark('so <strong>this</strong>')).toEqual({ tag: 'strong', words: 'this', href: null, length: 21 });
     });
 
     it('closes a mark typed in a line', () => {
