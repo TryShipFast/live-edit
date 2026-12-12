@@ -7353,7 +7353,11 @@ const bootLiveEdit = () => {
                 wrap.append(box);
                 drawerFields.append(wrap);
 
-                return { node, key, was, box, linkPeers, builder };
+                // a page the owner made (their own post) is named by its card too: its heading and tab title follow,
+                // at the address it has (owner, 12 Dec 2026: a post retitled on its card kept its old heading)
+                const madePage = linkedPage?.made && !isSharedCopy ? linkedPage : null;
+
+                return { node, key, was, box, linkPeers, builder, madePage };
             }).filter(Boolean);
             /*
              * The card's date, picked once (owner, 6 Dec 2026, "let's go" to one picker for a date written in four places):
@@ -7440,6 +7444,14 @@ const bootLiveEdit = () => {
                         }
                         await saveSetting(field.builder.pageSlugsKey, JSON.stringify(changes));
                         field.builder.pageSlugs = changes;
+                    }
+                    const named = field.box.value.trim();
+                    if (field.madePage && named && field.builder.pagesKey && Array.isArray(field.builder.made)
+                        && field.builder.made.some((page) => page.id === field.madePage.id && page.title !== named)) {
+                        const made = field.builder.made.map((page) => page.id === field.madePage.id ? { ...page, title: named } : page);
+                        await saveSetting(field.builder.pagesKey, JSON.stringify(made), `the name of ${named}`);
+                        field.builder.made = made;
+                        field.builder.pages = (field.builder.pages ?? []).map((page) => page.id === field.madePage.id ? { ...page, title: named } : page);
                     }
                     field.was = field.box.value;
                 }
