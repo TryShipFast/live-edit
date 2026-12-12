@@ -5160,10 +5160,14 @@ const bootLiveEdit = () => {
             const category = () => (pick.value === NEW ? tag.value : pick.value).replace(/\s+/g, ' ').trim();
             const [tagsWrap, tags] = field('Tags', 'postgres, go, performance', 'Separate them with commas.');
             tagsWrap.hidden = true;
-            const tagsOf = (page) => [...page.querySelectorAll('main [data-edit-list]')]
-                .find((list) => list.querySelector(':scope > [data-edit-item] [data-field="tag"], :scope > [data-edit-item][data-field="tag"]')) ?? null;
+            // a list whose items are tags themselves (The Developer: <li class="tag" data-field="tag">), never a list of
+            // cards that each say a tag, nor the page's list of sections
+            const tagsOf = (page) => [...page.querySelectorAll('main [data-edit-list]:not([data-edit-list-kind="sections"])')]
+                .find((list) => list.querySelector(':scope > [data-edit-item][data-field="tag"], :scope > [data-edit-item] > [data-field="tag"]:only-child')) ?? null;
             const categoryOf = (page) => [...page.querySelectorAll('main .tag[data-edit], main [data-field="tag"][data-edit]')]
-                .find((node) => !node.closest('[data-edit-item]') && !node.closest('[data-edit-list]')) ?? null;
+                // the post's own, not a card's or a tag list's: a post's sections are themselves items of its page's
+                // list of sections (data-edit-list-kind="sections"), which is no reason to pass them by
+                .find((node) => !node.closest('[data-edit-list]:not([data-edit-list-kind="sections"])')) ?? null;
             const wordsOf = (node) => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
             void (async () => {
                 const [like, list] = await Promise.all([post.like, post.folder || null].map((one) => (one === null ? null : fetchEditorPage(builder, one).catch(() => null))));
@@ -5227,7 +5231,7 @@ const bootLiveEdit = () => {
                         [keyOf(categoryOf(page)), category()],
                         [keyOf(factTargets(page.querySelector('main') ?? page.body).notes), about.value.trim()],
                         // its own day at its top, as its card says it (the host: asTheirPost), not the sample's
-                        [keyOf([...page.querySelectorAll('main time[data-edit]')].find((node) => !node.closest('[data-edit-item]'))),
+                        [keyOf([...page.querySelectorAll('main time[data-edit]')].find((node) => !node.closest('[data-edit-list]:not([data-edit-list-kind="sections"])'))),
                             today.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).replace('Sept', 'Sep')],
                     ];
                     // its tags: the design's own tag items, as many as were typed (no more than the design holds)
