@@ -5211,9 +5211,11 @@ const bootLiveEdit = () => {
                     tags.dataset.most = tagsOf(like)?.dataset.editListDesigned?.trim().split(/\s+/).length ?? '';
                 }
                 const page = list ?? document;
-                const buttons = [...new Set([...page.querySelectorAll('[data-filter-btn]')].filter((button) => button.closest('[data-edit-item]')?.previousElementSibling).map(wordsOf).filter(Boolean))];
+                // a blog's filter buttons: data-filter-btn (Founder), or a filter's chips (Weftly: [data-filter] button[data-f])
+                const buttons = [...new Set([...page.querySelectorAll('[data-filter-btn], [data-filter] button[data-f]')].filter((button) => button.closest('[data-edit-item]')?.previousElementSibling).map(wordsOf).filter(Boolean))];
                 const onCards = [...page.querySelectorAll('[data-kit-posts] .tag, [data-kit-posts] [data-field="tag"]')]
-                    .filter((node) => !node.closest('[data-edit-list]:not([data-kit-posts])')).map(wordsOf).filter(Boolean);
+                    // a card's own, not a tag list's within it; the page's list of sections around the list (Weftly) is no reason to pass it by
+                    .filter((node) => !node.closest('[data-edit-list]:not([data-kit-posts]):not([data-edit-list-kind="sections"])')).map(wordsOf).filter(Boolean);
                 const categories = [...new Map([...buttons, ...onCards, ...(topic ? [topic] : [])].map((one) => [one.toLowerCase(), one])).values()];
                 if (categories.length) categoriesSaid(categories, buttons);
             })();
