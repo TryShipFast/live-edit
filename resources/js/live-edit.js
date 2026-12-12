@@ -40,7 +40,7 @@ import { AT_THE_TOP, aChartOrTable, addedWith, besidePlace, describeStructure, f
 import { legalPageStart, menuOrder, renderPagesList, startsOffered } from './pages-list.js';
 import { LEAVE_QUESTION, guardLeaving } from './unsaved.js';
 import { insertionNear, sectionName, sectionUnder, shownSectionLists, shownSections } from './section-inserter.js';
-import { DETAIL_MODE, copiedItemSettings, copiedStyles, copyPageForCard, deletablePage, deletePage, detailAddress, detailFactTargets, keyMap, linksTo, linksWarning, showOnlyTheDetail } from './card-page.js';
+import { DETAIL_MODE, addressBeside, copiedItemSettings, copiedStyles, copyPageForCard, deletablePage, deletePage, detailAddress, detailFactTargets, keyMap, linksTo, linksWarning, showOnlyTheDetail } from './card-page.js';
 import { renderChoice } from './choice.js';
 import { COL, COLUMNS, SKU_TAKEN, choosableCollections, collectionsCell, collectionsOfCell, collectionsSaid, gridRows, keepSizesInStep, keptRead, priceAsWritten, productsPlan, readProduct, readShownProduct, rowCells, sharedSkus, shownColumns, stockOfSize, watchedBy, stillHolds } from './products.js';
 import { SALE_HEADS, SALE_KINDS, STOCK_HEAD, dayOf, endSaid, flashSalePlan, keepRowInStep, keptProduct, ownPriceOf, ownPricesAmong, readSale, saleLabel, saleLineOf, saleRow, sizeKey, sizesSummary, stockFor, stockPlan, todayIs, withWrites } from './sale.js';
@@ -1551,6 +1551,7 @@ const bootLiveEdit = () => {
                     window.location.href = href;
                 }),
                 addPage: () => { handle.close(); openNewPage(); },
+                newPost: builder.posts ? () => { handle.close(); newPostForm(); } : null,
                 ask: askTo,
                 notify,
             });
@@ -5048,7 +5049,7 @@ const bootLiveEdit = () => {
          * edit included, then the card's own name, photo, price and notes
          * where they differ, and the card pointed at it. Returns the page.
          */
-        const giveItsOwnPage = async ({ page, link, item, builder, progress = () => {}, fresh = false }) => {
+        const giveItsOwnPage = async ({ page, link, item, builder, progress = () => {} }) => {
             if (!addressesOfTheCardsPage(item, link, page, builder).length) throw new Error('This card’s link to its page cannot be changed, so it cannot have a page of its own.');
             const title = cardNameOf(item) || page.title;
             const id = await copyPageForCard({
@@ -5056,7 +5057,6 @@ const bootLiveEdit = () => {
                 title,
                 card: item,
                 builder,
-                fresh,
                 fetchPage: (pageId) => fetchEditorPage(builder, pageId),
                 readContent: readSavedContent,
                 save: (key, value) => patiently(() => saveSetting(key, value), progress),
@@ -5084,24 +5084,20 @@ const bootLiveEdit = () => {
             return { ...page, id, title };
         };
 
-        /** Whether a page holds a blog post: a body the post editor writes in (data-edit-prose). */
-        const opensAPost = async (builder, page) => {
-            try {
-                return Boolean((await fetchEditorPage(builder, page.id)).querySelector('[data-edit-prose]'));
-            } catch {
-                return false;
-            }
-        };
-
         /*
-         * + Add a post, on a card that opens a blog post (owner, 12 Dec 2026: "when you click on add a post ... it
-         * duplicate the post ... instead of a clean slate"; "give me a drawer outlook for a new post because duplicating
-         * an old post"). A form in the panel: its title, its topic, a line about it. Create post adds a card of the
-         * list's design saying those, gives it a page of its own laid out like the post it was pressed on, with
-         * nothing of that post written in it (copyPageForCard's `fresh`), and opens it to write.
+         * A new blog post (owner, 12 Dec 2026: "when you click on add a post ... it duplicate the post ... instead of a
+         * clean slate"; "give me a drawer outlook for a new post"; "what if i deleted all the post and starting afresh";
+         * "we must give the blogging experience and not frustrate our users"). A form in the panel: its title, its
+         * topic, a line about it. Create post makes a page of the sections the design's posts are made of (the host
+         * says which: liveEditPages.posts), beside the other posts, dated today, with nothing of any other post in it;
+         * the host draws its card on every list of posts, newest first, saying what the post says. It opens to write.
+         * Offered from a post's card (+ Add a post), from a list of posts with none left, and from Pages.
          */
-        const newPostForm = ({ item, list, id, at, reordered, page, noun, saveOrder }) => {
+        const newPostForm = ({ topic = '' } = {}) => {
             const builder = window.liveEditPages;
+            const post = builder?.posts;
+            if (!post?.sections?.length || !builder.pagesKey) return false;
+            const noun = post.noun || 'post';
             current = { kind: 'new-post' };
             const opened = current;
             drawerTitle.textContent = `New ${noun}`;
@@ -5112,7 +5108,6 @@ const bootLiveEdit = () => {
 
             const form = el('form', 'le-new-post');
             form.noValidate = true;
-            const hint = el('p', 'le-hint', `Your ${noun} gets a card here and a page of its own, laid out like your other ${noun}s, with nothing written in it yet. You write it on its page.`);
             const field = (label, placeholder, help = '') => {
                 const wrap = el('label', 'le-field', label);
                 const input = el('input', 'le-input');
@@ -5125,11 +5120,67 @@ const bootLiveEdit = () => {
                 return [wrap, input];
             };
             const [titleWrap, title] = field('Title', 'What I learned shipping our first release');
-            const tagOf = item.querySelector('[data-field="tag"][data-edit], .tag[data-edit]');
-            const shownText = (node) => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
-            const [tagWrap, tag] = field('Topic', tagOf ? shownText(tagOf) : 'Engineering', 'Shown on its card, and used by the filters above the list.');
-            if (tagOf) tag.value = shownText(tagOf);
-            const [aboutWrap, about] = field('In one line', 'What a reader gets from it', 'Shown under its title on the card and at the top of its page.');
+            /*
+             * Its category and its tags (owner, 12 Dec 2026: "each blog has a category", "as well tags"). The category
+             * is the one word on a post's card and page (.tag, data-field="tag" outside a list): picked from the
+             * categories the blog already uses (its filter buttons and its posts' cards), or a new one. Tags are
+             * a post page's list of tags, where its design has one (The Developer: postgres, go, performance).
+             */
+            const tagWrap = el('div', 'le-field le-new-post-category');
+            const tagLabel = el('label', '', 'Category');
+            const pick = el('select', 'le-input');
+            pick.id = `le-new-post-category-${Date.now().toString(36)}`;
+            tagLabel.htmlFor = pick.id;
+            const tag = el('input', 'le-input');
+            tag.type = 'text';
+            tag.maxLength = 40;
+            tag.placeholder = 'A new category';
+            tag.setAttribute('aria-label', 'New category');
+            tag.hidden = true;
+            const tagHelp = el('span', 'le-hint', `Shown on its card and its page. The filters above your ${noun}s use it.`);
+            tagWrap.append(tagLabel, pick, tag, tagHelp);
+            const NEW = '\u0000new';
+            const categoriesSaid = (categories, buttons) => {
+                pick.replaceChildren(...categories.map((one) => new Option(one, one)), new Option('A new category…', NEW));
+                const chosen = categories.find((one) => one.toLowerCase() === topic.toLowerCase());
+                pick.value = chosen ?? (categories.length ? categories[0] : NEW);
+                if (!chosen && topic && !categories.length) tag.value = topic;
+                const shown = () => {
+                    tag.hidden = pick.value !== NEW;
+                    const typed = tag.value.trim().toLowerCase();
+                    tagHelp.textContent = pick.value === NEW && buttons.length && typed && !buttons.some((one) => one.toLowerCase() === typed)
+                        ? `Your filters show ${buttons.join(', ')}. A ${noun} in a new category is found under All; rename a filter button to give it one.`
+                        : `Shown on its card and its page. The filters above your ${noun}s use it.`;
+                };
+                pick.onchange = () => { shown(); if (pick.value === NEW) tag.focus(); };
+                tag.oninput = shown;
+                shown();
+            };
+            categoriesSaid(topic ? [topic] : [], []);
+            const category = () => (pick.value === NEW ? tag.value : pick.value).replace(/\s+/g, ' ').trim();
+            const [tagsWrap, tags] = field('Tags', 'postgres, go, performance', 'Separate them with commas.');
+            tagsWrap.hidden = true;
+            const tagsOf = (page) => [...page.querySelectorAll('main [data-edit-list]')]
+                .find((list) => list.querySelector(':scope > [data-edit-item] [data-field="tag"], :scope > [data-edit-item][data-field="tag"]')) ?? null;
+            const categoryOf = (page) => [...page.querySelectorAll('main .tag[data-edit], main [data-field="tag"][data-edit]')]
+                .find((node) => !node.closest('[data-edit-item]') && !node.closest('[data-edit-list]')) ?? null;
+            const wordsOf = (node) => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
+            void (async () => {
+                const [like, list] = await Promise.all([post.like, post.folder || null].map((one) => (one === null ? null : fetchEditorPage(builder, one).catch(() => null))));
+                if (current !== opened) return;
+                if (like) {
+                    if (!categoryOf(like)) tagWrap.hidden = true;
+                    tagsWrap.hidden = !tagsOf(like);
+                    tags.dataset.most = tagsOf(like)?.dataset.editListDesigned?.trim().split(/\s+/).length ?? '';
+                }
+                const page = list ?? document;
+                const buttons = [...new Set([...page.querySelectorAll('[data-filter-btn]')].filter((button) => button.closest('[data-edit-item]')?.previousElementSibling).map(wordsOf).filter(Boolean))];
+                const onCards = [...page.querySelectorAll('[data-kit-posts] .tag, [data-kit-posts] [data-field="tag"]')]
+                    .filter((node) => !node.closest('[data-edit-list]:not([data-kit-posts])')).map(wordsOf).filter(Boolean);
+                const categories = [...new Map([...buttons, ...onCards, ...(topic ? [topic] : [])].map((one) => [one.toLowerCase(), one])).values()];
+                if (categories.length) categoriesSaid(categories, buttons);
+            })();
+            const [aboutWrap, about] = field('In one line', 'What a reader gets from it', 'Shown under its title, on its card and at the top of its page.');
             const said = el('p', 'le-hint le-new-post-said');
             said.setAttribute('role', 'status');
             const cancel = el('button', 'le-btn-outline', 'Cancel');
@@ -5141,8 +5192,10 @@ const bootLiveEdit = () => {
             title.addEventListener('input', () => { create.disabled = !title.value.trim(); });
             const actions = el('div', 'le-row');
             actions.append(cancel, create);
-            form.append(hint, titleWrap, tagWrap, aboutWrap, actions, said);
-            if (!tagOf) tagWrap.remove();
+            form.append(
+                el('p', 'le-hint', `A new ${noun}, laid out like your other ${noun}s, with nothing written in it yet. After Create ${noun}, it opens: you write it on its page, and its card shows first on your list of ${noun}s.`),
+                titleWrap, tagWrap, tagsWrap, aboutWrap, actions, said,
+            );
 
             form.addEventListener('submit', async (event) => {
                 event.preventDefault();
@@ -5152,39 +5205,47 @@ const bootLiveEdit = () => {
                 cancel.disabled = true;
                 const progress = (words) => { if (current === opened) said.textContent = words; };
                 try {
-                    progress(`Adding its card…`);
-                    await storeTheCopysContent(item, id);
-                    const { copyOfItem } = await import('./content.js');
-                    const keys = keyMap([[item, copyOfItem(item, id)]]).keys;
-                    const keyOf = (element) => {
-                        const own = element?.matches?.('[data-edit]') ? element : element?.querySelector?.('[data-edit]');
-                        const key = String(own?.getAttribute('data-edit') ?? '').replace(/^setting:/, '');
-
-                        return key ? keys.get(key) ?? null : null;
-                    };
-                    const heading = item.querySelector('h1, h2, h3, h4');
-                    // the card's line about the post: its longest words of their own, outside its title and links
-                    const line = [...item.querySelectorAll('p[data-edit]')]
-                        .filter((p) => !p.querySelector('[data-edit]') && !p.closest('a') && !heading?.contains(p))
-                        .sort((a, b) => b.textContent.length - a.textContent.length)[0];
+                    progress(`Making your ${noun}…`);
+                    const id = addressBeside(post.folder ? `${post.folder}/${noun}` : noun, name, builder.taken ?? []);
+                    const added = {};
+                    for (const from of post.sections) {
+                        let one = newAddedId();
+                        while (Object.hasOwn(added, one)) one = newAddedId();
+                        added[one] = from;
+                    }
+                    const today = new Date();
+                    const at = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+                    await patiently(() => saveSetting(`structure:page:${id}`, JSON.stringify({ added }), name), progress);
+                    const made = [...(builder.made ?? []), { id, title: name, menu: false, at }];
+                    await patiently(() => saveSetting(builder.pagesKey, JSON.stringify(made), name), progress);
+                    builder.made = made;
+                    builder.taken = [...(builder.taken ?? []), id];
+                    // its topic and its line, where its page says them
+                    const page = await fetchEditorPage(builder, id);
+                    const keyOf = (node) => String(node?.getAttribute('data-edit') ?? '').replace(/^setting:/, '');
                     const writes = [
-                        [keyOf(heading), name],
-                        [keyOf(line), about.value.trim() || `Say in one line what ${name} is about.`],
-                        [tagOf ? keyOf(tagOf) : null, tag.value.trim()],
-                    ].filter(([key, value]) => key && value);
-                    for (const [key, value] of writes) await patiently(() => saveSetting(key, value, name), progress);
-                    reordered.splice(at + 1, 0, id);
-                    await saveOrder(reordered, 'Added ✓');
-                    const added = document.querySelector(`[data-edit-item="${CSS.escape(id)}"]`);
-                    const link = added ? cardOpens(added, builder)?.[0] : null;
-                    if (!added || !link) throw new Error(`The ${noun}'s card was added, but its page could not be made. Press Give it its own page on it.`);
-                    progress(`Making its page…`);
-                    const made = await giveItsOwnPage({ page, link, item: added, builder, fresh: true, progress });
-                    const headed = factTargets((await fetchEditorPage(builder, made.id)).querySelector('main') ?? document.body);
-                    const lead = headed.notes ? String(headed.notes.getAttribute('data-edit')).replace(/^setting:/, '') : '';
-                    if (lead && about.value.trim()) await patiently(() => saveSetting(lead, about.value.trim(), name), progress);
+                        [keyOf(categoryOf(page)), category()],
+                        [keyOf(factTargets(page.querySelector('main') ?? page.body).notes), about.value.trim()],
+                        // its own day at its top, as its card says it (the host: asTheirPost), not the sample's
+                        [keyOf([...page.querySelectorAll('main time[data-edit]')].find((node) => !node.closest('[data-edit-item]'))),
+                            today.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).replace('Sept', 'Sep')],
+                    ];
+                    // its tags: the design's own tag items, as many as were typed (no more than the design holds)
+                    const tagList = tagsOf(page);
+                    if (tagList && !tagsWrap.hidden) {
+                        const designed = (tagList.dataset.editListDesigned ?? '').trim().split(/\s+/).filter(Boolean);
+                        const typed = [...new Set(tags.value.split(',').map((one) => one.replace(/\s+/g, ' ').trim()).filter(Boolean))].slice(0, designed.length);
+                        const order = designed.slice(0, typed.length);
+                        order.forEach((itemId, at) => {
+                            const item = tagList.querySelector(`:scope > [data-edit-item="${CSS.escape(itemId)}"]`);
+                            const words = item?.matches('[data-edit]') ? item : item?.querySelector('[data-field="tag"][data-edit]');
+                            writes.push([keyOf(words), typed[at]]);
+                        });
+                        writes.push([String(tagList.getAttribute('data-edit-list') ?? ''), JSON.stringify(order)]);
+                    }
+                    for (const [key, value] of writes.filter(([key, value]) => key && value)) await patiently(() => saveSetting(key, value, name), progress);
                     progress(`Opening ${name}…`);
-                    window.location.href = `${builder.editorBase ?? ''}${made.id}`;
+                    window.location.href = `${builder.editorBase ?? ''}${id}`;
                 } catch (error) {
                     progress(error.message);
                     create.disabled = false;
@@ -5195,14 +5256,17 @@ const bootLiveEdit = () => {
             drawerFields.replaceChildren(form);
             openDrawer();
             title.focus();
+
+            return true;
         };
+        window.liveEditNewPost = newPostForm;
 
         /**
          * Edit the page a card opens, from the card, without leaving the list.
          * A copy that still shares its original's page is given its own first,
          * so nothing done here can reach the original.
          */
-        const editLinkedPage = async ({ page, link, item, builder, separate = false, fresh = false }) => {
+        const editLinkedPage = async ({ page, link, item, builder, separate = false }) => {
             const cardName = cardNameOf(item);
             let changed = false;
             const heard = (event) => {
@@ -5231,7 +5295,7 @@ const bootLiveEdit = () => {
                 if (separate) {
                     modal.allowDismiss(false);
                     wait.textContent = `Giving this card its own page, a copy of ${page.title}…`;
-                    target = await giveItsOwnPage({ page, link, item, builder, fresh, progress: (said) => { wait.textContent = said; } });
+                    target = await giveItsOwnPage({ page, link, item, builder, progress: (said) => { wait.textContent = said; } });
                     changed = true;
                     modal.allowDismiss(true);
                     wait.textContent = 'Opening its page…';
@@ -5341,12 +5405,18 @@ const bootLiveEdit = () => {
             };
             const busy = (on) => modal.foot.querySelectorAll('button').forEach((node) => { node.disabled = on; });
             const cancel = button('Cancel', 'le-chip-btn', () => modal.close());
-            const cardOnly = button(kind ? 'Delete the card, keep its page' : 'Delete the card', kind ? 'le-chip-btn' : 'le-btn-danger', async () => {
+            // A post the owner wrote is its card on the posts list: the server draws a card for every post they
+            // made (ThePagesTheOwnerArranged::withTheirPosts), so a card deleted without its post comes back.
+            const ownPost = kind === 'made' && Boolean(item.closest('[data-kit-posts]'));
+            if (ownPost) {
+                said.textContent = `“${page.title}” is one of your posts. Deleting it takes it off your website and off this list.`;
+            }
+            const cardOnly = ownPost ? null : button(kind ? 'Delete the card, keep its page' : 'Delete the card', kind ? 'le-chip-btn' : 'le-btn-danger', async () => {
                 busy(true);
                 modal.close();
                 await deleteCard('Deleted ✓');
             });
-            const both = kind ? button('Delete the card and its page', 'le-btn-danger', async () => {
+            const both = kind ? button(ownPost ? 'Delete the post' : 'Delete the card and its page', 'le-btn-danger', async () => {
                 busy(true);
                 try {
                     // One of the owner's own products (the Shop tab's Add a product): its page is the product's, so
@@ -5363,7 +5433,7 @@ const bootLiveEdit = () => {
                     return;
                 }
                 modal.close();
-                await deleteCard(`Deleted the card and “${page.title}” ✓`);
+                await deleteCard(ownPost ? `Deleted “${page.title}” ✓` : `Deleted the card and “${page.title}” ✓`);
             }) : null;
             modal.foot.replaceChildren(...[cancel, cardOnly, both].filter(Boolean));
             modal.foot.hidden = false;
@@ -6179,10 +6249,12 @@ const bootLiveEdit = () => {
                 add.className = 'le-chip-btn';
                 // named as every other list's add is ("+ Add item" stood beside "+ Add another" elsewhere)
                 add.textContent = list.tagName === 'SELECT' ? '+ Add a choice' : galleryOf(list) ? '+ Add a photo' : itemNoun(list) ? `+ Add ${anOrA(itemNoun(list))} ${itemNoun(list)}` : '+ Add another';
-                add.disabled = full;
+                add.disabled = full && !list.hasAttribute('data-kit-posts');
                 // named, and its action kept on it, so Ask AI (chat.js) runs exactly what a press runs
                 add.dataset.act = 'add';
                 add.leRun = () => {
+                    // a list of blog posts adds a new post, never a copy of one (newPostForm)
+                    if (list.hasAttribute('data-kit-posts') && window.liveEditPages?.posts) return newPostForm() ? 'form' : false;
                     const ids = currentOrder();
                     const at = item ? ids.indexOf(item.dataset.editItem) : ids.length - 1;
                     ids.splice(at + 1, 0, 'n' + Date.now().toString(36));
@@ -6255,7 +6327,7 @@ const bootLiveEdit = () => {
                     // An owner adds a review; they do not duplicate one (first-time owner walk, 7 Nov 2026).
                     duplicate.textContent = sections ? 'Duplicate section'
                         : itemNoun(list) ? `+ Add ${anOrA(itemNoun(list))} ${itemNoun(list)}` : '+ Add another';
-                    duplicate.disabled = !sections && full;
+                    duplicate.disabled = !sections && full && !list.hasAttribute('data-kit-posts');
                     duplicate.dataset.act = 'duplicate';
                     duplicate.addEventListener('click', duplicate.leRun = async () => {
                         const reordered = currentOrder();
@@ -6264,11 +6336,11 @@ const bootLiveEdit = () => {
                         duplicate.disabled = true;
                         // A card that opens a blog post of its own adds a new post, from a form of its own in the
                         // panel: never a copy of this post (newPostForm).
-                        if (opens && !shared && builder?.pagesKey && await opensAPost(builder, opens[1])) {
+                        if (list.hasAttribute('data-kit-posts') && builder?.posts) {
                             duplicate.disabled = false;
-                            newPostForm({ item, list, id, at, reordered, page: opens[1], noun: itemNoun(list) || 'post', saveOrder });
+                            const topic = item.querySelector('.tag, [data-field="tag"]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 
-                            return 'form';
+                            return newPostForm({ topic }) ? 'form' : false;
                         }
                         try {
                             // The copy's words first, so it is never drawn without them.
@@ -6427,7 +6499,7 @@ const bootLiveEdit = () => {
                     block.append(named, order);
                 }
             }
-            if (!sections && (full || (item && lowest))) {
+            if (!sections && (full || (item && lowest)) && !list.hasAttribute('data-kit-posts')) {
                 const why = document.createElement('p');
                 why.className = 'le-hint';
                 why.textContent = full
@@ -6443,7 +6515,7 @@ const bootLiveEdit = () => {
                 const emptied = [...item.querySelectorAll('[data-edit-list]')].filter((inner) => inner.dataset.editListKind !== 'sections'
                     && inner.closest('[data-edit-section]') === item
                     && !inner.querySelector(':scope > [data-edit-item]')
-                    && (inner.dataset.editListDesigned ?? '').trim());
+                    && ((inner.dataset.editListDesigned ?? '').trim() || (inner.hasAttribute('data-kit-posts') && window.liveEditPages?.posts)));
                 for (const inner of emptied) {
                     const noun = itemNoun(inner) ?? 'item';
                     const addBack = document.createElement('button');
@@ -6452,6 +6524,8 @@ const bootLiveEdit = () => {
                     addBack.textContent = `+ Add ${anOrA(noun)} ${noun}`;
                     addBack.dataset.act = 'add-back';
                     addBack.addEventListener('click', addBack.leRun = async () => {
+                        // every post deleted: a new one, written from a clean slate (newPostForm), never a sample back
+                        if (inner.hasAttribute('data-kit-posts') && window.liveEditPages?.posts) return newPostForm() ? 'form' : false;
                         const first = inner.dataset.editListDesigned.trim().split(/\s+/)[0];
                         addBack.disabled = true;
                         try {
@@ -10436,6 +10510,9 @@ const bootLiveEdit = () => {
             'price-list': 'This price comes from your price list. Change it there and every place that shows it follows.',
             time: 'This time is worked out from your opening hours, for the day the visitor looks. Change the hours where they are listed and it follows.',
             date: 'This date is worked out for each visitor, so there is nothing to type here.',
+            // a post's "7 min read": its words, at 230 a minute (the host counts them; owner, 12 Dec 2026: "5 min read
+            // or what is auto calculated", "can't be edited")
+            'reading-time': 'This is worked out from the post’s words, about 230 a minute. Write the post and it follows when you publish.',
             rating: 'This rating is worked out from the reviews. Approve or remove a review and it follows.',
             reviews: 'This counts the reviews. Approve or remove a review and it follows.',
             sku: 'This shows the code of the size the shopper picks. Change each size’s code on the size itself.',

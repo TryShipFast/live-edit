@@ -347,21 +347,20 @@ export function detailFactTargets(doc) {
  *
  * Returns the new page's id.
  */
-export async function copyPageForCard({ page, title, card = null, builder, fetchPage, readContent, save, saveStyle, progress = () => {}, beside = false, fresh = false }) {
+export async function copyPageForCard({ page, title, card = null, builder, fetchPage, readContent, save, saveStyle, progress = () => {}, beside = false }) {
     const name = String(title ?? '').trim() || String(page.title ?? '').trim() || 'New page';
     const original = await fetchPage(page.id);
     const sections = sectionsToCopy(original, page.id);
     if (!sections.length) throw new Error(`${page.title || 'That page'} has no sections a copy can be made from.`);
-    const blank = fresh ? wordsOfANewPost(sections) : new Set();
 
     const id = beside ? addressBeside(page.id, name, builder.taken ?? []) : freeAddress(name, builder.taken ?? []);
     const added = {};
     const addedIds = sections.map(({ from }) => {
-        let one = newAddedId();
-        while (Object.hasOwn(added, one)) one = newAddedId();
-        added[one] = from;
+        let fresh = newAddedId();
+        while (Object.hasOwn(added, fresh)) fresh = newAddedId();
+        added[fresh] = from;
 
-        return one;
+        return fresh;
     });
 
     progress('Making its page…');
@@ -394,7 +393,6 @@ export async function copyPageForCard({ page, title, card = null, builder, fetch
     if (ordered) copy = await fetchPage(id);
 
     const map = keyMap(pairsWith(copy));
-    for (const from of blank) map.keys.delete(from);
     const words = copiedSettings(map.keys, settings, written);
     const looks = copiedStyles(map.styles, styles);
     let done = 0;
@@ -438,30 +436,6 @@ export async function copyPageForCard({ page, title, card = null, builder, fetch
     }
 
     return id;
-}
-
-/**
- * A new post starts on a clean slate (owner, 12 Dec 2026: "when you create a new post, it should duplicate the
- * previous post but start on a clean slate"; "+ Add a post ... duplicate the post ... instead of a clean slate"):
- * the keys of what the owner wrote in the post they copied, left behind. Its post (a [data-edit-prose] body) and the
- * section with its heading: the host draws them for a new post with its title, a line to say what it is about and
- * an empty body (ThePagesTheOwnerArranged::asANewPost). The rest of the page (the next-post link, the owner's styles)
- * is copied as it is. A page with no post in it leaves nothing behind.
- */
-export function wordsOfANewPost(sections) {
-    const keys = new Set();
-    if (!sections.some(({ element }) => element?.matches?.('[data-edit-prose]') || element?.querySelector?.('[data-edit-prose]'))) return keys;
-    for (const { element } of sections) {
-        if (!element || !(element.matches('[data-edit-prose], h1') || element.querySelector('[data-edit-prose], h1'))) continue;
-        for (const node of [element, ...element.querySelectorAll('*')]) {
-            for (const attribute of KEYED) {
-                const key = bare(node.getAttribute(attribute));
-                if (key) keys.add(key);
-            }
-        }
-    }
-
-    return keys;
 }
 
 /**

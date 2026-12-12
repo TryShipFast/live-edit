@@ -51,3 +51,27 @@ describe('a saved order on a ticked product list', () => {
         expect(ids(ul)).toEqual(['t1', 'nk3x_t1']);
     });
 });
+
+/*
+ * A blog's posts list (data-kit-newest-first), 12 Dec 2026: the owner wrote posts after the list's order was saved
+ * (a post deleted saves it). The host draws each post they made as "p-<slug>", newest first; the editor showed them
+ * at the bottom.
+ */
+describe('a saved order on a posts list', () => {
+    it('puts posts written after the order was saved first, in the order the host drew them', () => {
+        document.body.innerHTML = `<ol data-edit-list="tpl:posts" data-kit-ticked="posts" data-kit-newest-first>
+            <li data-edit-item="p-newest">Newest</li><li data-edit-item="p-older">Older</li>
+            <li data-edit-item="t1">One</li><li data-edit-item="t2">Two</li></ol>`;
+        const ol = document.querySelector('ol');
+        applyOrder(document, { 'tpl:posts': JSON.stringify(['t2']) });
+        expect(ids(ol)).toEqual(['p-newest', 'p-older', 't2']);
+    });
+
+    it('shows a new post when every design post was deleted', () => {
+        document.body.innerHTML = `<ol data-edit-list="tpl:posts" data-kit-ticked="posts" data-kit-newest-first>
+            <li data-edit-item="p-mine">Mine</li><li data-edit-item="t1">One</li></ol>`;
+        const ol = document.querySelector('ol');
+        applyOrder(document, { 'tpl:posts': JSON.stringify([]) });
+        expect(ids(ol)).toEqual(['p-mine']);
+    });
+});

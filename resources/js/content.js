@@ -759,8 +759,14 @@ export const applyOrder = (root, settings) => {
          */
         if (container.hasAttribute('data-kit-ticked')) {
             const named = new Set(orderedIds);
+            // a list of blog posts shows the newest first (data-kit-newest-first): a post written after the order was
+            // saved goes before the others, as the host draws it
+            // (before the first post the order names, so two new posts keep the host's order between them)
+            const first = container.hasAttribute('data-kit-newest-first')
+                ? ([...container.children].find((child) => named.has(child.getAttribute('data-edit-item'))) ?? null)
+                : null;
             for (const [id, child] of items) {
-                if (!named.has(id) && id.startsWith('p-')) container.appendChild(child);
+                if (!named.has(id) && id.startsWith('p-')) container.insertBefore(child, first);
             }
         }
 

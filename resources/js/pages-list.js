@@ -98,7 +98,7 @@ export function menuOrder(doc, pages = [], base = doc?.baseURI) {
 }
 
 /** The owner's pages as the host stores them: id, title and menu, nothing else (WhatTheOwnerArranged::permits). */
-export const stored = (made = []) => made.map(({ id, title, menu }) => ({ id, title, menu: menu === true }));
+export const stored = (made = []) => made.map(({ id, title, menu, at }) => ({ id, title, menu: menu === true, ...(/^\d{4}-\d{2}-\d{2}$/.test(at ?? '') ? { at } : {}) }));
 
 /** The owner's pages with one renamed. */
 export const renamed = (made, id, title) => made.map((page) => (page.id === id ? { ...page, title: String(title).trim().slice(0, 120) } : page));
@@ -216,7 +216,7 @@ const el = (tag, className, text) => {
  *   ask({ title, subtitle, yes, no, danger })  resolves true for yes
  *   menu               the page ids the menu links, in order (menuOrder)
  */
-export function renderPagesList({ ui, config, menu = [], save, go, addPage, ask, notify = () => {}, lockedBy = null }) {
+export function renderPagesList({ ui, config, menu = [], save, go, addPage, newPost = null, ask, notify = () => {}, lockedBy = null }) {
     ui.title('Pages');
     ui.subtitle('Your website’s pages, in the order your menu shows them.');
 
@@ -226,6 +226,13 @@ export function renderPagesList({ ui, config, menu = [], save, go, addPage, ask,
     add.type = 'button';
     add.addEventListener('click', () => addPage());
     top.append(add);
+    if (newPost) {
+        // a post is written from a clean slate, never copied from another one (see newPostForm)
+        const post = el('button', 'le-btn le-pages-add-post', '+ New post');
+        post.type = 'button';
+        post.addEventListener('click', () => newPost());
+        top.append(post);
+    }
 
     const status = el('p', 'le-hint le-pages-status');
     status.setAttribute('role', 'status');

@@ -512,9 +512,21 @@ class MarkupScanner
              */
             if ($container->hasAttribute('data-kit-ticked')) {
                 $named = array_flip(array_map('strval', $order));
+                // a list of blog posts shows the newest first (data-kit-newest-first): one written after the order was
+                // saved goes before the others, as the host draws it (content.js applyOrder)
+                // (before the first post the order names, so two new posts keep the host's order between them)
+                $before = null;
+                if ($container->hasAttribute('data-kit-newest-first')) {
+                    foreach ($container->childNodes as $child) {
+                        if ($child instanceof DOMElement && isset($named[$child->getAttribute('data-edit-item') ?: $child->getAttribute('data-item')])) {
+                            $before = $child;
+                            break;
+                        }
+                    }
+                }
                 foreach ($items as $id => $item) {
                     if (! isset($named[(string) $id]) && str_starts_with((string) $id, 'p-')) {
-                        $container->appendChild($item);
+                        $container->insertBefore($item, $before);
                     }
                 }
             }
