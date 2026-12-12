@@ -352,6 +352,8 @@ const bootLiveEdit = () => {
                     window.liveEditPublishing = { ...(window.liveEditPublishing ?? {}), pending: payload.pending, version: payload.version ?? null };
                     document.dispatchEvent(new CustomEvent('live-edit:pending', { detail: window.liveEditPublishing }));
                 }
+                // the last post deleted, or one written: the list's own "+ Write a new post" follows
+                showNewPostButtons(document.body.classList.contains('editing'));
 
                 return true;
             } catch (error) {
@@ -3214,6 +3216,25 @@ const bootLiveEdit = () => {
                 }));
             }
         };
+        /*
+         * A list of posts with none left says, where the posts were, how to write one (owner, 12 Dec 2026: "if i delete
+         * all the post where is the button to start a new one?"): a button in the page itself, while editing, that
+         * opens New post. Only the editor draws it; it is never saved, and leaves when editing stops or a post is there.
+         */
+        const showNewPostButtons = (on) => {
+            document.querySelectorAll('.le-first-post').forEach((button) => button.remove());
+            if (!on || !window.liveEditPages?.posts) return;
+            for (const list of document.querySelectorAll('[data-kit-posts]')) {
+                if (list.querySelector(':scope > [data-edit-item], :scope > [data-item]') || !list.getClientRects().length && !list.parentElement?.getClientRects().length) continue;
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'le-first-post';
+                button.setAttribute('data-live-edit-ui', '');
+                button.textContent = `+ Write a new ${window.liveEditPages.posts.noun || 'post'}`;
+                button.addEventListener('click', (event) => { event.preventDefault(); event.stopPropagation(); newPostForm(); });
+                list.after(button);
+            }
+        };
         const setEditing = (on) => {
             keepConsentNotesInPlace(on);
             startWriting(on);
@@ -3231,6 +3252,7 @@ const bootLiveEdit = () => {
                 window.setTimeout(() => document.body.classList.remove('le-show-editable'), 2400);
             }
             if (on) reopenDialogsInPlace();
+            showNewPostButtons(on);
             editables().forEach((el) => {
                 if (on) {
                     el.setAttribute('tabindex', '0');

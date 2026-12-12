@@ -2152,6 +2152,13 @@ body.editing [data-edit-bg] {
   cursor: pointer;
   transition: outline-color .2s ease;
 }
+/* A list of posts with none left: where to write one (live-edit.js showNewPostButtons) */
+.le-first-post {
+  display: inline-flex; align-items: center; gap: 8px; margin: 28px 0 8px; padding: 14px 22px;
+  border: 1.5px dashed currentColor; border-radius: 12px; background: transparent; color: inherit;
+  font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; opacity: .85;
+}
+.le-first-post:hover, .le-first-post:focus-visible { opacity: 1; border-style: solid; outline: none; }
 /* Shown for a moment when editing starts, and wherever the pointer is, rather than round every
    sentence all the time: a page drawn over with dashes is hard to judge as a page. */
 body.editing.le-show-editable [data-edit],
