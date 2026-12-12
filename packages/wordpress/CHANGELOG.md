@@ -1,5 +1,12 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.77 (12 Dec 2026)
+
+- A length priced on its own keeps its price when a colour is added: 12", 16" and 20" at three prices are each
+  colour's price too, not all the first one's.
+- A single option's price, SKU and Sell sit on a line of their own under its name, and Sell is a tick box again.
+- The Publish list never shows a product's record as a broken picture named Photo.
+
 ## 0.23.76 (11 Dec 2026)
 
 - A price box takes one price: the shop's currency stands beside it, only a figure can be typed and it is grouped as
