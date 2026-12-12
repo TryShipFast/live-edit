@@ -37,6 +37,7 @@ class EmbedController
         'embed.js' => 'boot.js',
         'content.js' => 'content.js',
         'prose-editor.js' => 'prose-editor.js',
+        'markdown.js' => 'markdown.js',
         'session.js' => 'session.js',
         'autotag.js' => 'autotag.js',
         'live-edit.js' => 'live-edit.js',

@@ -16,6 +16,8 @@
  * Saved a moment after the owner stops typing, as plain blocks (ProseHtml::clean on the server is the last word).
  */
 
+import { closedMark, looksLikeMarkdown, markdownHtml } from './markdown.js';
+
 export const PROSE = '[data-edit-prose]';
 
 /** The languages a code block offers (CodeColours::LANGUAGES), in the words a person reads. */
@@ -234,7 +236,8 @@ export const proseHtml = (body) => {
     }
     flush();
 
-    return out.join('');
+    // the caret's place-holder after a mark typed in Markdown is never saved
+    return out.join('').replace(/\u200b/g, '');
 };
 
 /** Pasted words, as a post is written: headings, paragraphs, lists, quotes, code, links, bold and italic. */
@@ -270,6 +273,12 @@ export const pastedHtml = (html, doc = document) => {
 
     return proseHtml(body);
 };
+
+/** The characters that close Markdown in a line (see closedMark). */
+const MARK_ENDS = ['*', '_', '`', '~', ')'];
+
+/** Pasted markup that carries a post's own shape (headings, bold, lists, links), not a code editor's coloured lines. */
+export const richPaste = (html) => /<(h[1-6]|strong|em|ul|ol|li|blockquote|a|img|table)\b|<b\b(?![^>]*font-weight:\s*normal)|<i\b/i.test(String(html ?? ''));
 
 /** Plain words pasted: a paragraph a blank line apart, a line break within one. */
 export const pastedText = (text) => String(text ?? '').replace(/\r\n?/g, '\n').split(/\n{2,}/)
@@ -960,6 +969,12 @@ export function attachProse(body, { save, pickImage = null, notify = () => {}, d
             block.removeAttribute('class');
             for (const name of block.getAttributeNames()) if (name.startsWith('data-prose-was-') || name === 'id') block.removeAttribute(name);
         }
+        // Markdown closed in a line as it is typed (**bold**, *italic*, `code`, [words](https://…)) becomes what it says
+        if (event.inputType === 'insertText' && MARK_ENDS.includes(event.data) && block && markTyped()) {
+            changed();
+
+            return;
+        }
         if (block && (block.tagName === 'P' || block.tagName === 'DIV')) {
             const line = block.textContent;
             const kind = shortcutFor(line);
@@ -983,6 +998,39 @@ export function attachProse(body, { save, pickImage = null, notify = () => {}, d
         }
         changed();
     };
+    const markTyped = () => {
+        const selection = win.getSelection?.();
+        const node = selection?.anchorNode;
+        if (!selection?.isCollapsed || node?.nodeType !== 3 || !body.contains(node)) return false;
+        if (node.parentElement?.closest('code, pre, a, [data-prose-island], [data-prose-code]')) return false;
+        const offset = selection.anchorOffset;
+        const mark = closedMark(node.data.slice(0, offset));
+        if (!mark) return false;
+        const range = doc.createRange();
+        range.setStart(node, offset - mark.length);
+        range.setEnd(node, offset);
+        range.deleteContents();
+        const made = doc.createElement(mark.tag);
+        made.textContent = mark.words;
+        if (mark.href) made.setAttribute('href', mark.href);
+        range.insertNode(made);
+        // the caret after it, in plain words: what is typed next is not bold too
+        // (a browser puts a caret at the start of the words after a mark inside the mark, so a zero-width space,
+        // never saved, stands between them)
+        let after = made.nextSibling;
+        if (after?.nodeType !== 3) {
+            after = doc.createTextNode('');
+            made.after(after);
+        }
+        if (!after.data.startsWith('\u200b')) after.data = `\u200b${after.data}`;
+        const caret = doc.createRange();
+        caret.setStart(after, 1);
+        caret.collapse(true);
+        selection.removeAllRanges();
+        selection.addRange(caret);
+
+        return true;
+    };
     const onPaste = (event) => {
         const inCode = event.target.closest?.('[data-prose-code]');
         const data = event.clipboardData;
@@ -992,7 +1040,11 @@ export function attachProse(body, { save, pickImage = null, notify = () => {}, d
             doc.execCommand('insertText', false, data.getData('text/plain'));
         } else {
             const html = data.getData('text/html');
-            const cleaned = html ? pastedHtml(html, doc) : pastedText(data.getData('text/plain'));
+            const plain = data.getData('text/plain');
+            // a draft in Markdown (a README, Notion, a code editor's own colours) is read as it says; words from a
+            // page or a document that carry their own headings and bold keep them
+            const cleaned = looksLikeMarkdown(plain) && !richPaste(html) ? pastedHtml(markdownHtml(plain), doc)
+                : html ? pastedHtml(html, doc) : pastedText(plain);
             if (cleaned) doc.execCommand('insertHTML', false, cleaned);
             // code pasted as a block (``` fenced, or from a code page) becomes code blocks
             for (const pre of [...body.querySelectorAll(':scope > pre:not([data-prose-code])')]) codeBlock(pre);

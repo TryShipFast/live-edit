@@ -38,10 +38,29 @@ final class ProseHtml
         return self::isAKey($key) ? self::clean($value) : $value;
     }
 
-    /** The saved form: only what a post is written in. */
+    /**
+     * The saved form: only what a post is written in. Markdown is read as it says (ProseMarkdown): a value of words
+     * with no markup is read as Markdown whole, and Markdown left in a post the editor wrote is made what it says.
+     */
     public static function clean(string $html): string
     {
         $html = trim($html);
+        if ($html === '') {
+            return '';
+        }
+        if (ProseMarkdown::isWords($html)) {
+            $html = ProseMarkdown::html($html);
+        }
+        $once = self::cleanOnce($html);
+        $read = ProseMarkdown::inPost($once);
+
+        return $read === $once ? $once : self::cleanOnce($read);
+    }
+
+    private static function cleanOnce(string $html): string
+    {
+        // the editor's caret place-holder after a mark typed in Markdown (a zero-width space) is never saved
+        $html = trim(str_replace("\u{200B}", '', $html));
         if ($html === '') {
             return '';
         }
