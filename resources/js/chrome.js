@@ -1060,6 +1060,14 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 /* ---- fields ---- */
 .le-field { display: flex; flex-direction: column; gap: 7px; font-size: 13px; font-weight: 600; color: var(--le-body); }
 .le-field.le-divided { border-top: 1px solid var(--le-line); padding-top: 18px; }
+/* New post (live-edit.js newPostForm): its fields spaced as the panel's own are, each with its help under it */
+.le-new-post { display: flex; flex-direction: column; gap: 22px; }
+.le-new-post > .le-hint:first-child { margin: 0 0 2px; }
+.le-new-post .le-field .le-hint { margin: 0; font-weight: 400; line-height: 1.45; }
+.le-new-post .le-field select, .le-new-post .le-field input { width: 100%; }
+.le-new-post .le-field input[aria-label="New category"] { margin-top: 4px; }
+.le-new-post > .le-row { margin-top: 6px; padding-top: 18px; border-top: 1px solid var(--le-line); }
+.le-new-post-said:empty { display: none; }
 /* A list from a link (connected-list.js): its fields spaced as the panel's own, each label close to its box and apart from the next field. */
 .le-connected, .le-connected-matches { display: flex; flex-direction: column; gap: 16px; }
 .le-connected:empty, .le-connected-matches:empty { display: none; }
