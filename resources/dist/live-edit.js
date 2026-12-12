@@ -1776,6 +1776,11 @@ select.le-input {
 @media (max-width: 420px) {
   .le-toolbar .le-bar-btn, .le-toolbar .le-publish { padding-left: 8px; padding-right: 8px; }
 }
+/* Done editing is a pill 44px tall on a phone: as much room at its sides as above and below its words
+   (owner, 12 Dec 2026, Galaxy Z Fold 4: 8px at the sides looked squeezed) */
+@media (max-width: 760px) {
+  .le-toolbar .le-bar-btn { padding-left: 16px; padding-right: 16px; flex-shrink: 0; }
+}
 
 /* ---- folding, icon links, tooltip and the More sheet (0.17.1) ----
    Folded (a phone, or a bar that would not fit on one line): Edit or Done, Undo, Publish and More; the rest
