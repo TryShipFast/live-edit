@@ -5185,7 +5185,8 @@ const bootLiveEdit = () => {
                 if (categories.length) categoriesSaid(categories, buttons);
             })();
             // its summary (owner, 12 Dec 2026: "in one line means what precisely, summary, excerpts or what?")
-            const [aboutWrap, about] = field('Summary', 'What we cut, what we kept, and the one call that saved us a month.', `One or two sentences on what the ${noun} is about. Shown under its title, on its card in your list of ${noun}s and at the top of its page.`);
+            // "Excerpt", the word every blogging tool uses for it (owner: "so you can't use standard words")
+            const [aboutWrap, about] = field('Excerpt', 'What we cut, what we kept, and the one call that saved us a month.', `One or two sentences on what the ${noun} is about. Shown under its title, on its card in your list of ${noun}s and at the top of its page.`);
             about.maxLength = 240;
             const said = el('p', 'le-hint le-new-post-said');
             said.setAttribute('role', 'status');
