@@ -1,5 +1,14 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.88 (13 Dec 2026)
+
+- One Post settings panel on every blog: Status (Published, Draft, or Scheduled with a day and time), the Date readers
+  see picked on a calendar, its Category (one the blog uses or a new one) and its Excerpt. Pressing a post's date opens
+  it; so does Post settings on the post's row in Pages, where posts now have a list of their own with Draft and
+  Scheduled shown beside them. New post asks for the date and status too.
+- Ask AI and voice set the same: "unpublish this post", "publish it on 20 December at 9am", "put it under Hiring".
+- A filter button the website made for a category (data-kit-computed="post-category") says where it comes from.
+
 ## 0.23.87 (13 Dec 2026)
 
 - Ask AI stays open after a change that draws the page again (a product, a business detail, Undo), at its newest

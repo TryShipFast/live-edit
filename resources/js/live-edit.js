@@ -37,7 +37,7 @@ import { productChanged, renderProductForm, renderProductsList } from './product
 import { renderCsvImport, renderNewCollection, renderSearchPanel, renderTableEditor } from './collections-panel.js';
 import { renderImport, undoTheLastImport, UNDO_KEY } from './catalogue.js';
 import { AT_THE_TOP, aChartOrTable, addedWith, besidePlace, describeStructure, factTargets, hrefTo, legalPageCopy, namesItsPage, newAddedId, pageSharedByCards, nounFor, orderWith, pageBase, pageOfLink, renderCategoryProducts, renderNewCategory, renderNewPage, renderSectionBrowser, renamedPageAddress } from './pages.js';
-import { legalPageStart, menuOrder, renderPagesList, startsOffered } from './pages-list.js';
+import { legalPageStart, menuOrder, renderPagesList, startsOffered, whenSaid } from './pages-list.js';
 import { LEAVE_QUESTION, guardLeaving } from './unsaved.js';
 import { insertionNear, sectionName, sectionUnder, shownSectionLists, shownSections } from './section-inserter.js';
 import { DETAIL_MODE, addressBeside, copiedItemSettings, copiedStyles, copyPageForCard, deletablePage, deletePage, detailAddress, detailFactTargets, keyMap, linksTo, linksWarning, showOnlyTheDetail } from './card-page.js';
@@ -1554,6 +1554,7 @@ const bootLiveEdit = () => {
                 }),
                 addPage: () => { handle.close(); openNewPage(); },
                 newPost: builder.posts ? () => { handle.close(); newPostForm(); } : null,
+                editPost: builder.postSettings ? (page) => { handle.close(); void postSettingsForm({ page }); } : null,
                 ask: askTo,
                 notify,
             });
@@ -5293,6 +5294,30 @@ const bootLiveEdit = () => {
             // "Excerpt", the word every blogging tool uses for it (owner: "so you can't use standard words")
             const [aboutWrap, about] = field('Excerpt', 'What we cut, what we kept, and the one call that saved us a month.', `One or two sentences on what the ${noun} is about. Shown under its title, on its card in your list of ${noun}s and at the top of its page.`);
             about.maxLength = 240;
+            // its date on a calendar and when it goes live, as its settings panel has them (postSettingsForm)
+            const timing = builder.postSettings?.key ? builder.postSettings : null;
+            const pad2 = (n) => String(n).padStart(2, '0');
+            const now = new Date();
+            const todayIs = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+            const dateWrap = el('label', 'le-field le-post-date', 'Date');
+            const dateIn = el('input', 'le-input');
+            dateIn.type = 'date';
+            dateIn.value = todayIs;
+            dateWrap.append(dateIn, el('span', 'le-hint', `The date readers see on the ${noun} and on its card.`));
+            const statusWrap = el('label', 'le-field le-post-status', 'Status');
+            const statusIn = el('select', 'le-input');
+            statusIn.append(new Option('Published: readers see it once you publish', 'published'), new Option('Draft: only you see it', 'draft'), new Option('Scheduled: it appears on a day and time you pick', 'scheduled'));
+            const whenIn = el('input', 'le-input');
+            whenIn.type = 'datetime-local';
+            whenIn.step = 60;
+            whenIn.min = `${todayIs}T00:00`;
+            whenIn.value = `${todayIs}T09:00`;
+            whenIn.setAttribute('aria-label', 'Goes live on (Lagos time)');
+            whenIn.hidden = true;
+            statusIn.addEventListener('change', () => { whenIn.hidden = statusIn.value !== 'scheduled'; });
+            statusWrap.append(statusIn, whenIn);
+            dateWrap.hidden = !timing;
+            statusWrap.hidden = !timing;
             const said = el('p', 'le-hint le-new-post-said');
             said.setAttribute('role', 'status');
             const cancel = el('button', 'le-btn-outline', 'Cancel');
@@ -5306,7 +5331,7 @@ const bootLiveEdit = () => {
             actions.append(cancel, create);
             form.append(
                 el('p', 'le-hint', `A new ${noun}, laid out like your other ${noun}s, with nothing written in it yet. After Create ${noun}, it opens: you write it on its page, and its card shows first on your list of ${noun}s.`),
-                titleWrap, tagWrap, tagsWrap, aboutWrap, actions, said,
+                titleWrap, tagWrap, tagsWrap, aboutWrap, dateWrap, statusWrap, actions, said,
             );
 
             form.addEventListener('submit', async (event) => {
@@ -5327,6 +5352,12 @@ const bootLiveEdit = () => {
                     }
                     const today = new Date();
                     const at = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+                    if (timing) {
+                        const set = { status: statusIn.value };
+                        if (set.status === 'scheduled') set.at = whenIn.value;
+                        if (dateIn.value) set.date = dateIn.value;
+                        await patiently(() => saveSetting(`${timing.key}${id}`, JSON.stringify(set), name), progress);
+                    }
                     await patiently(() => saveSetting(`structure:page:${id}`, JSON.stringify({ added }), name), progress);
                     const made = [...(builder.made ?? []), { id, title: name, menu: false, at }];
                     await patiently(() => saveSetting(builder.pagesKey, JSON.stringify(made), name), progress);
@@ -5372,6 +5403,196 @@ const bootLiveEdit = () => {
             return true;
         };
         window.liveEditNewPost = newPostForm;
+
+        /*
+         * A post's settings, the same panel on every blog (owner, 13 Dec 2026: "standardize blog post interface on live
+         * edit"; "a blog post cannot be unpublished or set out to be published on a particular date and time"; "a date
+         * must be a calendar not a text"; "add new category"). Status as WordPress and every blogging tool says it
+         * (Published, Draft, Scheduled with a day and time), the date readers see picked on a calendar, its category
+         * (one of the blog's or a new one: the host gives a new one its filter button) and its excerpt. Saved like any
+         * change, so it reaches the website when the owner publishes; a scheduled post then appears by itself at its
+         * time (the host: WhenThePostsGoLive). Opened by pressing a post's date (data-kit-post-date), and from Pages.
+         */
+        const postSettingsForm = async ({ page, focus = null, fromChat = false } = {}) => {
+            const builder = window.liveEditPages;
+            const set = builder?.postSettings;
+            if (!set?.key || !page || !set.posts?.[page]) return false;
+            const noun = builder.posts?.noun || 'post';
+            current = { kind: 'post-settings', page };
+            const opened = current;
+            const was = set.posts[page];
+            const title = (builder.pages ?? []).find((one) => one.id === page)?.title || `This ${noun}`;
+            drawerTitle.textContent = `${noun[0].toUpperCase()}${noun.slice(1)} settings`;
+            drawerDelete.classList.add('le-hidden');
+            setTrail(null);
+            showTab('Edit');
+            ui.drawerFoot.classList.add('le-hidden');
+
+            const form = el('form', 'le-new-post le-post-settings');
+            form.noValidate = true;
+            const pad = (n) => String(n).padStart(2, '0');
+            const today = new Date();
+            const day = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+            const hint = (words) => el('span', 'le-hint', words);
+
+            // Status: three choices, the words every blogging tool uses
+            const status = el('fieldset', 'le-field le-post-status');
+            status.append(el('legend', '', 'Status'));
+            const choices = [
+                ['published', 'Published', 'Readers see it on your website.'],
+                ['draft', 'Draft', 'Only you see it, here in the editor. It is not on your website.'],
+                ['scheduled', 'Scheduled', 'It appears on your website by itself on the day and time you pick.'],
+            ];
+            const radios = {};
+            const name = `le-post-status-${Date.now().toString(36)}`;
+            for (const [value, label, help] of choices) {
+                const row = el('label', 'le-radio');
+                const radio = el('input');
+                radio.type = 'radio';
+                radio.name = name;
+                radio.value = value;
+                radio.checked = (was.status ?? 'published') === value;
+                radios[value] = radio;
+                const words = el('span', '');
+                words.append(el('strong', '', label), el('span', 'le-hint', help));
+                row.append(radio, words);
+                status.append(row);
+            }
+            const whenWrap = el('label', 'le-field le-post-when', 'Goes live on');
+            const when = el('input', 'le-input');
+            when.type = 'datetime-local';
+            when.step = 60;
+            when.min = `${day}T00:00`;
+            when.value = was.at ?? `${day}T09:00`;
+            whenWrap.append(when, hint('Lagos time. Publish your website once after you pick it; the post then appears by itself at this time.'));
+            status.append(whenWrap);
+            const chosen = () => Object.values(radios).find((one) => one.checked)?.value ?? 'published';
+            const shown = () => { whenWrap.hidden = chosen() !== 'scheduled'; };
+            Object.values(radios).forEach((one) => one.addEventListener('change', shown));
+            shown();
+
+            // The date readers see: a calendar, never words to type
+            const dateWrap = el('label', 'le-field le-post-date', 'Date');
+            const date = el('input', 'le-input');
+            date.type = 'date';
+            date.value = was.date ?? '';
+            dateWrap.append(date, hint(`The date readers see on the ${noun} and on its card.`));
+
+            // Its category and excerpt, where its page has them
+            const categoryWrap = el('div', 'le-field le-new-post-category');
+            const categoryLabel = el('label', '', 'Category');
+            const pick = el('select', 'le-input');
+            pick.id = `le-post-category-${Date.now().toString(36)}`;
+            categoryLabel.htmlFor = pick.id;
+            const typed = el('input', 'le-input');
+            typed.type = 'text';
+            typed.maxLength = 40;
+            typed.placeholder = 'A new category';
+            typed.setAttribute('aria-label', 'New category');
+            typed.hidden = true;
+            categoryWrap.append(categoryLabel, pick, typed, hint(`The topic it belongs to. Readers use it to filter your ${noun}s; a new one gets its own filter button.`));
+            categoryWrap.hidden = true;
+            const NEW = '\u0000new';
+            pick.addEventListener('change', () => { typed.hidden = pick.value !== NEW; if (!typed.hidden) typed.focus(); });
+            const aboutWrap = el('label', 'le-field', 'Excerpt');
+            const about = el('input', 'le-input');
+            about.type = 'text';
+            about.maxLength = 240;
+            aboutWrap.append(about, hint(`One or two sentences on what the ${noun} is about, shown on its card and at the top of its page.`));
+            aboutWrap.hidden = true;
+
+            const said = el('p', 'le-hint le-new-post-said');
+            said.setAttribute('role', 'status');
+            const cancel = el('button', 'le-btn-outline', 'Cancel');
+            cancel.type = 'button';
+            cancel.addEventListener('click', () => closeDrawer(true));
+            const save = el('button', 'le-btn-publish', 'Save');
+            save.type = 'submit';
+            const actions = el('div', 'le-row');
+            actions.append(cancel, save);
+            form.append(el('p', 'le-hint', title), status, dateWrap, categoryWrap, aboutWrap, actions, said);
+            drawerFields.scrollTop = 0;
+            drawerFields.replaceChildren(form);
+            openDrawer();
+            (focus === 'date' ? date : radios[chosen()]).focus();
+
+            // what its page says now: its category and excerpt, with the owner's saved words over the design's
+            const keyOf = (node) => String(node?.getAttribute('data-edit') ?? '').replace(/^setting:/, '');
+            const wordsOf = (node) => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
+            let categoryKey = '';
+            let aboutKey = '';
+            const before = {};
+            void (async () => {
+                const here = pageBase(builder, window.location.href) === page;
+                const [doc, list, saved] = await Promise.all([
+                    here ? document : fetchEditorPage(builder, page).catch(() => null),
+                    builder.posts?.folder ? fetchEditorPage(builder, builder.posts.folder).catch(() => null) : null,
+                    readSavedContent().then((content) => content?.settings ?? {}).catch(() => ({})),
+                ]);
+                if (current !== opened || !doc) return;
+                const savedOr = (node) => { const key = keyOf(node); return key && typeof saved[key] === 'string' ? saved[key].replace(/<[^>]*>/g, '').trim() : wordsOf(node); };
+                const category = [...doc.querySelectorAll('main .tag[data-edit], main [data-field="tag"][data-edit]')]
+                    .find((node) => !node.closest('[data-edit-list]:not([data-edit-list-kind="sections"])')) ?? null;
+                const notes = factTargets(doc.querySelector('main') ?? doc.body).notes;
+                if (category) {
+                    categoryKey = keyOf(category);
+                    before.category = savedOr(category);
+                    const source = list ?? document;
+                    const known = [...source.querySelectorAll('[data-filter-btn], [data-filter] button[data-f], [data-kit-posts] .tag, [data-kit-posts] [data-field="tag"]')]
+                        .filter((node) => !node.closest('[data-filter-btn]') || node.closest('[data-edit-item]')?.previousElementSibling || node.matches('[data-kit-computed]'))
+                        .map(wordsOf).filter(Boolean);
+                    const categories = [...new Map([before.category, ...known].filter(Boolean).map((one) => [one.toLowerCase(), one])).values()];
+                    pick.replaceChildren(...categories.map((one) => new Option(one, one)), new Option('A new category…', NEW));
+                    pick.value = before.category || NEW;
+                    typed.hidden = pick.value !== NEW;
+                    categoryWrap.hidden = false;
+                }
+                if (notes && keyOf(notes)) {
+                    aboutKey = keyOf(notes);
+                    before.about = savedOr(notes);
+                    about.value = before.about;
+                    aboutWrap.hidden = false;
+                }
+            })().finally(() => { form.dataset.ready = '1'; });
+
+            form.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                const next = { status: chosen() };
+                if (next.status === 'scheduled') {
+                    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(when.value)) { said.textContent = 'Pick the day and time it goes live.'; when.focus(); return; }
+                    next.at = when.value;
+                }
+                if (date.value) next.date = date.value;
+                const category = (pick.value === NEW ? typed.value : pick.value).replace(/\s+/g, ' ').trim();
+                const writes = [[`${set.key}${page}`, JSON.stringify(next)]];
+                if (categoryKey && category && category !== before.category) writes.push([categoryKey, category]);
+                if (aboutKey && about.value.trim() !== (before.about ?? '')) writes.push([aboutKey, about.value.trim()]);
+                save.disabled = true;
+                cancel.disabled = true;
+                try {
+                    said.textContent = 'Saving…';
+                    for (const [key, value] of writes) await patiently(() => saveSetting(key, value, title), (words) => { said.textContent = words; });
+                    set.posts[page] = next;
+                    said.textContent = next.status === 'draft'
+                        ? `Saved as a draft. When you publish, it leaves your website until you set it to Published.`
+                        : next.status === 'scheduled'
+                            ? `Scheduled. Publish your website once; it appears by itself on ${whenSaid(when.value)} (Lagos time).`
+                            : 'Saved. It shows on your website when you publish.';
+                    // its date and its cards are drawn by the host: shown again with what was saved (the chat reloads itself)
+                    if (fromChat) return;
+                    leaving.allow();
+                    sessionStorage.setItem('tb_editing', '1');
+                    window.setTimeout(() => window.location.reload(), 1200);
+                } catch (error) {
+                    said.textContent = error.message;
+                    save.disabled = false;
+                    cancel.disabled = false;
+                }
+            });
+
+            return true;
+        };
+        window.liveEditPostSettings = postSettingsForm;
 
         /**
          * Edit the page a card opens, from the card, without leaving the list.
@@ -10560,6 +10781,11 @@ const bootLiveEdit = () => {
                     label: isCountdown(sale) ? 'Countdown: press to change the sale' : 'Sale: press to change the sale',
                 };
             }
+            // A post's date (the host marks it data-kit-post-date): its settings, on a calendar, never words to type
+            const postDate = node.closest('[data-kit-post-date]');
+            if (postDate && window.liveEditPages?.postSettings?.posts?.[postDate.getAttribute('data-kit-post-date')]) {
+                return { element: postDate, kind: 'post-date', box: postDate, label: 'Date: press to pick it on a calendar' };
+            }
             // A number the template works out (data-kit-computed): it is explained,
             // not typed over, because the next page load would count it again.
             const computed = computedOf(node);
@@ -10645,6 +10871,8 @@ const bootLiveEdit = () => {
             reviews: 'This counts the reviews. Approve or remove a review and it follows.',
             sku: 'This shows the code of the size the shopper picks. Change each size’s code on the size itself.',
             category: 'This shows the product’s category, taken from the page it sits in.',
+            // a blog's filter button for a category its posts are in (the host: withAButtonForEveryCategory)
+            'post-category': 'This filter button is made for you from your posts’ categories. Give a post a new category and its button appears; when no post is in it any more, it goes.',
             total: 'This total is worked out from what the shopper chose, so there is nothing to type here.',
             // Anything else a template works out: never a sentence about products where there are none.
             price: 'This price is worked out from your prices elsewhere on your website, such as your price list. Change it there and it follows.',
@@ -10852,6 +11080,7 @@ const bootLiveEdit = () => {
 
                 return;
             }
+            if (kind === 'post-date') { void postSettingsForm({ page: element.getAttribute('data-kit-post-date'), focus: 'date' }); return; }
             if (kind === 'search') editSearch(element);
             else if (kind === 'video') editVideo(element);
             else if (kind === 'map') editMap(element);
@@ -12266,6 +12495,43 @@ const bootLiveEdit = () => {
                     if (!addedSection) { handle.close?.(); return { ok: false, error: 'That section could not be added just now.' }; }
 
                     return { ok: true, reload: true };
+                }
+                /*
+                 * A post's settings (chat and voice as the Post settings panel: postSettingsForm): the panel opened on the
+                 * post, filled as asked, and saved, so a press and a sentence do one thing.
+                 */
+                if (action.type === 'post') {
+                    const waitFor = async (find, seconds) => {
+                        for (let i = 0; i < seconds * 4; i++) {
+                            const found = find();
+                            if (found) return found;
+                            await new Promise((resolve) => setTimeout(resolve, 250));
+                        }
+                        return null;
+                    };
+                    if (!(await postSettingsForm({ page: String(action.page_id ?? ''), fromChat: true }))) return { ok: false, error: 'That is not one of your posts.' };
+                    const form = await waitFor(() => drawerFields.querySelector('.le-post-settings[data-ready]'), 15);
+                    if (!form) return { ok: false, error: 'The post’s settings could not be opened.' };
+                    if (action.status) form.querySelector(`input[type=radio][value="${CSS.escape(action.status)}"]`)?.click();
+                    if (action.at) form.querySelector('input[type=datetime-local]').value = action.at;
+                    if (action.date) form.querySelector('input[type=date]').value = action.date;
+                    if (action.category) {
+                        const pick = form.querySelector('.le-new-post-category:not([hidden]) select');
+                        if (!pick) return { ok: false, error: 'This post has no category to set.' };
+                        const known = [...pick.options].find((option) => option.value.toLowerCase() === String(action.category).toLowerCase());
+                        pick.value = known ? known.value : '\u0000new';
+                        pick.dispatchEvent(new Event('change'));
+                        if (!known) form.querySelector('.le-new-post-category input').value = String(action.category).slice(0, 40);
+                    }
+                    if (typeof action.excerpt === 'string') {
+                        const about = form.querySelector('.le-field:not([hidden]) > input[maxlength="240"]');
+                        if (!about) return { ok: false, error: 'This post has no excerpt to set.' };
+                        about.value = action.excerpt.slice(0, 240);
+                    }
+                    form.querySelector('button[type=submit]').click();
+                    const said = await waitFor(() => { const words = form.querySelector('.le-new-post-said')?.textContent ?? ''; return words && words !== 'Saving…' ? words : null; }, 30);
+
+                    return said && !/could not|not allowed|try again|pick the day/i.test(said) ? { ok: true, said, reload: true } : { ok: false, error: said || 'That could not be saved.' };
                 }
                 if (action.type === 'page') {
                     /*
