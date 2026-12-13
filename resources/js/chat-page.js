@@ -539,6 +539,9 @@ export function pageForTheChat(root = document) {
         // the products sold as downloads, with the file buyers get now (the Shop tab's), so "this is the cookbook PDF"
         // with a file attached goes to the right one
         downloads: downloadsOf(doc),
+        // every product of the shop as its form holds it (shops step 4: clicks, chat and voice, one product): changed
+        // with change_product, never by the words on the page, which the record draws over
+        products: productsOf(doc),
         // the design's own sections and forms that can be added, by name (the + Section picker)
         // the add window's sections, at most 80; the video and the map (added after a design's own sections and its
         // charts and tables) always among them, or a design with 80 sections of its own told Ask AI of neither
@@ -675,6 +678,49 @@ const seoOf = (doc) => {
         title: cut(config.title?.title ?? doc.title, 200),
         description: cut(config.description ?? doc.querySelector('meta[name="description"]')?.content ?? '', 400),
     };
+};
+
+/**
+ * The shop's products as their forms hold them (the host's records, read by the editor as editing starts:
+ * window.liveEditShop.recordsRead): each one's id, name, price, SKU, description, choices with their own prices and SKUs,
+ * its collections and whether the home page shows it; the ones on this page first, marked here.
+ */
+const productsOf = (doc) => {
+    const view = doc.defaultView;
+    const read = view?.liveEditShop?.recordsRead;
+    if (!read?.products?.length) return [];
+    const join = read.join ?? ' · ';
+    const builder = view.liveEditPages ?? {};
+    const collections = (builder.categories ?? []).filter((category) => category.productsKey && Array.isArray(category.has));
+    const onThisPage = new Set([...doc.querySelectorAll('main [data-kit-product], main [data-kit-record]')]
+        .map((node) => node.getAttribute('data-kit-product') || node.getAttribute('data-kit-record')).filter(Boolean));
+    const all = read.products.filter((product) => product.record?.name);
+    all.sort((a, b) => Number(onThisPage.has(b.id)) - Number(onThisPage.has(a.id)));
+
+    return all.slice(0, 60).map((product) => {
+        const record = product.record;
+        const options = (record.options ?? []).map((option) => ({ name: cut(option.name, 60), choices: option.values.slice(0, 60).map((value) => cut(value, 60)) }));
+        const combos = options.reduce((made, option) => made.flatMap((left) => option.choices.map((value) => (left ? `${left}${join}${value}` : value))), ['']).filter(Boolean);
+        const choices = combos.slice(0, 120).map((choice) => {
+            const set = record.prices?.[choice] ?? {};
+            return { choice, price: set.price || record.price, ...(set.sku ? { sku: set.sku } : {}), ...(set.off ? { sold: false } : {}) };
+        });
+
+        return {
+            id: cut(String(product.id), 120),
+            name: cut(record.name, 120),
+            price: cut(record.price ?? '', 40),
+            ...(record.sku ? { sku: cut(record.sku, 60) } : {}),
+            description: cut(record.desc ?? '', 300),
+            photos: (record.photos ?? []).length,
+            ...(options.length ? { options, choices } : {}),
+            collections: collections.filter((category) => category.has.includes(product.id)).map((category) => cut(category.title, 80)),
+            ...(builder.featured?.key ? { on_home_page: Boolean(builder.featured.has?.includes(product.id)) } : {}),
+            ...(onThisPage.has(product.id) ? { here: true } : {}),
+            // a card on a shared page (a dish, a treatment) holds only what its card shows; no own price per choice
+            ...(product.priced === false ? { one_price: true } : {}),
+        };
+    });
 };
 
 /** The shop's downloads as the Shop tab lists them: each product's id, its name, and its file's name or null. */

@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+import { productChanged } from '../../resources/js/product-form.js';
+import { pageForTheChat } from '../../resources/js/chat-page.js';
+
+/*
+ * Clicks, chat and voice are one product (owner, 13 Nov 2026). A product's record is changed in its form; Ask AI is
+ * told every product as its form holds it and changes one with change_product, which the editor applies through
+ * productChanged: the record Save product would write for the same change, refused in the form's own words.
+ */
+const record = {
+    name: 'Chrome and trim polish', price: '₦14,000', sku: 'CWA-1002', desc: 'Brings back the shine.', photos: ['a.jpg', 'b.jpg'],
+    options: [{ name: 'Bottle', hint: '', values: ['250 ml', '500 ml'] }],
+    prices: { '250 ml': { price: '', sku: 'CWA-1002-250ML' }, '500 ml': { price: '₦22,000', sku: 'CWA-1002-500ML' } },
+};
+
+describe('a product changed by chat', () => {
+    it('changes its price, and the choices priced as it follow', () => {
+        const { record: now } = productChanged(record, { price: '₦15,000' });
+        expect(now.price).toBe('₦15,000');
+        expect(now.prices['250 ml']).toEqual({ price: '', sku: 'CWA-1002-250ML' });
+        expect(now.prices['500 ml'].price).toBe('₦22,000');
+    });
+
+    it('prices a choice, adds one and takes one out', () => {
+        const { record: now } = productChanged(record, {
+            choices: [{ choice: '500 ml', price: '₦25,000' }],
+            add_choices: [{ option: 'bottle', values: ['1 litre'] }],
+            remove_choices: [{ option: 'Bottle', values: ['250 ML'] }],
+        });
+        expect(now.options).toEqual([{ name: 'Bottle', hint: '', values: ['500 ml', '1 litre'] }]);
+        expect(now.prices['500 ml']).toEqual({ price: '₦25,000', sku: 'CWA-1002-500ML' });
+        expect(now.prices['250 ml']).toBeUndefined();
+    });
+
+    it('stops selling a choice, and adds an option it did not have', () => {
+        const { record: now } = productChanged(record, { choices: [{ choice: '250 ml', sell: false }], add_choices: [{ option: 'Scent', values: ['Lime'] }] });
+        expect(now.options.map((option) => option.name)).toEqual(['Bottle', 'Scent']);
+        // a choice named by one value is every combination that has it, the one just added too
+        expect(now.prices['250 ml · Lime'].off).toBe(true);
+        expect(now.prices['500 ml · Lime']).toBeUndefined();
+    });
+
+    it('puts a new photo first, on its cards', () => {
+        expect(productChanged(record, { photo: '/storage/new.jpg' }).record.photos).toEqual(['/storage/new.jpg', 'a.jpg', 'b.jpg']);
+    });
+
+    it('refuses in the form’s own words', () => {
+        expect(productChanged(record, { choices: [{ choice: '2 litre', price: '₦1' }] }).error).toBe('Chrome and trim polish has no choice called 2 litre.');
+        expect(productChanged(record, { price: '₦10,000 to ₦12,000' }).error).toContain('one price');
+        expect(productChanged(record, { name: '' }).error).toBe('Give the product a name.');
+    });
+
+    it('tells the chat every product as its form holds it, this page’s first', () => {
+        document.body.innerHTML = '<main><article data-kit-product="wax"><h1 data-kit-record="wax">Wax</h1></article></main>';
+        window.liveEditPages = {
+            categories: [{ id: 'shop', title: 'Car care shop', productsKey: 'p.shop', has: ['polish', 'wax'] }, { id: 'paint', title: 'Paint and trim', productsKey: 'p.paint', has: ['polish'] }],
+            featured: { key: 'f', has: ['wax'] },
+        };
+        window.liveEditShop = { records: '/x', recordsRead: { join: ' · ', products: [
+            { id: 'polish', record },
+            { id: 'wax', record: { name: 'Wax', price: '₦24,000', desc: 'Soft.', photos: [] } },
+        ] } };
+        const { products } = pageForTheChat(document);
+        expect(products.map((product) => product.id)).toEqual(['wax', 'polish']);
+        expect(products[0]).toMatchObject({ name: 'Wax', here: true, on_home_page: true, collections: ['Car care shop'] });
+        expect(products[1].choices).toEqual([
+            { choice: '250 ml', price: '₦14,000', sku: 'CWA-1002-250ML' },
+            { choice: '500 ml', price: '₦22,000', sku: 'CWA-1002-500ML' },
+        ]);
+        expect(products[1].collections).toEqual(['Car care shop', 'Paint and trim']);
+        delete window.liveEditShop;
+        delete window.liveEditPages;
+    });
+});

@@ -162,6 +162,67 @@ export const productToSave = (draft, { join = PRODUCT_FORM_JOIN, limits = { phot
 };
 
 /** Where a photo is shown from: an upload as it is, a design's own photo ("assets/images/wax.jpg") from `photoBase`. */
+/**
+ * A product's record with a change asked by chat (Ask AI's change_product, clicks, chat and voice as one product): the
+ * same record the form would save for the same change, checked by productToSave. `changes`:
+ *   name, price, sku, description   the new words, as typed in the form
+ *   choices      [{ choice: "250 ml" | "Small · Red", price?, sku?, sell? }]   a choice's own price, SKU, or not sold
+ *   add_choices  [{ option: "Size", values: ["1 litre"] }]   a choice added (an option it names that is not there yet
+ *                is added too)
+ *   remove_choices [{ option, values }]   a choice taken out; an option left with none goes
+ *   photo        an uploaded photo's address: its first photo, the one on its cards (the one it had moves to second)
+ * Returns { record } or { error } in the form's own words.
+ */
+export const productChanged = (record, changes, { join = PRODUCT_FORM_JOIN, limits } = {}) => {
+    const draft = {
+        name: record.name ?? '', price: record.price ?? '', sku: record.sku ?? '', desc: record.desc ?? '',
+        photos: [...(record.photos ?? [])],
+        options: (record.options ?? []).map((option) => ({ name: option.name, hint: option.hint ?? '', values: [...option.values] })),
+        prices: JSON.parse(JSON.stringify(record.prices ?? {})),
+    };
+    const was = String(draft.price);
+    if (typeof changes.name === 'string') draft.name = changes.name;
+    if (typeof changes.price === 'string') draft.price = changes.price;
+    if (typeof changes.sku === 'string') draft.sku = changes.sku;
+    if (typeof changes.description === 'string') draft.desc = changes.description;
+    // a choice priced as the product was keeps following the product's price, as the form's empty box does
+    for (const set of Object.values(draft.prices)) if (set.price === was) set.price = '';
+    const optionNamed = (name) => draft.options.find((option) => option.name.toLowerCase() === String(name ?? '').trim().toLowerCase());
+    for (const { option, values = [] } of changes.add_choices ?? []) {
+        let into = optionNamed(option);
+        if (!into) {
+            into = { name: String(option ?? '').trim(), hint: '', values: [] };
+            draft.options.push(into);
+        }
+        for (const value of values.map((one) => String(one).trim()).filter(Boolean)) if (!into.values.includes(value)) into.values.push(value);
+    }
+    for (const { option, values = [] } of changes.remove_choices ?? []) {
+        const from = optionNamed(option);
+        if (!from) return { error: `${record.name} has no ${option} to take a choice out of.` };
+        const gone = values.map((one) => String(one).trim().toLowerCase());
+        from.values = from.values.filter((value) => !gone.includes(value.toLowerCase()));
+    }
+    draft.options = draft.options.filter((option) => option.values.length);
+    const combinations = combinationsOf(draft.options, join);
+    for (const { choice, price, sku, sell } of changes.choices ?? []) {
+        const wanted = String(choice ?? '').trim().toLowerCase();
+        const which = combinations.filter((combination) => combination.toLowerCase() === wanted
+            || combination.toLowerCase().split(join).includes(wanted));
+        if (!which.length) return { error: `${record.name} has no choice called ${choice}.` };
+        for (const combination of which) {
+            const set = { price: '', sku: '', ...(draft.prices[combination] ?? {}) };
+            if (typeof price === 'string') set.price = price.trim() === String(draft.price).trim() ? '' : price;
+            if (typeof sku === 'string' && which.length === 1) set.sku = sku;
+            if (sell === false) set.off = true;
+            if (sell === true) delete set.off;
+            draft.prices[combination] = set;
+        }
+    }
+    if (typeof changes.photo === 'string' && changes.photo) draft.photos = [changes.photo, ...draft.photos].slice(0, limits?.photos ?? 12);
+
+    return productToSave(draft, { join, ...(limits ? { limits } : {}) });
+};
+
 export const photoShown = (src, photoBase = '') => (/^(https?:|\/|data:)/.test(String(src)) ? String(src) : `${photoBase}${src}`);
 
 /** Moving one of a list: the copy with the item at `from` now at `to`. */

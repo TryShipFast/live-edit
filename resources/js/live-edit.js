@@ -33,7 +33,7 @@ import { uploadWidget } from './upload.js';
 import { renderSeoPanel } from './seo.js';
 import { productCardsSaid } from './product-cards-said.js';
 import { attachADownload, downloadAttachedWords, mainShopCollection, renderShopPanel, withWhatsappNumber } from './shop.js';
-import { renderProductForm, renderProductsList } from './product-form.js';
+import { productChanged, renderProductForm, renderProductsList } from './product-form.js';
 import { renderCsvImport, renderNewCollection, renderSearchPanel, renderTableEditor } from './collections-panel.js';
 import { renderImport, undoTheLastImport, UNDO_KEY } from './catalogue.js';
 import { AT_THE_TOP, aChartOrTable, addedWith, besidePlace, describeStructure, factTargets, hrefTo, legalPageCopy, namesItsPage, newAddedId, pageSharedByCards, nounFor, orderWith, pageBase, pageOfLink, renderCategoryProducts, renderNewCategory, renderNewPage, renderSectionBrowser, renamedPageAddress } from './pages.js';
@@ -8742,6 +8742,8 @@ const bootLiveEdit = () => {
                 const answer = await response.json();
                 recordIds = new Set((answer.products ?? []).map((one) => one.id));
                 cardIds = new Set((answer.products ?? []).filter((one) => one.card).map((one) => one.id));
+                // what Ask AI is told of the shop's products (chat-page.js productsOf): the forms' own records
+                window.liveEditShop.recordsRead = answer;
 
                 return answer;
             })().catch((error) => { recordsAsked = null; throw error; });
@@ -8749,6 +8751,8 @@ const bootLiveEdit = () => {
             return recordsAsked;
         };
         const productFormsHere = () => Boolean(window.liveEditShop?.records);
+        // the chat reads them before it asks (chat.js), so a product changed by chat is the one its form holds
+        if (window.liveEditShop?.records) window.liveEditShop.readRecords = () => productRecords();
         let productFormFrom = null;
         /** Out of the shop: the owner's own product as the Shop tab's Remove does; a design's, its page removed. */
         const deleteProduct = async (product) => {
@@ -12093,6 +12097,72 @@ const bootLiveEdit = () => {
                     } catch (error) {
                         return { ok: false, error: error.message || 'That product could not be added.' };
                     }
+                }
+                if (action.type === 'product_change') {
+                    /*
+                     * A product changed by chat or voice (shops step 4, owner 13 Nov 2026: "clicks, chat and voice"):
+                     * the record its form holds, changed as the form would change it (productChanged, the form's own
+                     * checks), saved as Save product saves it, one Undo. Delete asks first, as the form's does.
+                     */
+                    if (!window.liveEditShop?.records) return { ok: false, error: 'This website has no products to change.' };
+                    let answer;
+                    try { answer = await productRecords(); } catch (error) { return { ok: false, error: error.message }; }
+                    const product = (answer.products ?? []).find((one) => one.id === action.product);
+                    if (!product) return { ok: false, error: 'That product is not in your shop any more.' };
+                    const name = product.record?.name || 'the product';
+                    const builder = window.liveEditPages;
+                    if (action.delete) {
+                        if (product.card && !(product.list && product.item)) return { ok: false, error: `${name} is deleted on its page: press its card, then Delete.` };
+                        if (!await askTo({ title: `Delete ${name}?`, subtitle: 'It leaves your shop: its page, its cards and every collection. Undo brings it back.', yes: 'Delete product', no: 'Keep it' })) return { ok: false, error: `${name} is kept.`, final: true };
+                        try { await deleteProduct(product); } catch (error) { return { ok: false, error: error.message || 'It could not be deleted.' }; }
+
+                        return { ok: true, reload: true };
+                    }
+                    let photo = null;
+                    if (action.file instanceof Blob) {
+                        try {
+                            const body = new FormData();
+                            body.append('file', action.file instanceof File ? action.file : new File([action.file], action.name || 'photo.jpg', { type: action.file.type || 'image/jpeg' }));
+                            photo = (await (await request('/live-edit/upload', { method: 'POST', body })).json()).url;
+                        } catch (error) {
+                            return { ok: false, error: error.message || 'That photo did not upload. Please add it again.' };
+                        }
+                    } else if (action.attachment) {
+                        return { ok: false, error: 'That photo did not come through. Please add it again.' };
+                    }
+                    const changed = productChanged(product.record ?? {}, { ...(action.changes ?? {}), ...(photo ? { photo } : {}) }, { join: answer.join, limits: answer.limits });
+                    if (changed.error) return { ok: false, error: changed.error };
+                    const keys = [];
+                    try {
+                        await saveSetting(product.key, JSON.stringify(changed.record), name);
+                        keys.push(product.key);
+                        await theShopListSays(product.key, JSON.stringify(changed.record));
+                        // its collections, as the form's ticks: only those that changed
+                        const wanted = Array.isArray(action.changes?.collections) ? new Set(action.changes.collections.map((title) => title.toLowerCase())) : null;
+                        for (const collection of wanted ? choosableCollections(builder?.categories ?? []) : []) {
+                            const was = collection.has.includes(product.id);
+                            const now = wanted.has(String(collection.title).toLowerCase());
+                            if (was === now) continue;
+                            const has = now ? [...collection.has, product.id] : collection.has.filter((id) => id !== product.id);
+                            await saveSetting(collection.productsKey, JSON.stringify(has), `products in ${collection.title}`);
+                            collection.has.splice(0, collection.has.length, ...has);
+                            keys.push(collection.productsKey);
+                        }
+                        const featured = builder?.featured;
+                        if (typeof action.changes?.on_home_page === 'boolean' && featured?.key && Boolean(featured.has?.includes(product.id)) !== action.changes.on_home_page) {
+                            const has = action.changes.on_home_page ? [...(featured.has ?? []), product.id] : featured.has.filter((id) => id !== product.id);
+                            await saveSetting(featured.key, JSON.stringify(has), 'products on your home page');
+                            featured.has = has;
+                            keys.push(featured.key);
+                        }
+                    } catch (error) {
+                        return { ok: false, error: error.message || `${name} could not be saved.` };
+                    }
+                    savedTogether(keys, 'Product');
+                    product.record = changed.record;
+                    product.saved = true;
+
+                    return { ok: true, reload: true };
                 }
                 if (action.type === 'shop_term') {
                     /*

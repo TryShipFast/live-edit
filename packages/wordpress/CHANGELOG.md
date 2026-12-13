@@ -1,5 +1,14 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.86 (13 Dec 2026)
+
+- Ask AI changes a product by chat and voice as its product form does: its name, price, SKU or description, one
+  choice's price or SKU ("the 500 ml is now ₦25,000"), a choice no longer sold or sold again, choices added or taken
+  out ("add a 1 litre bottle"), its collections, the home page, a photo attached as its first photo, and Delete
+  (asked first, in the editor's own window). One Undo puts it all back.
+- Ask AI is told every product as its form holds it, the ones on the page first, so it no longer changes a product's
+  words on the page that its record draws over.
+
 ## 0.23.77 (12 Dec 2026)
 
 - A length priced on its own keeps its price when a colour is added: 12", 16" and 20" at three prices are each

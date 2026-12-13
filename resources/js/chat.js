@@ -560,6 +560,8 @@ export function createChat({ shadow, request, showSaved, openPhoto, openPublish,
         draw();
 
         let entry;
+        // the shop's products as their forms hold them, read before the chat is told the page (chat-page.js productsOf)
+        await window.liveEditShop?.readRecords?.().catch(() => null);
         try {
             const response = await request('/live-edit/assistant/chat', {
                 method: 'POST',
@@ -591,7 +593,7 @@ export function createChat({ shadow, request, showSaved, openPhoto, openPublish,
                 for (const action of planned) {
                     // a photo the owner attached goes with the change that asks for it
                     // the attached photo goes with the change that uses it: a picture on the page, or the logo
-                    const doing = action.type === 'image' || action.type === 'download' || (action.type === 'business' && action.attachment) ? { ...action, file: sending?.id === action.attachment ? sending.file : null, name: sending?.file?.name } : action;
+                    const doing = action.type === 'image' || action.type === 'download' || (action.type === 'business' && action.attachment) || (action.type === 'product_change' && action.attachment) ? { ...action, file: sending?.id === action.attachment ? sending.file : null, name: sending?.file?.name } : action;
                     const done = await act(doing).catch((error) => ({ ok: false, error: error.message }));
                     if (done?.ok && !done.unchanged) entry.changes.push(done.final ? { ...action, final: true, fileName: done.file?.name, said: done.said } : action);
                     if (done?.ok && done.reload) drawAgain = true;
