@@ -1,5 +1,13 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.87 (13 Dec 2026)
+
+- Ask AI stays open after a change that draws the page again (a product, a business detail, Undo), at its newest
+  answer, so the owner reads what was done and can press Keep or Undo. Before, the conversation closed with the page.
+- A product changed by chat says what changed on its card: "price ₦15,000, 1 litre added, 500 ml ₦23,000", "no longer
+  sold", "deleted from your shop".
+- On a product's own page, "make this ₦16,000" is that product, not a card for another one further down.
+
 ## 0.23.86 (13 Dec 2026)
 
 - Ask AI changes a product by chat and voice as its product form does: its name, price, SKU or description, one

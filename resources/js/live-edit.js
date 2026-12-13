@@ -13030,10 +13030,12 @@ const bootLiveEdit = () => {
                 }
             });
             // open again after the page was drawn again (an Undo, a reload): the conversation is where it was. Read
-            // from the chat's own note in this tab, so a chat that was not open costs nothing on load.
+            // from the chat's own note in this tab, so a chat that was not open costs nothing on load. One note for the
+            // whole website, as the chat keeps it (chat.js memoryKey), never one a page: read a page's, it never opened
+            // again, and an answer that drew the page again (a product, a business detail, Undo) vanished with it.
             const wasOpen = (() => {
                 try {
-                    return JSON.parse(sessionStorage.getItem(`le-chat:${window.liveEditApi?.site ?? ''}:${location.pathname}`) || 'null')?.open === true;
+                    return JSON.parse(sessionStorage.getItem(`le-chat:${window.liveEditApi?.site ?? ''}`) || 'null')?.open === true;
                 } catch {
                     return false;
                 }

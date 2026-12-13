@@ -694,8 +694,13 @@ const productsOf = (doc) => {
     const collections = (builder.categories ?? []).filter((category) => category.productsKey && Array.isArray(category.has));
     const onThisPage = new Set([...doc.querySelectorAll('main [data-kit-product], main [data-kit-record]')]
         .map((node) => node.getAttribute('data-kit-product') || node.getAttribute('data-kit-record')).filter(Boolean));
+    // the product whose own page this is: "make this ₦16,000" on it means it, not a card for another one below
+    const pathOf = (href) => { try { return new URL(href, doc.baseURI).pathname.replace(/(index)?\.html$/, '').replace(/\/+$/, ''); } catch { return null; } };
+    const here = pathOf(doc.location?.href ?? '');
+    const itsPage = (product) => Boolean(product.href && here && pathOf(product.href) === here);
     const all = read.products.filter((product) => product.record?.name);
-    all.sort((a, b) => Number(onThisPage.has(b.id)) - Number(onThisPage.has(a.id)));
+    const rank = (product) => (itsPage(product) ? 2 : 0) + (onThisPage.has(product.id) ? 1 : 0);
+    all.sort((a, b) => rank(b) - rank(a));
 
     return all.slice(0, 60).map((product) => {
         const record = product.record;
@@ -717,6 +722,7 @@ const productsOf = (doc) => {
             collections: collections.filter((category) => category.has.includes(product.id)).map((category) => cut(category.title, 80)),
             ...(builder.featured?.key ? { on_home_page: Boolean(builder.featured.has?.includes(product.id)) } : {}),
             ...(onThisPage.has(product.id) ? { here: true } : {}),
+            ...(itsPage(product) ? { its_page: true } : {}),
             // a card on a shared page (a dish, a treatment) holds only what its card shows; no own price per choice
             ...(product.priced === false ? { one_price: true } : {}),
         };

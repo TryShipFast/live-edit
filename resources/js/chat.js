@@ -140,6 +140,27 @@ export function startersFor(page) {
  * @param {Function} [deps.selected]         the element the owner has open in the editor, if any
  * @param {string}   [deps.site]             to keep the conversation for this website through a reload
  */
+/** A product changed by chat, said as the owner sees it: "price ₦15,000, 500 ml ₦23,000, 1 litre added". */
+export const productChangeSaid = (change) => {
+    if (change.delete) return 'deleted from your shop';
+    const c = change.changes ?? {};
+    const list = (values) => values.join(', ');
+    const said = [
+        c.name !== undefined ? `renamed \u201C${c.name}\u201D` : null,
+        c.price !== undefined ? `price ${c.price}` : null,
+        c.sku !== undefined ? (c.sku ? `SKU ${c.sku}` : 'no SKU') : null,
+        c.description !== undefined ? 'description changed' : null,
+        ...(c.add_choices ?? []).map((set) => `${list(set.values)} added`),
+        ...(c.remove_choices ?? []).map((set) => `${list(set.values)} taken out`),
+        ...(c.choices ?? []).map((set) => [set.choice, set.price, set.sku ? `SKU ${set.sku}` : null, set.sell === false ? 'no longer sold' : set.sell === true ? 'sold again' : null].filter(Boolean).join(' ')),
+        c.collections ? (c.collections.length ? `in ${list(c.collections)}` : 'in no collection') : null,
+        c.on_home_page === true ? 'on your home page' : c.on_home_page === false ? 'off your home page' : null,
+        change.attachment ? 'your photo first' : null,
+    ].filter(Boolean);
+
+    return said.join(', ') || 'changed';
+};
+
 export function createChat({ shadow, request, showSaved, openPhoto, openPublish, shown = () => {}, act = async () => ({ ok: false }), snapshot = async () => null, undoPlan = () => ({ revert: [], restore: [] }), undo: takeBack = async () => {}, busy: heldNow = () => [], selected = () => null, site = '' }) {
     // one conversation for the whole website, carried from page to page (owner, 13 Nov 2026: "seems ask AI feels new on
     // each page"): "take me to the Book page" and then what to change there is one conversation
@@ -283,6 +304,8 @@ export function createChat({ shadow, request, showSaved, openPhoto, openPublish,
             } else if (change.type === 'business') {
                 const said = change.attachment ? 'your new logo' : change.label === 'Logo' && !change.value ? 'the design\u2019s own logo back' : `\u201C${change.value}\u201D`;
                 item.append(el('b', '', `${change.label}: `), document.createTextNode(`${said}, on every page`));
+            } else if (change.type === 'product_change') {
+                item.append(el('b', '', `${change.label}: `), document.createTextNode(productChangeSaid(change)));
             } else if (change.type === 'delete') {
                 item.append(el('b', '', `${change.label}: `), document.createTextNode('deleted'));
             } else {
@@ -997,6 +1020,10 @@ export function createChat({ shadow, request, showSaved, openPhoto, openPublish,
         showAbout();
         draw();
         panel.hidden = false;
+        // to the newest answer, now it has a height (drawn while hidden, it had none: opened again after the page was
+        // drawn again, the owner saw the first message, not what was just done)
+        scrollDown();
+        requestAnimationFrame(scrollDown);
         remember();
         input.focus();
         shown(true);

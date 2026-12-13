@@ -71,4 +71,27 @@ describe('a product changed by chat', () => {
         delete window.liveEditShop;
         delete window.liveEditPages;
     });
+
+    it('puts the product whose own page this is first, before the cards for others on it', () => {
+        window.history.replaceState(null, '', '/sites/demo/edit/products/polish/');
+        document.body.innerHTML = '<main><h1 data-kit-record="polish">Polish</h1><aside><a data-kit-product="wax">Wax</a></aside></main>';
+        window.liveEditShop = { records: '/x', recordsRead: { join: ' · ', products: [
+            { id: 'wax', href: '/sites/demo/edit/products/wax.html', record: { name: 'Wax', price: '₦24,000' } },
+            { id: 'polish', href: '/sites/demo/edit/products/polish.html', record },
+        ] } };
+        const { products } = pageForTheChat(document);
+        expect(products.map((product) => [product.id, product.here, product.its_page])).toEqual([['polish', true, true], ['wax', true, undefined]]);
+        delete window.liveEditShop;
+    });
+});
+
+describe('a product changed by chat, on its answer’s card', () => {
+    it('says what changed, as the owner sees it', async () => {
+        const { productChangeSaid } = await import('../../resources/js/chat.js');
+        expect(productChangeSaid({ changes: { price: '₦15,000', choices: [{ choice: '500 ml', price: '₦23,000' }], add_choices: [{ option: 'Bottle', values: ['1 litre'] }] } }))
+            .toBe('price ₦15,000, 1 litre added, 500 ml ₦23,000');
+        expect(productChangeSaid({ changes: { choices: [{ choice: '1 litre', sell: false }], on_home_page: true } })).toBe('1 litre no longer sold, on your home page');
+        expect(productChangeSaid({ delete: true, changes: {} })).toBe('deleted from your shop');
+        expect(productChangeSaid({ changes: { name: 'Chrome polish', collections: ['Our picks'] } })).toBe('renamed “Chrome polish”, in Our picks');
+    });
 });
