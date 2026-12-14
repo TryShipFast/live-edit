@@ -1072,6 +1072,15 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-new-post .le-field input[aria-label="New category"] { margin-top: 4px; }
 .le-new-post > .le-row { margin-top: 6px; padding-top: 18px; border-top: 1px solid var(--le-line); }
 .le-new-post-said:empty { display: none; }
+/* A post's settings (live-edit.js postSettingsForm): Status as three choices, each with its line, the time under Scheduled */
+fieldset.le-post-status { border: 0; margin: 0; padding: 0; min-inline-size: 0; gap: 10px; }
+fieldset.le-post-status > legend { padding: 0; margin-bottom: 8px; font-weight: 600; }
+.le-post-status .le-radio { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; cursor: pointer; }
+.le-new-post .le-post-status .le-radio input { appearance: auto; -webkit-appearance: radio; flex: none; width: 18px; height: 18px; min-height: 0; padding: 0; border: 0; border-radius: 50%; margin: 1px 0 0; box-shadow: none; background: none; accent-color: var(--le-ink, #111); }
+.le-post-status .le-radio > span { display: flex; flex-direction: column; gap: 2px; }
+.le-post-status .le-radio strong { font-weight: 600; color: var(--le-ink); }
+.le-new-post .le-post-status select + input { margin-top: 8px; }
+.le-post-when[hidden], .le-new-post [hidden] { display: none !important; }
 /* A list from a link (connected-list.js): its fields spaced as the panel's own, each label close to its box and apart from the next field. */
 .le-connected, .le-connected-matches { display: flex; flex-direction: column; gap: 16px; }
 .le-connected:empty, .le-connected-matches:empty { display: none; }

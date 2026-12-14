@@ -554,6 +554,8 @@ export function pageForTheChat(root = document) {
             id: String(page.id ?? ''),
             title: cut(page.title || page.id || 'Home', 80),
             ...((doc.defaultView?.liveEditPages?.made ?? []).some((made) => made.id === page.id) ? { made: true } : {}),
+            // a blog post's settings (its Post settings panel): published, draft or scheduled, its time and date
+            ...(doc.defaultView?.liveEditPages?.postSettings?.posts?.[page.id] ? { post: doc.defaultView.liveEditPages.postSettings.posts[page.id] } : {}),
         })),
     };
 }

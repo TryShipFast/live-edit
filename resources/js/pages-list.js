@@ -199,6 +199,15 @@ export function duplicateOf(row, config = {}, random = Math.random) {
     return { id, title, added };
 }
 
+/** "2026-12-31T09:00" as people say it: "31 Dec 2026, 09:00". */
+export const whenSaid = (at) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})$/.exec(String(at ?? ''));
+    if (!m) return String(at ?? '');
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+    return `${Number(m[3])} ${months[Number(m[2]) - 1]} ${m[1]}, ${m[4]}`;
+};
+
 const el = (tag, className, text) => {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -216,7 +225,7 @@ const el = (tag, className, text) => {
  *   ask({ title, subtitle, yes, no, danger })  resolves true for yes
  *   menu               the page ids the menu links, in order (menuOrder)
  */
-export function renderPagesList({ ui, config, menu = [], save, go, addPage, newPost = null, ask, notify = () => {}, lockedBy = null }) {
+export function renderPagesList({ ui, config, menu = [], save, go, addPage, newPost = null, editPost = null, ask, notify = () => {}, lockedBy = null }) {
     ui.title('Pages');
     ui.subtitle('Your website’s pages, in the order your menu shows them.');
 
@@ -374,7 +383,11 @@ export function renderPagesList({ ui, config, menu = [], save, go, addPage, newP
             name.append(el('span', 'le-page-title', row.title));
             if (row.here) name.append(el('span', 'le-page-badge is-here', 'You are here'));
             if (row.home) name.append(el('span', 'le-page-badge', 'Home'));
-            if (!row.inMenu) name.append(el('span', 'le-page-badge is-quiet', 'Not in menu'));
+            if (!row.inMenu && !config.postSettings?.posts?.[row.id]) name.append(el('span', 'le-page-badge is-quiet', 'Not in menu'));
+            // a post's status, as a blogging tool lists it (the post's settings: Draft, Scheduled)
+            const post = config.postSettings?.posts?.[row.id];
+            if (post?.status === 'draft') name.append(el('span', 'le-page-badge is-quiet le-page-draft', 'Draft'));
+            if (post?.status === 'scheduled') name.append(el('span', 'le-page-badge is-quiet le-page-scheduled', `Scheduled for ${whenSaid(post.at)}`));
         }
         line.append(name);
 
@@ -391,6 +404,9 @@ export function renderPagesList({ ui, config, menu = [], save, go, addPage, newP
             up.disabled = at <= 0;
             down.disabled = at === -1 || at >= movable.length - 1;
             actions.append(up, down);
+        }
+        if (editPost && config.postSettings?.posts?.[row.id]) {
+            actions.append(chip('Post settings', 'le-page-post-settings', () => editPost(row.id), `Status, date and category of ${row.title}`));
         }
         if (row.canRename && renaming !== row.id) {
             actions.append(chip('Rename', 'le-page-rename-btn', () => { renaming = row.id; draw(); }, `Rename ${row.title}`));
@@ -487,17 +503,22 @@ export function renderPagesList({ ui, config, menu = [], save, go, addPage, newP
             fixedToo ? 'Your design’s own pages keep their name and place in the menu: to rename one, click its menu link on the page.' : '',
             movable.length > 1 ? 'Pages you made move up and down.' : '',
         ].filter(Boolean).join(' ');
+        // the blog's posts, a list of their own with each one's status, as WordPress keeps Posts apart from Pages
+        const isPost = (row) => Boolean(config.postSettings?.posts?.[row.id]);
+        const posts = needed.filter(isPost);
+        const rest = needed.filter((row) => !isPost(row));
         const parts = [
             group('In your menu', inMenu, { movable, note }),
             group('Not in your menu', others),
+            group(`Posts (${posts.length})`, posts, { note: editPost ? 'Each post’s Post settings: Published, Draft or Scheduled, its date and its category.' : '' }),
         ];
-        if (needed.length) {
+        if (rest.length) {
             const more = el('details', 'le-pages-needed');
-            const summary = el('summary', null, `Pages your website uses (${needed.length})`);
+            const summary = el('summary', null, `Pages your website uses (${rest.length})`);
             more.append(summary, el('p', 'le-hint', 'A checkout, a bag, a brand sheet, notices, and one page for each product or post. They are not in the menu; open them to edit their words.'));
             const list = el('ol', 'le-page-list');
             list.setAttribute('aria-label', 'Pages your website uses');
-            needed.forEach((row) => rowOf(row, list, []));
+            rest.forEach((row) => rowOf(row, list, []));
             more.append(list);
             parts.push(more);
         }
