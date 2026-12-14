@@ -3292,7 +3292,7 @@ const bootLiveEdit = () => {
          * opens New post. Only the editor draws it; it is never saved, and leaves when editing stops or a post is there.
          */
         const showNewPostButtons = (on) => {
-            document.querySelectorAll('.le-first-post').forEach((button) => button.remove());
+            document.querySelectorAll('.le-first-post, .le-post-settings-open').forEach((button) => button.remove());
             if (!on || !window.liveEditPages?.posts) return;
             for (const list of document.querySelectorAll('[data-kit-posts]')) {
                 if (list.querySelector(':scope > [data-edit-item], :scope > [data-item]') || !list.getClientRects().length && !list.parentElement?.getClientRects().length) continue;
@@ -3303,15 +3303,35 @@ const bootLiveEdit = () => {
                 button.textContent = `+ Write a new ${window.liveEditPages.posts.noun || 'post'}`;
                 list.after(button);
             }
+            /*
+             * A post's own page says where its settings are (owner, 14 Dec 2026: "I can't see the new drawer"; pressing
+             * its date was the only way in): a button beside its date, or under its title, that opens the post drawer.
+             * Only the editor draws it, like the button above.
+             */
+            const page = window.liveEditPages?.postSettings?.page;
+            if (!page || !window.liveEditPages.postSettings.posts?.[page]) return;
+            const main = document.querySelector('main') ?? document.body;
+            const at = [...main.querySelectorAll(`[data-kit-post-date="${CSS.escape(page)}"]`)].find((node) => !node.closest('[data-edit-list]:not([data-edit-list-kind="sections"])'))
+                ?? main.querySelector('h1');
+            if (!at) return;
+            const noun = window.liveEditPages.posts?.noun || 'post';
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'le-post-settings-open';
+            button.setAttribute('data-live-edit-ui', '');
+            button.textContent = `${noun[0].toUpperCase()}${noun.slice(1)} settings`;
+            at.after(button);
         };
         // Caught before the editor's own press on the page (which opened the section around it, not New post): on the
         // window, as it starts
         ['pointerdown', 'mousedown', 'click'].forEach((type) => window.addEventListener(type, (event) => {
-            const button = event.target instanceof Element ? event.target.closest('.le-first-post') : null;
+            const button = event.target instanceof Element ? event.target.closest('.le-first-post, .le-post-settings-open') : null;
             if (!button) return;
             event.preventDefault();
             event.stopImmediatePropagation();
-            if (type === 'click') newPostForm();
+            if (type !== 'click') return;
+            if (button.matches('.le-post-settings-open')) void postSettingsForm({ page: window.liveEditPages?.postSettings?.page });
+            else newPostForm();
         }, true));
         const setEditing = (on) => {
             keepConsentNotesInPlace(on);
@@ -5194,291 +5214,71 @@ const bootLiveEdit = () => {
          * the host draws its card on every list of posts, newest first, saying what the post says. It opens to write.
          * Offered from a post's card (+ Add a post), from a list of posts with none left, and from Pages.
          */
-        const newPostForm = ({ topic = '' } = {}) => {
+        /*
+         * One drawer for a post, new or written (owner, 14 Dec 2026: "You should consolidate both edit and new post on
+         * the drawer"; "New post is missing tagging"; before it, two panels said a post two ways). The same fields in
+         * the same order either way: Title, Category, Tags (where the design's posts have a list of them), Excerpt, the
+         * Date readers see on a calendar, and Status (Published, Draft, Scheduled with the day and time it goes live).
+         * With no page it makes a new post (Create post); with a page it changes that post (Save), its fields filled
+         * with what the post says now, the owner's saved words over the design's.
+         */
+        const postForm = ({ page = null, topic = '', focus = null, fromChat = false } = {}) => {
             const builder = window.liveEditPages;
             const post = builder?.posts;
-            if (!post?.sections?.length || !builder.pagesKey) return false;
-            const noun = post.noun || 'post';
-            current = { kind: 'new-post' };
+            const timing = builder?.postSettings?.key ? builder.postSettings : null;
+            const making = !page;
+            if (making ? (!post?.sections?.length || !builder.pagesKey) : (!timing || !timing.posts?.[page])) return false;
+            const noun = post?.noun || 'post';
+            const Noun = `${noun[0].toUpperCase()}${noun.slice(1)}`;
+            current = making ? { kind: 'new-post' } : { kind: 'post-settings', page };
             const opened = current;
-            drawerTitle.textContent = `New ${noun}`;
+            const was = making ? { status: 'published' } : timing.posts[page];
+            const made = making ? null : (builder.made ?? []).find((one) => one.id === page) ?? null;
+            const named = making ? '' : (builder.pages ?? []).find((one) => one.id === page)?.title || made?.title || `This ${noun}`;
+            drawerTitle.textContent = making ? `New ${noun}` : `${Noun} settings`;
             drawerDelete.classList.add('le-hidden');
             setTrail(null);
             showTab('Edit');
             ui.drawerFoot.classList.add('le-hidden');
 
-            const form = el('form', 'le-new-post');
+            const form = el('form', `le-new-post${making ? '' : ' le-post-settings'}`);
             form.noValidate = true;
-            const field = (label, placeholder, help = '') => {
-                const wrap = el('label', 'le-field', label);
-                const input = el('input', 'le-input');
-                input.type = 'text';
-                input.maxLength = 160;
-                input.placeholder = placeholder;
-                wrap.append(input);
-                if (help) wrap.append(el('span', 'le-hint', help));
-
-                return [wrap, input];
-            };
-            // standard names, each with a plain line under it on what it is and where readers see it, and an example in
-            // its box (owner, 12 Dec 2026: "so you can't use standard words", "how will novices understand them")
-            const [titleWrap, title] = field('Title', 'What I learned shipping our first release', `The name of your ${noun}. Readers see it at the top of the ${noun} and on its card.`);
-            /*
-             * Its category and its tags (owner, 12 Dec 2026: "each blog has a category", "as well tags"). The category
-             * is the one word on a post's card and page (.tag, data-field="tag" outside a list): picked from the
-             * categories the blog already uses (its filter buttons and its posts' cards), or a new one. Tags are
-             * a post page's list of tags, where its design has one (The Developer: postgres, go, performance).
-             */
-            const tagWrap = el('div', 'le-field le-new-post-category');
-            const tagLabel = el('label', '', 'Category');
-            const pick = el('select', 'le-input');
-            pick.id = `le-new-post-category-${Date.now().toString(36)}`;
-            tagLabel.htmlFor = pick.id;
-            const tag = el('input', 'le-input');
-            tag.type = 'text';
-            tag.maxLength = 40;
-            tag.placeholder = 'A new category';
-            tag.setAttribute('aria-label', 'New category');
-            tag.hidden = true;
-            const said_ = () => `The topic it belongs to, such as Engineering. It groups ${noun}s like it, and readers use it to filter your ${noun}s.`;
-            const tagHelp = el('span', 'le-hint', said_());
-            tagWrap.append(tagLabel, pick, tag, tagHelp);
-            const NEW = '\u0000new';
-            const categoriesSaid = (categories, buttons) => {
-                pick.replaceChildren(...categories.map((one) => new Option(one, one)), new Option('A new category…', NEW));
-                const chosen = categories.find((one) => one.toLowerCase() === topic.toLowerCase());
-                pick.value = chosen ?? (categories.length ? categories[0] : NEW);
-                if (!chosen && topic && !categories.length) tag.value = topic;
-                const shown = () => {
-                    tag.hidden = pick.value !== NEW;
-                    const typed = tag.value.trim().toLowerCase();
-                    tagHelp.textContent = pick.value === NEW && buttons.length && typed && !buttons.some((one) => one.toLowerCase() === typed)
-                        ? `Your filters show ${buttons.join(', ')}. A ${noun} in a new category is found under All; rename a filter button to give it one.`
-                        : said_();
-                };
-                pick.onchange = () => { shown(); if (pick.value === NEW) tag.focus(); };
-                tag.oninput = shown;
-                shown();
-            };
-            categoriesSaid(topic ? [topic] : [], []);
-            const category = () => (pick.value === NEW ? tag.value : pick.value).replace(/\s+/g, ' ').trim();
-            const [tagsWrap, tags] = field('Tags', 'postgres, go, performance', `A few words on what the ${noun} covers, separated by commas. Shown on the ${noun} under its title.`);
-            tagsWrap.hidden = true;
-            // a list whose items are tags themselves (The Developer: <li class="tag" data-field="tag">), never a list of
-            // cards that each say a tag, nor the page's list of sections
-            const tagsOf = (page) => [...page.querySelectorAll('main [data-edit-list]:not([data-edit-list-kind="sections"])')]
-                .find((list) => list.querySelector(':scope > [data-edit-item][data-field="tag"], :scope > [data-edit-item] > [data-field="tag"]:only-child')) ?? null;
-            const categoryOf = (page) => [...page.querySelectorAll('main .tag[data-edit], main [data-field="tag"][data-edit]')]
-                // the post's own, not a card's or a tag list's: a post's sections are themselves items of its page's
-                // list of sections (data-edit-list-kind="sections"), which is no reason to pass them by
-                .find((node) => !node.closest('[data-edit-list]:not([data-edit-list-kind="sections"])')) ?? null;
-            const wordsOf = (node) => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
-            void (async () => {
-                const [like, list] = await Promise.all([post.like, post.folder || null].map((one) => (one === null ? null : fetchEditorPage(builder, one).catch(() => null))));
-                if (current !== opened) return;
-                if (like) {
-                    if (!categoryOf(like)) tagWrap.hidden = true;
-                    tagsWrap.hidden = !tagsOf(like);
-                    tags.dataset.most = tagsOf(like)?.dataset.editListDesigned?.trim().split(/\s+/).length ?? '';
-                }
-                const page = list ?? document;
-                // a blog's filter buttons: data-filter-btn (Founder), or a filter's chips (Weftly: [data-filter] button[data-f])
-                const buttons = [...new Set([...page.querySelectorAll('[data-filter-btn], [data-filter] button[data-f]')].filter((button) => button.closest('[data-edit-item]')?.previousElementSibling).map(wordsOf).filter(Boolean))];
-                const onCards = [...page.querySelectorAll('[data-kit-posts] .tag, [data-kit-posts] [data-field="tag"]')]
-                    // a card's own, not a tag list's within it; the page's list of sections around the list (Weftly) is no reason to pass it by
-                    .filter((node) => !node.closest('[data-edit-list]:not([data-kit-posts]):not([data-edit-list-kind="sections"])')).map(wordsOf).filter(Boolean);
-                const categories = [...new Map([...buttons, ...onCards, ...(topic ? [topic] : [])].map((one) => [one.toLowerCase(), one])).values()];
-                if (categories.length) categoriesSaid(categories, buttons);
-            })();
-            // its summary (owner, 12 Dec 2026: "in one line means what precisely, summary, excerpts or what?")
-            // "Excerpt", the word every blogging tool uses for it (owner: "so you can't use standard words")
-            const [aboutWrap, about] = field('Excerpt', 'What we cut, what we kept, and the one call that saved us a month.', `One or two sentences on what the ${noun} is about. Shown under its title, on its card in your list of ${noun}s and at the top of its page.`);
-            about.maxLength = 240;
-            // its date on a calendar and when it goes live, as its settings panel has them (postSettingsForm)
-            const timing = builder.postSettings?.key ? builder.postSettings : null;
             const pad2 = (n) => String(n).padStart(2, '0');
             const now = new Date();
             const todayIs = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
-            const dateWrap = el('label', 'le-field le-post-date', 'Date');
-            const dateIn = el('input', 'le-input');
-            dateIn.type = 'date';
-            dateIn.value = todayIs;
-            dateWrap.append(dateIn, el('span', 'le-hint', `The date readers see on the ${noun} and on its card.`));
-            const statusWrap = el('label', 'le-field le-post-status', 'Status');
-            const statusIn = el('select', 'le-input');
-            statusIn.append(new Option('Published: readers see it once you publish', 'published'), new Option('Draft: only you see it', 'draft'), new Option('Scheduled: it appears on a day and time you pick', 'scheduled'));
-            const whenIn = el('input', 'le-input');
-            whenIn.type = 'datetime-local';
-            whenIn.step = 60;
-            whenIn.min = `${todayIs}T00:00`;
-            whenIn.value = `${todayIs}T09:00`;
-            whenIn.setAttribute('aria-label', 'Goes live on (Lagos time)');
-            whenIn.hidden = true;
-            statusIn.addEventListener('change', () => { whenIn.hidden = statusIn.value !== 'scheduled'; });
-            statusWrap.append(statusIn, whenIn);
-            dateWrap.hidden = !timing;
-            statusWrap.hidden = !timing;
-            const said = el('p', 'le-hint le-new-post-said');
-            said.setAttribute('role', 'status');
-            const cancel = el('button', 'le-btn-outline', 'Cancel');
-            cancel.type = 'button';
-            cancel.addEventListener('click', () => closeDrawer(true));
-            const create = el('button', 'le-btn-publish', `Create ${noun}`);
-            create.type = 'submit';
-            create.disabled = true;
-            title.addEventListener('input', () => { create.disabled = !title.value.trim(); });
-            const actions = el('div', 'le-row');
-            actions.append(cancel, create);
-            form.append(
-                el('p', 'le-hint', `A new ${noun}, laid out like your other ${noun}s, with nothing written in it yet. After Create ${noun}, it opens: you write it on its page, and its card shows first on your list of ${noun}s.`),
-                titleWrap, tagWrap, tagsWrap, aboutWrap, dateWrap, statusWrap, actions, said,
-            );
-
-            form.addEventListener('submit', async (event) => {
-                event.preventDefault();
-                const name = title.value.replace(/\s+/g, ' ').trim();
-                if (!name || create.disabled) return;
-                create.disabled = true;
-                cancel.disabled = true;
-                const progress = (words) => { if (current === opened) said.textContent = words; };
-                try {
-                    progress(`Making your ${noun}…`);
-                    const id = addressBeside(post.folder ? `${post.folder}/${noun}` : noun, name, builder.taken ?? []);
-                    const added = {};
-                    for (const from of post.sections) {
-                        let one = newAddedId();
-                        while (Object.hasOwn(added, one)) one = newAddedId();
-                        added[one] = from;
-                    }
-                    const today = new Date();
-                    const at = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-                    if (timing) {
-                        const set = { status: statusIn.value };
-                        if (set.status === 'scheduled') set.at = whenIn.value;
-                        if (dateIn.value) set.date = dateIn.value;
-                        await patiently(() => saveSetting(`${timing.key}${id}`, JSON.stringify(set), name), progress);
-                    }
-                    await patiently(() => saveSetting(`structure:page:${id}`, JSON.stringify({ added }), name), progress);
-                    const made = [...(builder.made ?? []), { id, title: name, menu: false, at }];
-                    await patiently(() => saveSetting(builder.pagesKey, JSON.stringify(made), name), progress);
-                    builder.made = made;
-                    builder.taken = [...(builder.taken ?? []), id];
-                    // its topic and its line, where its page says them
-                    const page = await fetchEditorPage(builder, id);
-                    const keyOf = (node) => String(node?.getAttribute('data-edit') ?? '').replace(/^setting:/, '');
-                    const writes = [
-                        [keyOf(categoryOf(page)), category()],
-                        [keyOf(factTargets(page.querySelector('main') ?? page.body).notes), about.value.trim()],
-                        // its own day at its top, as its card says it (the host: asTheirPost), not the sample's
-                        [keyOf([...page.querySelectorAll('main time[data-edit]')].find((node) => !node.closest('[data-edit-list]:not([data-edit-list-kind="sections"])'))),
-                            today.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).replace('Sept', 'Sep')],
-                    ];
-                    // its tags: the design's own tag items, as many as were typed (no more than the design holds)
-                    const tagList = tagsOf(page);
-                    if (tagList && !tagsWrap.hidden) {
-                        const designed = (tagList.dataset.editListDesigned ?? '').trim().split(/\s+/).filter(Boolean);
-                        const typed = [...new Set(tags.value.split(',').map((one) => one.replace(/\s+/g, ' ').trim()).filter(Boolean))].slice(0, designed.length);
-                        const order = designed.slice(0, typed.length);
-                        order.forEach((itemId, at) => {
-                            const item = tagList.querySelector(`:scope > [data-edit-item="${CSS.escape(itemId)}"]`);
-                            const words = item?.matches('[data-edit]') ? item : item?.querySelector('[data-field="tag"][data-edit]');
-                            writes.push([keyOf(words), typed[at]]);
-                        });
-                        writes.push([String(tagList.getAttribute('data-edit-list') ?? ''), JSON.stringify(order)]);
-                    }
-                    for (const [key, value] of writes.filter(([key, value]) => key && value)) await patiently(() => saveSetting(key, value, name), progress);
-                    progress(`Opening ${name}…`);
-                    window.location.href = `${builder.editorBase ?? ''}${id}`;
-                } catch (error) {
-                    progress(error.message);
-                    create.disabled = false;
-                    cancel.disabled = false;
-                }
-            });
-            drawerFields.scrollTop = 0;
-            drawerFields.replaceChildren(form);
-            openDrawer();
-            title.focus();
-
-            return true;
-        };
-        window.liveEditNewPost = newPostForm;
-
-        /*
-         * A post's settings, the same panel on every blog (owner, 13 Dec 2026: "standardize blog post interface on live
-         * edit"; "a blog post cannot be unpublished or set out to be published on a particular date and time"; "a date
-         * must be a calendar not a text"; "add new category"). Status as WordPress and every blogging tool says it
-         * (Published, Draft, Scheduled with a day and time), the date readers see picked on a calendar, its category
-         * (one of the blog's or a new one: the host gives a new one its filter button) and its excerpt. Saved like any
-         * change, so it reaches the website when the owner publishes; a scheduled post then appears by itself at its
-         * time (the host: WhenThePostsGoLive). Opened by pressing a post's date (data-kit-post-date), and from Pages.
-         */
-        const postSettingsForm = async ({ page, focus = null, fromChat = false } = {}) => {
-            const builder = window.liveEditPages;
-            const set = builder?.postSettings;
-            if (!set?.key || !page || !set.posts?.[page]) return false;
-            const noun = builder.posts?.noun || 'post';
-            current = { kind: 'post-settings', page };
-            const opened = current;
-            const was = set.posts[page];
-            const title = (builder.pages ?? []).find((one) => one.id === page)?.title || `This ${noun}`;
-            drawerTitle.textContent = `${noun[0].toUpperCase()}${noun.slice(1)} settings`;
-            drawerDelete.classList.add('le-hidden');
-            setTrail(null);
-            showTab('Edit');
-            ui.drawerFoot.classList.add('le-hidden');
-
-            const form = el('form', 'le-new-post le-post-settings');
-            form.noValidate = true;
-            const pad = (n) => String(n).padStart(2, '0');
-            const today = new Date();
-            const day = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
             const hint = (words) => el('span', 'le-hint', words);
+            const field = (label, placeholder, help, most = 160) => {
+                const wrap = el('label', 'le-field', label);
+                const input = el('input', 'le-input');
+                input.type = 'text';
+                input.maxLength = most;
+                input.placeholder = placeholder;
+                wrap.append(input, hint(help));
 
-            // Status: three choices, the words every blogging tool uses
-            const status = el('fieldset', 'le-field le-post-status');
-            status.append(el('legend', '', 'Status'));
-            const choices = [
-                ['published', 'Published', 'Readers see it on your website.'],
-                ['draft', 'Draft', 'Only you see it, here in the editor. It is not on your website.'],
-                ['scheduled', 'Scheduled', 'It appears on your website by itself on the day and time you pick.'],
-            ];
-            const radios = {};
-            const name = `le-post-status-${Date.now().toString(36)}`;
-            for (const [value, label, help] of choices) {
-                const row = el('label', 'le-radio');
-                const radio = el('input');
-                radio.type = 'radio';
-                radio.name = name;
-                radio.value = value;
-                radio.checked = (was.status ?? 'published') === value;
-                radios[value] = radio;
-                const words = el('span', '');
-                words.append(el('strong', '', label), el('span', 'le-hint', help));
-                row.append(radio, words);
-                status.append(row);
-            }
-            const whenWrap = el('label', 'le-field le-post-when', 'Goes live on');
-            const when = el('input', 'le-input');
-            when.type = 'datetime-local';
-            when.step = 60;
-            when.min = `${day}T00:00`;
-            when.value = was.at ?? `${day}T09:00`;
-            whenWrap.append(when, hint('Lagos time. Publish your website once after you pick it; the post then appears by itself at this time.'));
-            status.append(whenWrap);
-            const chosen = () => Object.values(radios).find((one) => one.checked)?.value ?? 'published';
-            const shown = () => { whenWrap.hidden = chosen() !== 'scheduled'; };
-            Object.values(radios).forEach((one) => one.addEventListener('change', shown));
-            shown();
+                return [wrap, input];
+            };
+            const keyOf = (node) => String(node?.getAttribute('data-edit') ?? '').replace(/^setting:/, '');
+            const wordsOf = (node) => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
+            // the post's own, not a card's or a tag list's: a post's sections are themselves items of its page's list of
+            // sections (data-edit-list-kind="sections"), which is no reason to pass them by
+            const own = (node) => !node.closest('[data-edit-list]:not([data-edit-list-kind="sections"])');
+            const titleOf = (doc) => [...doc.querySelectorAll('main h1[data-edit], main h1 [data-edit]')].find(own) ?? null;
+            const categoryOf = (doc) => [...doc.querySelectorAll('main .tag[data-edit], main [data-field="tag"][data-edit]')].find(own) ?? null;
+            // a list whose items are tags themselves (The Developer: <li class="tag" data-field="tag">), never a list of
+            // cards that each say a tag, nor the page's list of sections
+            const tagsOf = (doc) => [...doc.querySelectorAll('main [data-edit-list]:not([data-edit-list-kind="sections"])')]
+                .find((list) => list.querySelector(':scope > [data-edit-item][data-field="tag"], :scope > [data-edit-item] > [data-field="tag"]:only-child')) ?? null;
+            const tagWordsOf = (list, itemId) => {
+                const item = list.querySelector(`:scope > [data-edit-item="${CSS.escape(itemId)}"]`);
+                return item?.matches('[data-edit]') ? item : item?.querySelector('[data-field="tag"][data-edit]') ?? null;
+            };
+            const dateOf = (doc) => [...doc.querySelectorAll('main time[data-edit], main time[data-kit-post-date]')].find(own) ?? null;
 
-            // The date readers see: a calendar, never words to type
-            const dateWrap = el('label', 'le-field le-post-date', 'Date');
-            const date = el('input', 'le-input');
-            date.type = 'date';
-            date.value = was.date ?? '';
-            dateWrap.append(date, hint(`The date readers see on the ${noun} and on its card.`));
+            // Title: the name readers see at its top and on its card
+            const [titleWrap, title] = field('Title', 'What I learned shipping our first release', `The name of your ${noun}. Readers see it at the top of the ${noun} and on its card.`);
+            if (!making) title.value = named === `This ${noun}` ? '' : named;
 
-            // Its category and excerpt, where its page has them
+            // Category: one of the blog's (its filter buttons and its posts' cards) or a new one, which gets its own filter button
             const categoryWrap = el('div', 'le-field le-new-post-category');
             const categoryLabel = el('label', '', 'Category');
             const pick = el('select', 'le-input');
@@ -5490,101 +5290,254 @@ const bootLiveEdit = () => {
             typed.placeholder = 'A new category';
             typed.setAttribute('aria-label', 'New category');
             typed.hidden = true;
-            categoryWrap.append(categoryLabel, pick, typed, hint(`The topic it belongs to. Readers use it to filter your ${noun}s; a new one gets its own filter button.`));
-            categoryWrap.hidden = true;
+            const categoryHelp = hint(`The topic it belongs to, such as Engineering. Readers use it to filter your ${noun}s; a new one gets its own filter button.`);
+            categoryWrap.append(categoryLabel, pick, typed, categoryHelp);
             const NEW = '\u0000new';
+            const categoriesSaid = (categories, chosen) => {
+                pick.replaceChildren(...categories.map((one) => new Option(one, one)), new Option('A new category…', NEW));
+                const found = categories.find((one) => one.toLowerCase() === String(chosen ?? '').toLowerCase());
+                pick.value = found ?? (making && categories.length ? categories[0] : NEW);
+                if (!found && chosen && pick.value === NEW) typed.value = chosen;
+                typed.hidden = pick.value !== NEW;
+            };
             pick.addEventListener('change', () => { typed.hidden = pick.value !== NEW; if (!typed.hidden) typed.focus(); });
-            const aboutWrap = el('label', 'le-field', 'Excerpt');
-            const about = el('input', 'le-input');
-            about.type = 'text';
-            about.maxLength = 240;
-            aboutWrap.append(about, hint(`One or two sentences on what the ${noun} is about, shown on its card and at the top of its page.`));
-            aboutWrap.hidden = true;
+            categoriesSaid(topic ? [topic] : [], topic);
+            const category = () => (pick.value === NEW ? typed.value : pick.value).replace(/\s+/g, ' ').trim();
+
+            // Tags: where the design's posts have a list of them
+            const [tagsWrap, tags] = field('Tags', 'postgres, go, performance', `A few words on what the ${noun} covers, separated by commas. Shown on the ${noun} under its title.`);
+            tagsWrap.hidden = true;
+
+            // Excerpt, the word every blogging tool uses for it (owner, 12 Dec 2026: "so you can't use standard words")
+            const [aboutWrap, about] = field('Excerpt', 'What we cut, what we kept, and the one call that saved us a month.', `One or two sentences on what the ${noun} is about. Shown under its title, on its card in your list of ${noun}s and at the top of its page.`, 240);
+
+            // The date readers see: a calendar, never words to type
+            const dateWrap = el('label', 'le-field le-post-date', 'Date');
+            const date = el('input', 'le-input');
+            date.type = 'date';
+            date.value = was.date ?? (making ? todayIs : '');
+            dateWrap.append(date, hint(`The date readers see on the ${noun} and on its card.`));
+
+            // Status: three choices, the words every blogging tool uses
+            const status = el('fieldset', 'le-field le-post-status');
+            status.append(el('legend', '', 'Status'));
+            const radios = {};
+            const group = `le-post-status-${Date.now().toString(36)}`;
+            for (const [value, label, help] of [
+                ['published', 'Published', 'Readers see it on your website.'],
+                ['draft', 'Draft', 'Only you see it, here in the editor. It is not on your website.'],
+                ['scheduled', 'Scheduled', 'It appears on your website by itself on the day and time you pick.'],
+            ]) {
+                const row = el('label', 'le-radio');
+                const radio = el('input');
+                radio.type = 'radio';
+                radio.name = group;
+                radio.value = value;
+                radio.checked = (was.status ?? 'published') === value;
+                radios[value] = radio;
+                const words = el('span', '');
+                words.append(el('strong', '', label), el('span', 'le-hint', help));
+                row.append(radio, words);
+                status.append(row);
+            }
+            /*
+             * When it goes live: a day on a calendar and a time, side by side (owner, 14 Dec 2026: "Schedule should be
+             * time and date"; "Not just date"), as WordPress's "Publish on" asks for both. One box for both read as a
+             * date alone in some browsers.
+             */
+            const whenWrap = el('fieldset', 'le-field le-post-when');
+            whenWrap.append(el('legend', '', 'Goes live on'));
+            const whenRow = el('div', 'le-post-when-row');
+            const dayWrap = el('label', 'le-post-when-part', 'Day');
+            const whenDay = el('input', 'le-input');
+            whenDay.type = 'date';
+            whenDay.min = todayIs;
+            whenDay.value = (was.at ?? '').slice(0, 10) || todayIs;
+            dayWrap.append(whenDay);
+            const timeWrap = el('label', 'le-post-when-part', 'Time');
+            const whenTime = el('input', 'le-input');
+            whenTime.type = 'time';
+            whenTime.step = 60;
+            whenTime.value = (was.at ?? '').slice(11, 16) || '09:00';
+            timeWrap.append(whenTime);
+            whenRow.append(dayWrap, timeWrap);
+            const when = {
+                get value() { return whenDay.value && whenTime.value ? `${whenDay.value}T${whenTime.value.slice(0, 5)}` : ''; },
+                focus() { (whenDay.value ? whenTime : whenDay).focus(); },
+            };
+            whenWrap.append(whenRow, hint(`Lagos time. Publish your website once after you pick them; the ${noun} then appears by itself on that day, at that time.`));
+            status.append(whenWrap);
+            const chosen = () => Object.values(radios).find((one) => one.checked)?.value ?? 'published';
+            const shown = () => { whenWrap.hidden = chosen() !== 'scheduled'; };
+            Object.values(radios).forEach((one) => one.addEventListener('change', shown));
+            shown();
+            dateWrap.hidden = !timing;
+            status.hidden = !timing;
 
             const said = el('p', 'le-hint le-new-post-said');
             said.setAttribute('role', 'status');
             const cancel = el('button', 'le-btn-outline', 'Cancel');
             cancel.type = 'button';
             cancel.addEventListener('click', () => closeDrawer(true));
-            const save = el('button', 'le-btn-publish', 'Save');
+            const save = el('button', 'le-btn-publish', making ? `Create ${noun}` : 'Save');
             save.type = 'submit';
+            if (making) {
+                save.disabled = true;
+                title.addEventListener('input', () => { save.disabled = !title.value.trim(); });
+            }
             const actions = el('div', 'le-row');
             actions.append(cancel, save);
-            form.append(el('p', 'le-hint', title), status, dateWrap, categoryWrap, aboutWrap, actions, said);
+            form.append(
+                el('p', 'le-hint', making
+                    ? `A new ${noun}, laid out like your other ${noun}s, with nothing written in it yet. After Create ${noun}, it opens: you write it on its page, and its card shows first on your list of ${noun}s.`
+                    : `Everything about this ${noun} but its words, which you write on its page.`),
+                titleWrap, categoryWrap, tagsWrap, aboutWrap, dateWrap, status, actions, said,
+            );
             drawerFields.scrollTop = 0;
             drawerFields.replaceChildren(form);
             openDrawer();
-            (focus === 'date' ? date : radios[chosen()]).focus();
+            if (focus === 'date' && timing) date.focus();
+            else title.focus();
 
-            // what its page says now: its category and excerpt, with the owner's saved words over the design's
-            const keyOf = (node) => String(node?.getAttribute('data-edit') ?? '').replace(/^setting:/, '');
-            const wordsOf = (node) => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
-            let categoryKey = '';
-            let aboutKey = '';
-            const before = {};
+            // What the post's page has (a category, a list of tags) and, for a post written already, what it says now
+            const keys = { title: '', category: '', about: '', tags: null };
+            const before = { title: title.value, category: '', about: '', tags: '', date: was.date ?? '' };
             void (async () => {
-                const here = pageBase(builder, window.location.href) === page;
+                const here = !making && pageBase(builder, window.location.href) === page;
                 const [doc, list, saved] = await Promise.all([
-                    here ? document : fetchEditorPage(builder, page).catch(() => null),
-                    builder.posts?.folder ? fetchEditorPage(builder, builder.posts.folder).catch(() => null) : null,
-                    readSavedContent().then((content) => content?.settings ?? {}).catch(() => ({})),
+                    here ? document : fetchEditorPage(builder, making ? post.like : page).catch(() => null),
+                    post?.folder ? fetchEditorPage(builder, post.folder).catch(() => null) : null,
+                    making ? {} : readSavedContent().then((content) => content?.settings ?? {}).catch(() => ({})),
                 ]);
-                if (current !== opened || !doc) return;
+                if (current !== opened) return;
                 const savedOr = (node) => { const key = keyOf(node); return key && typeof saved[key] === 'string' ? saved[key].replace(/<[^>]*>/g, '').trim() : wordsOf(node); };
-                const category = [...doc.querySelectorAll('main .tag[data-edit], main [data-field="tag"][data-edit]')]
-                    .find((node) => !node.closest('[data-edit-list]:not([data-edit-list-kind="sections"])')) ?? null;
-                const notes = factTargets(doc.querySelector('main') ?? doc.body).notes;
-                if (category) {
-                    categoryKey = keyOf(category);
-                    before.category = savedOr(category);
-                    const source = list ?? document;
-                    const known = [...source.querySelectorAll('[data-filter-btn], [data-filter] button[data-f], [data-kit-posts] .tag, [data-kit-posts] [data-field="tag"]')]
-                        .filter((node) => !node.closest('[data-filter-btn]') || node.closest('[data-edit-item]')?.previousElementSibling || node.matches('[data-kit-computed]'))
-                        .map(wordsOf).filter(Boolean);
-                    const categories = [...new Map([before.category, ...known].filter(Boolean).map((one) => [one.toLowerCase(), one])).values()];
-                    pick.replaceChildren(...categories.map((one) => new Option(one, one)), new Option('A new category…', NEW));
-                    pick.value = before.category || NEW;
-                    typed.hidden = pick.value !== NEW;
-                    categoryWrap.hidden = false;
-                }
-                if (notes && keyOf(notes)) {
-                    aboutKey = keyOf(notes);
-                    before.about = savedOr(notes);
-                    about.value = before.about;
-                    aboutWrap.hidden = false;
+                const source = list ?? document;
+                // a blog's filter buttons: data-filter-btn (Founder), or a filter's chips (Weftly: [data-filter] button[data-f])
+                const buttons = [...source.querySelectorAll('[data-filter-btn], [data-filter] button[data-f]')]
+                    .filter((node) => node.closest('[data-edit-item]')?.previousElementSibling || node.matches('[data-kit-computed]')).map(wordsOf).filter(Boolean);
+                const onCards = [...source.querySelectorAll('[data-kit-posts] .tag, [data-kit-posts] [data-field="tag"]')]
+                    .filter((node) => !node.closest('[data-edit-list]:not([data-kit-posts]):not([data-edit-list-kind="sections"])')).map(wordsOf).filter(Boolean);
+                const categoryNode = doc ? categoryOf(doc) : null;
+                if (!making && categoryNode) before.category = savedOr(categoryNode);
+                const categories = [...new Map([before.category, ...buttons, ...onCards, ...(topic ? [topic] : [])].filter(Boolean).map((one) => [one.toLowerCase(), one])).values()];
+                categoriesSaid(categories, making ? topic : before.category);
+                categoryWrap.hidden = Boolean(doc) && !categoryNode;
+                const tagList = doc ? tagsOf(doc) : null;
+                tagsWrap.hidden = !tagList;
+                if (!making && doc) {
+                    const titleNode = titleOf(doc);
+                    keys.title = keyOf(titleNode);
+                    if (titleNode) { before.title = savedOr(titleNode); if (!title.value) title.value = before.title; }
+                    keys.category = keyOf(categoryNode);
+                    const notes = factTargets(doc.querySelector('main') ?? doc.body).notes;
+                    keys.about = keyOf(notes);
+                    if (notes) { before.about = savedOr(notes); about.value = before.about; }
+                    aboutWrap.hidden = !keys.about;
+                    if (tagList) {
+                        keys.tags = tagList;
+                        const shownIds = [...tagList.querySelectorAll(':scope > [data-edit-item]')].map((item) => item.getAttribute('data-edit-item'));
+                        before.tags = shownIds.map((itemId) => savedOr(tagWordsOf(tagList, itemId))).filter(Boolean).join(', ');
+                        tags.value = before.tags;
+                    }
+                    if (!keys.title && !made) titleWrap.hidden = true;
+                    // the date it shows now, when none was picked on the calendar yet
+                    const shownDay = dateOf(doc)?.getAttribute('datetime') ?? '';
+                    if (!date.value && /^\d{4}-\d{2}-\d{2}$/.test(shownDay)) { date.value = shownDay; before.date = shownDay; }
                 }
             })().finally(() => { form.dataset.ready = '1'; });
 
+            // the tags typed, written into the design's own tag items, as many as were typed (no more than the design holds)
+            const tagWrites = (list) => {
+                const designed = (list.dataset.editListDesigned ?? '').trim().split(/\s+/).filter(Boolean);
+                const said_ = [...new Set(tags.value.split(',').map((one) => one.replace(/\s+/g, ' ').trim()).filter(Boolean))].slice(0, designed.length);
+                const order = designed.slice(0, said_.length);
+
+                return [
+                    ...order.map((itemId, at) => [keyOf(tagWordsOf(list, itemId)), said_[at]]),
+                    [String(list.getAttribute('data-edit-list') ?? ''), JSON.stringify(order)],
+                ];
+            };
+            const settingsNow = () => {
+                const next = { status: chosen() };
+                if (next.status === 'scheduled') next.at = when.value;
+                // a day picked, or changed from the one the post shows (the design's stays its words until then)
+                if (date.value && (was.date || date.value !== before.date)) next.date = date.value;
+
+                return next;
+            };
+
             form.addEventListener('submit', async (event) => {
                 event.preventDefault();
-                const next = { status: chosen() };
-                if (next.status === 'scheduled') {
-                    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(when.value)) { said.textContent = 'Pick the day and time it goes live.'; when.focus(); return; }
-                    next.at = when.value;
-                }
-                if (date.value) next.date = date.value;
-                const category = (pick.value === NEW ? typed.value : pick.value).replace(/\s+/g, ' ').trim();
-                const writes = [[`${set.key}${page}`, JSON.stringify(next)]];
-                if (categoryKey && category && category !== before.category) writes.push([categoryKey, category]);
-                if (aboutKey && about.value.trim() !== (before.about ?? '')) writes.push([aboutKey, about.value.trim()]);
+                const name = title.value.replace(/\s+/g, ' ').trim();
+                if (making && (!name || save.disabled)) return;
+                if (timing && chosen() === 'scheduled' && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(when.value)) { said.textContent = 'Pick the day and the time it goes live.'; when.focus(); return; }
                 save.disabled = true;
                 cancel.disabled = true;
+                const progress = (words) => { if (current === opened) said.textContent = words; };
                 try {
-                    said.textContent = 'Saving…';
-                    for (const [key, value] of writes) await patiently(() => saveSetting(key, value, title), (words) => { said.textContent = words; });
-                    set.posts[page] = next;
-                    said.textContent = next.status === 'draft'
-                        ? `Saved as a draft. When you publish, it leaves your website until you set it to Published.`
+                    if (making) {
+                        progress(`Making your ${noun}…`);
+                        const id = addressBeside(post.folder ? `${post.folder}/${noun}` : noun, name, builder.taken ?? []);
+                        const added = {};
+                        for (const from of post.sections) {
+                            let one = newAddedId();
+                            while (Object.hasOwn(added, one)) one = newAddedId();
+                            added[one] = from;
+                        }
+                        if (timing) await patiently(() => saveSetting(`${timing.key}${id}`, JSON.stringify(settingsNow()), name), progress);
+                        await patiently(() => saveSetting(`structure:page:${id}`, JSON.stringify({ added }), name), progress);
+                        const pages = [...(builder.made ?? []), { id, title: name, menu: false, at: todayIs }];
+                        await patiently(() => saveSetting(builder.pagesKey, JSON.stringify(pages), name), progress);
+                        builder.made = pages;
+                        builder.taken = [...(builder.taken ?? []), id];
+                        // its category, its line, its day and its tags, where its page says them
+                        const doc = await fetchEditorPage(builder, id);
+                        const day = date.value ? new Date(`${date.value}T12:00:00`) : now;
+                        const writes = [
+                            [keyOf(categoryOf(doc)), categoryWrap.hidden ? '' : category()],
+                            [keyOf(factTargets(doc.querySelector('main') ?? doc.body).notes), about.value.trim()],
+                            // its own day at its top, as its card says it (the host: asTheirPost), not the sample's
+                            [keyOf([...doc.querySelectorAll('main time[data-edit]')].find(own)), day.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).replace('Sept', 'Sep')],
+                        ];
+                        const list = tagsOf(doc);
+                        if (list && !tagsWrap.hidden && tags.value.trim()) writes.push(...tagWrites(list));
+                        for (const [key, value] of writes.filter(([key, value]) => key && value)) await patiently(() => saveSetting(key, value, name), progress);
+                        progress(`Opening ${name}…`);
+                        window.location.href = `${builder.editorBase ?? ''}${id}`;
+
+                        return;
+                    }
+
+                    const next = settingsNow();
+                    const writes = [[`${timing.key}${page}`, JSON.stringify(next)]];
+                    if (name && name !== before.title) {
+                        if (keys.title) writes.push([keys.title, name]);
+                        // a post the owner made is named in their pages too (Pages, its tab's title)
+                        if (made && builder.pagesKey) {
+                            const pages = (builder.made ?? []).map((one) => (one.id === page ? { ...one, title: name } : one));
+                            writes.push([builder.pagesKey, JSON.stringify(pages)]);
+                            builder.made = pages;
+                        }
+                    }
+                    const picked = category();
+                    if (keys.category && picked && picked !== before.category) writes.push([keys.category, picked]);
+                    if (keys.about && about.value.trim() !== before.about) writes.push([keys.about, about.value.trim()]);
+                    if (keys.tags && tags.value.replace(/\s+/g, ' ').trim() !== before.tags && tags.value.trim()) writes.push(...tagWrites(keys.tags));
+                    progress('Saving…');
+                    for (const [key, value] of writes.filter(([key]) => key)) await patiently(() => saveSetting(key, value, name || named), progress);
+                    timing.posts[page] = next;
+                    progress(next.status === 'draft'
+                        ? 'Saved as a draft. When you publish, it leaves your website until you set it to Published.'
                         : next.status === 'scheduled'
                             ? `Scheduled. Publish your website once; it appears by itself on ${whenSaid(when.value)} (Lagos time).`
-                            : 'Saved. It shows on your website when you publish.';
+                            : 'Saved. It shows on your website when you publish.');
                     // its date and its cards are drawn by the host: shown again with what was saved (the chat reloads itself)
                     if (fromChat) return;
                     leaving.allow();
                     sessionStorage.setItem('tb_editing', '1');
                     window.setTimeout(() => window.location.reload(), 1200);
                 } catch (error) {
-                    said.textContent = error.message;
+                    progress(error.message);
                     save.disabled = false;
                     cancel.disabled = false;
                 }
@@ -5592,6 +5545,9 @@ const bootLiveEdit = () => {
 
             return true;
         };
+        const newPostForm = ({ topic = '' } = {}) => postForm({ topic });
+        const postSettingsForm = async ({ page, focus = null, fromChat = false } = {}) => postForm({ page, focus, fromChat });
+        window.liveEditNewPost = newPostForm;
         window.liveEditPostSettings = postSettingsForm;
 
         /**
@@ -12580,8 +12536,22 @@ const bootLiveEdit = () => {
                     const form = await waitFor(() => drawerFields.querySelector('.le-post-settings[data-ready]'), 15);
                     if (!form) return { ok: false, error: 'The post’s settings could not be opened.' };
                     if (action.status) form.querySelector(`input[type=radio][value="${CSS.escape(action.status)}"]`)?.click();
-                    if (action.at) form.querySelector('input[type=datetime-local]').value = action.at;
-                    if (action.date) form.querySelector('input[type=date]').value = action.date;
+                    if (action.at) {
+                        const [day, time] = String(action.at).split('T');
+                        form.querySelector('.le-post-when input[type=date]').value = day ?? '';
+                        form.querySelector('.le-post-when input[type=time]').value = (time ?? '').slice(0, 5);
+                    }
+                    if (action.date) form.querySelector('.le-post-date input[type=date]').value = action.date;
+                    if (typeof action.title === 'string' && action.title.trim()) {
+                        const name = form.querySelector('.le-field:not([hidden]) > input[maxlength="160"]');
+                        if (!name) return { ok: false, error: 'This post has no title to set here.' };
+                        name.value = action.title.trim().slice(0, 160);
+                    }
+                    if (typeof action.tags === 'string') {
+                        const tags = [...form.querySelectorAll('.le-field:not([hidden]) > input')].find((input) => input.placeholder === 'postgres, go, performance');
+                        if (!tags) return { ok: false, error: 'This blog’s posts have no tags; a post has a category instead.' };
+                        tags.value = action.tags;
+                    }
                     if (action.category) {
                         const pick = form.querySelector('.le-new-post-category:not([hidden]) select');
                         if (!pick) return { ok: false, error: 'This post has no category to set.' };

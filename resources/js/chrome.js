@@ -1081,6 +1081,11 @@ fieldset.le-post-status > legend { padding: 0; margin-bottom: 8px; font-weight: 
 .le-post-status .le-radio strong { font-weight: 600; color: var(--le-ink); }
 .le-new-post .le-post-status select + input { margin-top: 8px; }
 .le-post-when[hidden], .le-new-post [hidden] { display: none !important; }
+.le-post-when { border: 0; padding: 0; margin: 4px 0 0; min-inline-size: 0; }
+.le-post-when > legend { padding: 0; margin-bottom: 8px; font-weight: 600; }
+.le-post-when-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 10px; }
+.le-post-when-part { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 500; }
+.le-post-when-part input { width: 100%; }
 /* A list from a link (connected-list.js): its fields spaced as the panel's own, each label close to its box and apart from the next field. */
 .le-connected, .le-connected-matches { display: flex; flex-direction: column; gap: 16px; }
 .le-connected:empty, .le-connected-matches:empty { display: none; }
@@ -2177,6 +2182,14 @@ body.editing [data-edit-bg] {
   font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; opacity: .85;
 }
 .le-first-post:hover, .le-first-post:focus-visible { opacity: 1; border-style: solid; outline: none; }
+/* A post's own page: where its settings are (live-edit.js showNewPostButtons) */
+.le-post-settings-open {
+  display: inline-flex; align-items: center; margin: 0 0 0 12px; padding: 6px 14px; vertical-align: middle;
+  border: 1px solid currentColor; border-radius: 999px; background: transparent; color: inherit;
+  font: inherit; font-size: 14px; font-weight: 600; line-height: 1.3; cursor: pointer; opacity: .9;
+}
+.le-post-settings-open:hover, .le-post-settings-open:focus-visible { opacity: 1; outline: 2px solid currentColor; outline-offset: 2px; }
+h1 + .le-post-settings-open { margin: 12px 0 0; }
 /* Shown for a moment when editing starts, and wherever the pointer is, rather than round every
    sentence all the time: a page drawn over with dashes is hard to judge as a page. */
 body.editing.le-show-editable [data-edit],
