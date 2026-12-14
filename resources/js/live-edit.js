@@ -5398,6 +5398,7 @@ const bootLiveEdit = () => {
             openDrawer();
             if (focus === 'date' && timing) date.focus();
             else if (focus === 'category') pick.focus();
+            else if (focus === 'excerpt') about.focus();
             else title.focus();
 
             // What the post's page has (a category, a list of tags) and, for a post written already, what it says now
@@ -5425,6 +5426,7 @@ const bootLiveEdit = () => {
                 categoryWrap.hidden = Boolean(doc) && !categoryNode;
                 const tagList = doc ? tagsOf(doc) : null;
                 tagsWrap.hidden = !tagList;
+                if (focus === 'tags' && tagList) tags.focus();
                 if (!making && doc) {
                     const titleNode = titleOf(doc);
                     keys.title = keyOf(titleNode);
@@ -10759,11 +10761,37 @@ const bootLiveEdit = () => {
              * box of words called "Tag" (owner, 14 Dec 2026: "the blog details was removed from the drawer and left
              * the user confused on how to edit the details").
              */
+            /*
+             * A post's card in a list of posts: that post's drawer, never the card's own panel, which showed its date
+             * twice, once as words and once on a calendar (owner, 14 Dec 2026: "when you click on the blog it opens
+             * old drawer"; "i saw two dates on a drawer"). A card's photo still opens the photo picker.
+             */
+            const card = node.closest('[data-edit-item]');
+            const cardDate = card && !node.closest('img, [data-edit-img], picture, video') ? card.querySelector('[data-kit-post-date]') : null;
+            const cardPost = cardDate?.getAttribute('data-kit-post-date');
+            if (cardPost && cardPost !== window.liveEditPages?.postSettings?.page && window.liveEditPages?.postSettings?.posts?.[cardPost]
+                && cardDate.closest('[data-edit-item]') === card) {
+                const focus = node.closest('.tag, [data-field="tag"]') ? 'category' : 'title';
+                return { element: card, kind: 'post-details', focus, page: cardPost, box: card, label: 'Post: press to change its details' };
+            }
+            /*
+             * And its tags: every detail of a post at its top opens the one post drawer, at that detail, but its title
+             * and excerpt, typed where they are as in WordPress (and in the drawer too).
+             */
             const ownPost = window.liveEditPages?.postSettings?.page;
-            const postCategory = ownPost && window.liveEditPages.postSettings.posts?.[ownPost]
-                ? node.closest('main .tag[data-edit], main [data-field="tag"][data-edit]') : null;
-            if (postCategory && !postCategory.closest('[data-edit-list]:not([data-edit-list-kind="sections"])')) {
-                return { element: postCategory, kind: 'post-details', box: postCategory, label: 'Category: press to change the post\u2019s details' };
+            if (ownPost && window.liveEditPages.postSettings.posts?.[ownPost] && node.closest('main')) {
+                const inACardList = (el) => el.closest('[data-edit-list]:not([data-edit-list-kind="sections"])');
+                const tagList = node.closest('main [data-edit-list]:not([data-edit-list-kind="sections"])');
+                const detail = [
+                    ['category', node.closest('main .tag[data-edit], main [data-field="tag"][data-edit]'), 'Category'],
+                ].find(([, el]) => el && !inACardList(el));
+                if (detail) {
+                    return { element: detail[1], kind: 'post-details', focus: detail[0], box: detail[1], label: `${detail[2]}: press to change the post\u2019s details` };
+                }
+                if (tagList?.querySelector(':scope > [data-edit-item][data-field="tag"], :scope > [data-edit-item] > [data-field="tag"]:only-child')
+                    && !tagList.parentElement?.closest('[data-edit-list]:not([data-edit-list-kind="sections"])')) {
+                    return { element: tagList, kind: 'post-details', focus: 'tags', box: tagList, label: 'Tags: press to change the post\u2019s details' };
+                }
             }
             // A number the template works out (data-kit-computed): it is explained,
             // not typed over, because the next page load would count it again.
@@ -11049,7 +11077,7 @@ const bootLiveEdit = () => {
             }
         } catch { /* nothing to open again */ }
 
-        const openTarget = ({ element, kind, field = null }) => {
+        const openTarget = ({ element, kind, field = null, focus = null, page = null }) => {
             // A section a teammate is working on does not open; it says who.
             if (team && !team.beforeEdit(element, { onRefused: () => closeDrawer(true) })) return;
             // What the change is called in History; never a reason not to open the panel.
@@ -11060,7 +11088,7 @@ const bootLiveEdit = () => {
                 return;
             }
             if (kind === 'post-date') { void postSettingsForm({ page: element.getAttribute('data-kit-post-date'), focus: 'date' }); return; }
-            if (kind === 'post-details') { void postSettingsForm({ page: window.liveEditPages?.postSettings?.page, focus: 'category' }); return; }
+            if (kind === 'post-details') { void postSettingsForm({ page: page ?? window.liveEditPages?.postSettings?.page, focus: focus ?? 'category' }); return; }
             if (kind === 'search') editSearch(element);
             else if (kind === 'video') editVideo(element);
             else if (kind === 'map') editMap(element);
