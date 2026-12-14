@@ -108,6 +108,8 @@ export const itemNoun = (list) => {
     // a shop's products are products, whatever the list was labelled (Oxbow Hem's grid read "Filter 3 of 14")
     const listed = [...(list?.children ?? [])].filter((node) => node.hasAttribute?.('data-edit-item'));
     if (listed.length && listed.every((node) => node.matches('[data-kit-product]') || node.querySelector('[data-kit-product]'))) return 'product';
+    // a dropdown's options are its choices, whatever the list was labelled ("Kind of event" said "Card 7 of 7")
+    if (list?.tagName === 'SELECT' || (listed.length && listed.every((node) => node.tagName === 'OPTION'))) return 'choice';
     // a list named after where it sits ("Footer": its opening hours offered "+ Add a footer") names nothing it holds
     const PLACES = ['items', 'footer', 'header', 'section', 'sections', 'page', 'group', 'list', 'main', 'content', 'menu', 'nav'];
     // said as one of them: "People" holds a person ("+ Add a people", panel audit, 7 Dec 2026)

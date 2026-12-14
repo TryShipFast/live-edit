@@ -6550,9 +6550,29 @@ const bootLiveEdit = () => {
                     if (list.hasAttribute('data-kit-posts') && window.liveEditPages?.posts) return newPostForm() ? 'form' : false;
                     const ids = currentOrder();
                     const at = item ? ids.indexOf(item.dataset.editItem) : ids.length - 1;
-                    ids.splice(at + 1, 0, 'n' + Date.now().toString(36));
+                    // named for the item it copies, as Duplicate's copy is (copyId): drawn from a place in the list, it
+                    // became a copy of another item once the one before it was deleted, and lost its words on reload
+                    const made = ids.length ? copyId(ids[at]) : 'n' + Date.now().toString(36);
+                    ids.splice(at + 1, 0, made);
+                    if (list.tagName !== 'SELECT') return saveOrder(ids, 'Added \u2713');
 
-                    return saveOrder(ids, 'Added \u2713');
+                    /*
+                     * A dropdown's new choice opens with its words chosen, to be typed over, as Google Forms' Add
+                     * option does: a copy of the last choice closed the panel and left "Something else" twice.
+                     */
+                    return saveOrder(ids, 'Added \u2713').then((added) => {
+                        const key = list.dataset.editList;
+                        const option = added && [...document.querySelectorAll('[data-edit-list]')].find((one) => one.dataset.editList === key)
+                            ?.querySelector(`[data-edit-item="${CSS.escape(made)}"]`);
+                        if (option) {
+                            editText(option);
+                            const box = drawerFields.querySelector('textarea, input[type="text"]');
+                            box?.focus();
+                            box?.select?.();
+                        }
+
+                        return added;
+                    });
                 };
                 add.addEventListener('click', add.leRun);
                 row.append(add);
