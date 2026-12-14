@@ -734,6 +734,8 @@ const productsOf = (doc) => {
             ...(itsPage(product) ? { its_page: true } : {}),
             // a card on a shared page (a dish, a treatment) holds only what its card shows; no own price per choice
             ...(product.priced === false ? { one_price: true } : {}),
+            // what a bundle is made of, as its form's Made from lists it (STANDARDS SH-28)
+            ...(record.parts?.length ? { made_from: record.parts.map((part) => ({ product: cut(String(part.product), 120), quantity: part.quantity })) } : {}),
             // its card's settings, as its form's Details ticks them (Ann's Kitchen: the paid extras offered with a dish)
             ...(cardSettings(product) ? { card_settings: cardSettings(product) } : {}),
         };

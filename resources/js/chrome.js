@@ -643,6 +643,7 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-product-form .le-product-size { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: center; }
 .le-product-form .le-product-size .le-input { width: 100%; min-width: 0; box-sizing: border-box; }
 .le-product-form .le-card-list .le-product-size { grid-template-columns: minmax(0, 1fr) auto; }
+.le-product-form .le-product-part-row { grid-template-columns: minmax(0, 1fr) 4.5rem auto; }
 .le-product-form .le-card-setting-boxes { display: grid; gap: 4px; }
 .le-product-form .le-product-more-choices { margin-top: 10px; }
 .le-product-values--priced { flex-direction: column; flex-wrap: nowrap; }

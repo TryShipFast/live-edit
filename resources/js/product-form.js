@@ -157,8 +157,19 @@ export const productToSave = (draft, { join = PRODUCT_FORM_JOIN, limits = { phot
         if ((own && own !== price) || code || set.off) prices[combination] = { price: own === price ? '' : own, sku: code, ...(set.off ? { off: true } : {}) };
     }
     if (combinations.length && combinations.every((combination) => prices[combination]?.off)) return { error: 'Sell at least one of its choices, or delete the product.' };
+    // what a bundle is made of (Shopify Bundles' components; STANDARDS SH-28): other products, each with how many
+    const parts = [];
+    for (const part of draft.parts ?? []) {
+        const id = String(part.product ?? '').trim();
+        if (!id) continue;
+        const quantity = Number(part.quantity);
+        if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) return { error: `Say how many of each product ${name} holds, from 1 to 99.` };
+        if (parts.some((one) => one.product === id)) return { error: `${name} lists one product twice: give it once, with how many.` };
+        parts.push({ product: id, quantity });
+    }
+    if (parts.length > 20) return { error: `${name} can be made from up to 20 products.` };
 
-    return { record: { name, price, sku, desc: String(draft.desc ?? '').replace(/\r\n/g, '\n').trim(), photos, options, prices } };
+    return { record: { name, price, sku, desc: String(draft.desc ?? '').replace(/\r\n/g, '\n').trim(), photos, options, prices, ...(parts.length ? { parts } : {}) } };
 };
 
 /** Where a photo is shown from: an upload as it is, a design's own photo ("assets/images/wax.jpg") from `photoBase`. */
@@ -182,7 +193,10 @@ export const productChanged = (record, changes, { join = PRODUCT_FORM_JOIN, limi
         photos: [...(record.photos ?? [])],
         options: (record.options ?? []).map((option) => ({ name: option.name, hint: option.hint ?? '', values: [...option.values] })),
         prices: JSON.parse(JSON.stringify(record.prices ?? {})),
+        parts: (record.parts ?? []).map((part) => ({ ...part })),
     };
+    // what it is made of, the whole list after the change ("it holds 2 jollof rice and a chicken")
+    if (Array.isArray(changes.parts)) draft.parts = changes.parts.map((part) => ({ product: part.product, quantity: part.quantity }));
     const was = String(draft.price);
     if (typeof changes.name === 'string') draft.name = changes.name;
     if (typeof changes.price === 'string') draft.price = changes.price;
@@ -268,7 +282,7 @@ export const moved = (list, from, to) => {
 export const renderProductForm = ({
     container, product, collections = [], featured = null, save, upload = null, ask = null, done = () => {}, notify = () => {},
     remove = null, join = PRODUCT_FORM_JOIN, limits = { photos: 12, options: 6, combinations: 300 }, photoBase = '', doc = document,
-    more = null,
+    more = null, shopProducts = [],
 }) => {
     const start = product.record ?? {};
     const draft = {
@@ -276,6 +290,7 @@ export const renderProductForm = ({
         photos: [...(start.photos ?? [])],
         options: (start.options ?? []).map((option) => ({ name: option.name, hint: option.hint ?? '', values: [...option.values] })),
         prices: JSON.parse(JSON.stringify(start.prices ?? {})),
+        ...(start.parts?.length ? { parts: start.parts.map((part) => ({ ...part })) } : {}),
     };
     const ticked = new Set(collections.filter((collection) => (collection.has ?? []).includes(product.id)).map((collection) => collection.id));
     let onHome = Boolean(featured?.has?.includes(product.id));
@@ -1082,9 +1097,54 @@ export const renderProductForm = ({
         foot.append(gone);
     }
 
+    // Made from (Shopify Bundles' components; STANDARDS SH-28): the shop's other products it holds, each with how many.
+    // Its stock is then counted from them. Offered only where the shop has other products to make it from.
+    const others = shopProducts.filter((one) => one.id && one.id !== product.id && one.name);
+    const madePart = section('Made from', 'For a package or a bundle: the products it holds. Its stock is then counted from theirs on your Orders page. Leave it empty if it is sold on its own.', 'parts');
+    if (others.length) {
+        const rows = el('div', 'le-product-sizes');
+        const add = button('le-btn-outline le-wide le-product-part-add', '+ Add a product');
+        const drawParts = () => {
+            rows.replaceChildren();
+            (draft.parts ?? []).forEach((part, n) => {
+                const line = el('div', 'le-row le-product-size le-product-part-row');
+                const pick = el('select', 'le-input');
+                pick.setAttribute('aria-label', `Made from: product ${n + 1}`);
+                for (const one of others) {
+                    const option = el('option', null, one.name);
+                    option.value = one.id;
+                    option.selected = one.id === part.product;
+                    pick.append(option);
+                }
+                pick.addEventListener('change', () => { part.product = pick.value; });
+                const many = el('input', 'le-input le-product-part-many');
+                many.type = 'number';
+                many.min = '1';
+                many.max = '99';
+                many.step = '1';
+                many.value = String(part.quantity ?? 1);
+                many.setAttribute('aria-label', `How many ${others.find((one) => one.id === part.product)?.name ?? 'of it'} it holds`);
+                many.addEventListener('input', () => { part.quantity = Number(many.value); });
+                const gone = button('le-chip-x', '×', `Take out ${others.find((one) => one.id === part.product)?.name ?? 'this product'}`);
+                gone.addEventListener('click', () => { draft.parts.splice(n, 1); if (!draft.parts.length) delete draft.parts; drawParts(); });
+                line.append(pick, many, gone);
+                rows.append(line);
+            });
+            add.disabled = (draft.parts ?? []).length >= 20;
+        };
+        add.addEventListener('click', () => {
+            draft.parts = [...(draft.parts ?? []), { product: others.find((one) => !(draft.parts ?? []).some((part) => part.product === one.id))?.id ?? others[0].id, quantity: 1 }];
+            drawParts();
+            rows.querySelector('.le-product-part-row:last-child select')?.focus();
+        });
+        drawParts();
+        madePart.append(rows, add);
+    }
+    madePart.hidden = !others.length;
+
     // a card is shown where it is listed: no collection or home page of the shop's lists it
     wherePart.hidden = Boolean(card);
-    form.append(said, photosPart, wordsPart, ...(more?.part ? [more.part] : []), sizesPart, optionsPart, wherePart, foot);
+    form.append(said, photosPart, wordsPart, ...(more?.part ? [more.part] : []), madePart, sizesPart, optionsPart, wherePart, foot);
     container.append(form);
     // A field pressed or reached with Tab is never left under the Save bar, which stays at the bottom of the panel
     // (an owner on a phone, 11 Dec 2026: the Price box sat behind Save product). Again once a phone's keyboard is up.

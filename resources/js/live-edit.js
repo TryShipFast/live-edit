@@ -9017,6 +9017,17 @@ const bootLiveEdit = () => {
 
                     return;
                 }
+                /*
+                 * Pressed before the shop's records were read (a gift voucher's name): its words are edited where
+                 * they are. The records are read now, so the same press opens them, not an empty product form.
+                 */
+                if (pressed?.isConnected && recordIds && !recordIds.has(productId)) {
+                    current = null;
+                    closeDrawer();
+                    pressed.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+
+                    return;
+                }
                 reading.textContent = 'This product is edited where it is on the page: click its words or photo there.';
 
                 return;
@@ -9060,6 +9071,8 @@ const bootLiveEdit = () => {
                 container: holder,
                 product,
                 more,
+                // the shop's products, for what a package or bundle is made from (Made from)
+                shopProducts: (window.liveEditShop?.recordsRead?.products ?? []).map((one) => ({ id: String(one.id), name: one.record?.name ?? '' })),
                 collections: choosableCollections(builder?.categories ?? []).map((one) => ({ id: one.id, title: one.title, productsKey: one.productsKey, has: one.has })),
                 featured: builder?.featured?.key ? builder.featured : null,
                 save: async (key, value) => {
@@ -9179,8 +9192,14 @@ const bootLiveEdit = () => {
             });
         };
         /** The product a click on the page is about: its record's parts, else a card, or the name, price or photos on its page. */
-        const productPressed = (target) => {
-            if (!productFormsHere() || !target?.closest) return null;
+        const productPressed = (pressedOn) => {
+            if (!productFormsHere() || !pressedOn?.closest) return null;
+            /*
+             * A styled choice: its radio is an invisible input stretched over the label (Arch Lash's treatments), so
+             * the press lands on the input. It is a press on the product name the label holds.
+             */
+            const covered = pressedOn.matches?.('input') ? pressedOn.closest('label')?.querySelector('[data-kit-name]') : null;
+            const target = covered ?? pressedOn;
             const marked = target.closest('[data-kit-record]');
             if (marked) return { id: marked.getAttribute('data-kit-record'), node: marked };
             const holder = target.closest('[data-kit-product]:not(button):not(a)');
