@@ -68,7 +68,7 @@ export function kindSays(kind, section = {}) {
 
 /** Addresses the host keeps for itself, matched to the host's own rule. */
 const RESERVED = ['assets', 'home', 'index', '404', 'sites', 'live-edit', 'api', 'admin'];
-const PAGE_ID = /^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?(?:\/[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?)?$/;
+const PAGE_ID = /^[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?(?:\/[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?)?$/;
 
 /** The address a title suggests: "Open days 2027!" becomes "open-days-2027". */
 export function slugFor(title) {
@@ -79,7 +79,9 @@ export function slugFor(title) {
         .replace(/&/g, ' and ')
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '')
-        .slice(0, 48)
+        // up to 100 characters, cut between words, never inside one (owner, 14 Dec 2026: "blog slug cut off",
+        // handling-user-file-uploads-with-s3-compatible-st): a post's title is often longer than 48
+        .replace(/^.{101,}$/, (long) => { const at = long.slice(0, 101).lastIndexOf('-'); return at > 0 ? long.slice(0, at) : long.slice(0, 100); })
         .replace(/-+$/g, '');
 }
 

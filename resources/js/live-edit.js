@@ -5325,7 +5325,7 @@ const bootLiveEdit = () => {
             const group = `le-post-status-${Date.now().toString(36)}`;
             for (const [value, label, help] of [
                 ['published', 'Published', 'Readers see it on your website.'],
-                ['draft', 'Draft', 'Only you see it, here in the editor. It is not on your website.'],
+                ['draft', 'Draft (unpublished)', 'Only you see it, here in the editor. Pick it to take a published post off your website.'],
                 ['scheduled', 'Scheduled', 'It appears on your website by itself on the day and time you pick.'],
             ]) {
                 const row = el('label', 'le-radio');
@@ -5397,6 +5397,7 @@ const bootLiveEdit = () => {
             drawerFields.replaceChildren(form);
             openDrawer();
             if (focus === 'date' && timing) date.focus();
+            else if (focus === 'category') pick.focus();
             else title.focus();
 
             // What the post's page has (a category, a list of tags) and, for a post written already, what it says now
@@ -10753,6 +10754,17 @@ const bootLiveEdit = () => {
             if (postDate && window.liveEditPages?.postSettings?.posts?.[postDate.getAttribute('data-kit-post-date')]) {
                 return { element: postDate, kind: 'post-date', box: postDate, label: 'Date: press to pick it on a calendar' };
             }
+            /*
+             * A post's own category, on its own page: its details, in the post drawer with the rest of them, never a
+             * box of words called "Tag" (owner, 14 Dec 2026: "the blog details was removed from the drawer and left
+             * the user confused on how to edit the details").
+             */
+            const ownPost = window.liveEditPages?.postSettings?.page;
+            const postCategory = ownPost && window.liveEditPages.postSettings.posts?.[ownPost]
+                ? node.closest('main .tag[data-edit], main [data-field="tag"][data-edit]') : null;
+            if (postCategory && !postCategory.closest('[data-edit-list]:not([data-edit-list-kind="sections"])')) {
+                return { element: postCategory, kind: 'post-details', box: postCategory, label: 'Category: press to change the post\u2019s details' };
+            }
             // A number the template works out (data-kit-computed): it is explained,
             // not typed over, because the next page load would count it again.
             const computed = computedOf(node);
@@ -11048,6 +11060,7 @@ const bootLiveEdit = () => {
                 return;
             }
             if (kind === 'post-date') { void postSettingsForm({ page: element.getAttribute('data-kit-post-date'), focus: 'date' }); return; }
+            if (kind === 'post-details') { void postSettingsForm({ page: window.liveEditPages?.postSettings?.page, focus: 'category' }); return; }
             if (kind === 'search') editSearch(element);
             else if (kind === 'video') editVideo(element);
             else if (kind === 'map') editMap(element);

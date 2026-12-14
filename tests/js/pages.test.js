@@ -8,7 +8,11 @@ describe('the page builder names and places things the way the host reads them',
         expect(slugFor('Fees & bursaries')).toBe('fees-and-bursaries');
         expect(slugFor('Crèche')).toBe('creche');
         expect(slugFor('  ')).toBe('');
-        expect(slugFor('x'.repeat(80)).length).toBeLessThanOrEqual(48);
+        // a post's whole title, as WordPress keeps it (owner, 14 Dec 2026: "blog slug cut off")
+        expect(slugFor('Handling user file uploads with S3 compatible storage')).toBe('handling-user-file-uploads-with-s3-compatible-storage');
+        expect(slugFor('x'.repeat(130)).length).toBe(100);
+        expect(slugFor('word '.repeat(40))).toMatch(/^(word-)*word$/);
+        expect(slugFor('word '.repeat(40)).length).toBeLessThanOrEqual(100);
     });
 
     it('copies an authored legal page to a unique editable page structure', () => {
