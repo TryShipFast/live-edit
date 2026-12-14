@@ -222,3 +222,43 @@ export const renderCardParts = ({ card, record = {}, save, copyOf, newId, doc = 
 
     return { part, isChanged, save: saveAll, restore, focus: () => focus?.focus() };
 };
+
+/** The card a product is sold by on this page: the one pressed, else its first card in main; null when none. */
+export const cardOf = (productId, doc = document) => [...doc.querySelectorAll('main [data-edit-item][data-kit-product]')]
+    .find((node) => node.getAttribute('data-kit-product') === productId) ?? null;
+
+/**
+ * A card's settings as its form's Details shows them (Ask AI reads the same, clicks, chat and voice as one product):
+ * [{ attr, setting, many, options: [{ value, label }], chosen: [values] }]. Empty when the card has none.
+ */
+export const cardSettingsOf = (card, doc = document) => (card && choiceKey(card)
+    ? choicesOf(card.closest('[data-edit-choices]'))
+        .map((choice) => ({ attr: choice.attr, setting: choice.label, many: choice.many, options: optionsFor(choice, doc), chosen: chosen(card, choice) }))
+        .filter((one) => one.options.length)
+    : []);
+
+/**
+ * A card's settings with a change asked by chat: wanted [{ setting: "Paid extras offered with it", values: ["Sides",
+ * "Swallow"] }], each the whole set it should hold, by an option's words or value. Answers { key, values } (every
+ * setting of the card, as the form saves them) or { error } in the owner's words.
+ */
+export const cardSettingsChanged = (card, wanted, doc = document) => {
+    const settings = cardSettingsOf(card, doc);
+    if (!settings.length) return { error: 'This product has no settings on its card.' };
+    const values = Object.fromEntries(settings.map((one) => [one.attr, one.chosen.join(' ')]));
+    const plain = (text) => String(text ?? '').trim().toLowerCase();
+    for (const ask of wanted ?? []) {
+        const one = settings.find((s) => plain(s.setting) === plain(ask?.setting)) ?? (settings.length === 1 ? settings[0] : null);
+        if (!one) return { error: `Its card has no setting called ${ask?.setting}. Its settings are ${settings.map((s) => s.setting).join(', ')}.` };
+        const picked = [];
+        for (const said of ask?.values ?? []) {
+            const option = one.options.find((o) => plain(o.label) === plain(said) || plain(o.value) === plain(said));
+            if (!option) return { error: `${one.setting} has no choice called ${said}. Its choices are ${one.options.map((o) => o.label).join(', ')}.` };
+            if (!picked.includes(option.value)) picked.push(option.value);
+        }
+        if (!one.many && picked.length > 1) return { error: `${one.setting} takes one choice.` };
+        values[one.attr] = picked.join(' ');
+    }
+
+    return { key: choiceKey(card), values };
+};

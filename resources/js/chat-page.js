@@ -7,6 +7,7 @@
  * told about what this person may not change (and the server refuses it anyway, by its key).
  */
 
+import { cardOf, cardSettingsOf } from './card-parts.js';
 import { declaredStyleProps, displayedValue, ownTextOf, shownWords, stylePropsFor } from './support.js';
 import { KINDS as CHART_KINDS, chartData, columnsOf, kindOf as chartKindOf, mostFor as chartMost, rowsOf, tableOf } from './data-kit.js';
 import { seedForm, staysBecause, TYPE_NAMES } from './forms.js';
@@ -704,6 +705,12 @@ const productsOf = (doc) => {
     const rank = (product) => (itsPage(product) ? 2 : 0) + (onThisPage.has(product.id) ? 1 : 0);
     all.sort((a, b) => rank(b) - rank(a));
 
+    const cardSettings = (product) => {
+        const settings = cardSettingsOf(cardOf(String(product.id), doc), doc);
+
+        return settings.length ? settings.map((one) => ({ setting: cut(one.setting, 60), ...(one.many ? { many: true } : {}), options: one.options.map((o) => cut(o.label, 60)), chosen: one.options.filter((o) => one.chosen.includes(o.value)).map((o) => cut(o.label, 60)) })) : null;
+    };
+
     return all.slice(0, 60).map((product) => {
         const record = product.record;
         const options = (record.options ?? []).map((option) => ({ name: cut(option.name, 60), choices: option.values.slice(0, 60).map((value) => cut(value, 60)) }));
@@ -727,6 +734,8 @@ const productsOf = (doc) => {
             ...(itsPage(product) ? { its_page: true } : {}),
             // a card on a shared page (a dish, a treatment) holds only what its card shows; no own price per choice
             ...(product.priced === false ? { one_price: true } : {}),
+            // its card's settings, as its form's Details ticks them (Ann's Kitchen: the paid extras offered with a dish)
+            ...(cardSettings(product) ? { card_settings: cardSettings(product) } : {}),
         };
     });
 };

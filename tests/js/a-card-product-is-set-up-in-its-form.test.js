@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { copyOfItem } from '../../resources/js/content.js';
-import { listsOf, partsOf, renderCardParts } from '../../resources/js/card-parts.js';
+import { cardOf, cardSettingsChanged, cardSettingsOf, listsOf, partsOf, renderCardParts } from '../../resources/js/card-parts.js';
 
 /*
  * A product sold by its card alone is set up in its form (owner, 14 Dec 2026, Ann's Kitchen: "for a package the only
@@ -104,5 +104,23 @@ describe('a product sold by its card is set up in its form', () => {
         document.body.innerHTML = '<main><ul data-edit-list="home"><li data-edit-item="t1" data-kit-product="combo"><h3 data-kit-name data-edit="setting:h.name">Combo</h3><ul class="pack__has" data-kit-computed="from-page" data-kit-from-page="packages/"><li>Rice</li></ul></li></ul></main>';
         const form = renderCardParts({ card: document.querySelector('[data-kit-product]'), save: async () => {}, copyOf: copyOfItem, newId: () => 'n1', pageOf: () => 'Packages' });
         expect(form.part.textContent).toContain('set on your Packages page');
+    });
+});
+
+describe('a card product’s settings by chat (clicks, chat and voice: one product)', () => {
+    it('reads the settings the form ticks, and changes them by their words', () => {
+        document.body.innerHTML = PACKS;
+        const card = cardOf('combo');
+        expect(cardSettingsOf(card).map((one) => [one.setting, one.many, one.chosen])).toEqual([['Paid extras offered with it', true, ['sides', 'drinks']]]);
+        expect(cardSettingsChanged(card, [{ setting: 'Paid extras offered with it', values: ['Sides', 'swallow'] }])).toEqual({ key: 'packs.t1.choice', values: { 'data-goes': 'sides swallow' } });
+        expect(cardSettingsChanged(card, [{ setting: 'Paid extras offered with it', values: [] }]).values).toEqual({ 'data-goes': '' });
+    });
+
+    it('refuses a setting or a choice the card does not have, saying what it has', () => {
+        document.body.innerHTML = PACKS;
+        const card = cardOf('combo');
+        expect(cardSettingsChanged(card, [{ setting: 'Paid extras offered with it', values: ['Desserts'] }]).error).toBe('Paid extras offered with it has no choice called Desserts. Its choices are Sides, Swallow, Drinks.');
+        expect(cardOf('nothing')).toBeNull();
+        expect(cardSettingsOf(null)).toEqual([]);
     });
 });

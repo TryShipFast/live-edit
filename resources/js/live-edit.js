@@ -34,7 +34,7 @@ import { renderSeoPanel } from './seo.js';
 import { productCardsSaid } from './product-cards-said.js';
 import { attachADownload, downloadAttachedWords, mainShopCollection, renderShopPanel, withWhatsappNumber } from './shop.js';
 import { productChanged, renderProductForm, renderProductsList } from './product-form.js';
-import { renderCardParts } from './card-parts.js';
+import { cardOf as productCardOf, cardSettingsChanged, renderCardParts } from './card-parts.js';
 import { renderCsvImport, renderNewCollection, renderSearchPanel, renderTableEditor } from './collections-panel.js';
 import { renderImport, undoTheLastImport, UNDO_KEY } from './catalogue.js';
 import { AT_THE_TOP, aChartOrTable, addedWith, besidePlace, describeStructure, factTargets, hrefTo, legalPageCopy, namesItsPage, newAddedId, pageSharedByCards, nounFor, orderWith, pageBase, pageOfLink, firstLike, makeCategory, renderCategoryProducts, renderNewCategory, renderNewPage, renderSectionBrowser, renamedPageAddress } from './pages.js';
@@ -12464,6 +12464,11 @@ const bootLiveEdit = () => {
                     }
                     const changed = productChanged(product.record ?? {}, { ...(action.changes ?? {}), ...(photo ? { photo } : {}) }, { join: answer.join, limits: answer.limits });
                     if (changed.error) return { ok: false, error: changed.error };
+                    // its card's settings, as the form's Details ticks them, checked against the card's own choices
+                    const card = Array.isArray(action.changes?.card_settings) && action.changes.card_settings.length ? productCardOf(String(product.id)) : null;
+                    if (card === null && action.changes?.card_settings?.length) return { ok: false, error: `${name} has no card on this page to set: open the page it is sold on.` };
+                    const settingsChanged = card ? cardSettingsChanged(card, action.changes.card_settings) : null;
+                    if (settingsChanged?.error) return { ok: false, error: settingsChanged.error };
                     const keys = [];
                     try {
                         await saveSetting(product.key, JSON.stringify(changed.record), name);
@@ -12486,6 +12491,11 @@ const bootLiveEdit = () => {
                             await saveSetting(featured.key, JSON.stringify(has), 'products on your home page');
                             featured.has = has;
                             keys.push(featured.key);
+                        }
+                        if (settingsChanged) {
+                            await saveSetting(settingsChanged.key, JSON.stringify(settingsChanged.values), `settings of ${name}`);
+                            for (const [attribute, value] of Object.entries(settingsChanged.values)) card.setAttribute(attribute, value);
+                            keys.push(settingsChanged.key);
                         }
                     } catch (error) {
                         return { ok: false, error: error.message || `${name} could not be saved.` };
