@@ -330,6 +330,31 @@ export function describeStructure(key, before, after, { library = [], pages = []
     const sectionsIn = (value) => Object.values(parsed(value, { added: {} }).added ?? {}).map(named);
     const titlesIn = (value) => (Array.isArray(parsed(value, [])) ? parsed(value, []) : []).map((page) => page.title ?? page.id);
 
+    /*
+     * A post's status and date (the post drawer): said in words, never printed as stored. The Publish review read
+     * "Text {"status":"draft"}" (owner, 14 Dec 2026: "this is not plain english").
+     */
+    if (String(key ?? '').startsWith('structure:post:')) {
+        const page = String(key).slice('structure:post:'.length);
+        const found = pages.find((one) => one && (one.id === page || one.page === page));
+        const title = found?.title ?? inWords(page.split('/').pop());
+        const day = (value) => {
+            const at = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value ?? ''));
+            return at ? new Date(Date.UTC(+at[1], +at[2] - 1, +at[3])).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '';
+        };
+        const said = (value, fallback) => {
+            const post = parsed(value, null);
+            if (!post || typeof post !== 'object') return fallback;
+            const time = /T(\d{2}:\d{2})/.exec(String(post.at ?? ''))?.[1];
+            const status = post.status === 'draft' ? 'Draft: not on your website'
+                : post.status === 'scheduled' ? `Scheduled: goes live on ${day(post.at)}${time ? ` at ${time}` : ''} (Lagos time)`
+                    : 'Published: on your website';
+            return post.date ? `${status}. Date shown: ${day(post.date)}` : status;
+        };
+
+        return { label: `Post “${title}”`, before: said(before, 'Published: on your website'), after: said(after, 'Published: on your website') };
+    }
+
     if (key === 'structure:pages') {
         const was = titlesIn(before);
         const now = titlesIn(after);
