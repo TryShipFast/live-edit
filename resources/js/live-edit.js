@@ -12339,10 +12339,10 @@ const bootLiveEdit = () => {
                     try { all = await loadSaleProducts(); } catch { return { ok: false, error: 'The shop\'s products could not be read. Please try again.' }; }
                     const asked = saleAsked(all, action);
                     if (asked.missing.length) return { ok: false, error: `${asked.missing.join(', ')} ${asked.missing.length === 1 ? 'has' : 'have'} no sale line in this shop (or is not one of its products).` };
-                    if (!asked.slots.length) return { ok: true, final: true, said: action.on === false ? 'No product is on sale now.' : 'This shop has no products that can go on sale.' };
+                    if (!asked.slots.length) return { ok: false, error: action.on === false ? 'No product is on sale now.' : 'This shop has no products that can go on sale.' };
                     const { slots, plan } = asked;
                     if (plan.refused.length) return { ok: false, error: plan.refused.join(' ') };
-                    if (!plan.writes.length) return { ok: true, final: true, said: 'Nothing to change: the sale is already like that.' };
+                    if (!plan.writes.length) return { ok: false, error: 'Nothing to change: the sale is already like that.' };
                     let keys;
                     try { keys = await writeTheSale(slots, plan.writes); } catch (error) { return { ok: false, error: error.message || 'The sale could not be saved.' }; }
                     savedTogether(keys, 'Flash sale');

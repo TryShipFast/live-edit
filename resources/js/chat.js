@@ -140,6 +140,16 @@ export function startersFor(page) {
  * @param {Function} [deps.selected]         the element the owner has open in the editor, if any
  * @param {string}   [deps.site]             to keep the conversation for this website through a reload
  */
+/** A flash sale set by chat, said as the owner sees it: "on sale at ₦133,000, 18 Dec 2026 to 20 Dec 2026", "sale ended". */
+export const saleSaid = (change) => {
+    if (change.on === false) return 'sale ended';
+    const what = change.price ? `on sale at ${change.price}` : change.percent ? `${change.percent}% off` : 'on sale';
+    const day = (iso) => (iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : null);
+    const days = change.from && change.until ? `${day(change.from)} to ${day(change.until)}` : change.from ? `from ${day(change.from)}` : change.until ? `until ${day(change.until)}` : null;
+
+    return [what, days].filter(Boolean).join(', ');
+};
+
 /** A product changed by chat, said as the owner sees it: "price ₦15,000, 500 ml ₦23,000, 1 litre added". */
 export const productChangeSaid = (change) => {
     if (change.delete) return 'deleted from your shop';
@@ -155,7 +165,9 @@ export const productChangeSaid = (change) => {
         ...(c.choices ?? []).map((set) => [set.choice, set.price, set.sku ? `SKU ${set.sku}` : null, set.sell === false ? 'no longer sold' : set.sell === true ? 'sold again' : null].filter(Boolean).join(' ')),
         c.collections ? (c.collections.length ? `in ${list(c.collections)}` : 'in no collection') : null,
         c.on_home_page === true ? 'on your home page' : c.on_home_page === false ? 'off your home page' : null,
-        change.attachment ? 'your photo first' : null,
+        change.attachment ? (c.photo_as === 'added' ? 'your photo added after the others' : 'your photo first') : null,
+        c.main_photo ? `photo ${c.main_photo} now first, on its cards` : null,
+        ...(c.remove_photos?.length ? [`photo ${list(c.remove_photos)} taken out`] : []),
     ].filter(Boolean);
 
     return said.join(', ') || 'changed';
@@ -304,6 +316,11 @@ export function createChat({ shadow, request, showSaved, openPhoto, openPublish,
             } else if (change.type === 'business') {
                 const said = change.attachment ? 'your new logo' : change.label === 'Logo' && !change.value ? 'the design\u2019s own logo back' : `\u201C${change.value}\u201D`;
                 item.append(el('b', '', `${change.label}: `), document.createTextNode(`${said}, on every page`));
+            } else if (change.type === 'sale') {
+                item.append(el('b', '', `${change.label}: `), document.createTextNode(saleSaid(change)));
+            } else if (change.type === 'collection_add') {
+                const count = change.products?.length ?? 0;
+                item.append(el('b', '', `${change.label}: `), document.createTextNode(`a new collection, ${count ? `${count} product${count === 1 ? '' : 's'} in it` : 'empty for now'}`));
             } else if (change.type === 'product_change') {
                 item.append(el('b', '', `${change.label}: `), document.createTextNode(productChangeSaid(change)));
             } else if (change.type === 'delete') {

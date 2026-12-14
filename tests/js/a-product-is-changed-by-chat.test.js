@@ -102,6 +102,13 @@ describe('a product changed by chat, on its answer’s card', () => {
         expect(productChangeSaid({ changes: { price: '₦15,000', choices: [{ choice: '500 ml', price: '₦23,000' }], add_choices: [{ option: 'Bottle', values: ['1 litre'] }] } }))
             .toBe('price ₦15,000, 1 litre added, 500 ml ₦23,000');
         expect(productChangeSaid({ changes: { choices: [{ choice: '1 litre', sell: false }], on_home_page: true } })).toBe('1 litre no longer sold, on your home page');
+        // a photo set (the walk by chat, 14 Dec 2026: its card said only "changed")
+        expect(productChangeSaid({ attachment: 'p1', changes: { photo_as: 'added' } })).toBe('your photo added after the others');
+        expect(productChangeSaid({ changes: { main_photo: 2, remove_photos: [3] } })).toBe('photo 2 now first, on its cards, photo 3 taken out');
+        const { saleSaid } = await import('../../resources/js/chat.js');
+        expect(saleSaid({ on: true, price: '₦133,000', from: '2026-12-18', until: '2026-12-20' })).toBe('on sale at ₦133,000, 18 Dec 2026 to 20 Dec 2026');
+        expect(saleSaid({ on: true, percent: 20 })).toBe('20% off');
+        expect(saleSaid({ on: false })).toBe('sale ended');
         expect(productChangeSaid({ delete: true, changes: {} })).toBe('deleted from your shop');
         expect(productChangeSaid({ changes: { name: 'Chrome polish', collections: ['Our picks'] } })).toBe('renamed “Chrome polish”, in Our picks');
     });
