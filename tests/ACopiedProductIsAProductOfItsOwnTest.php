@@ -56,4 +56,36 @@ class ACopiedProductIsAProductOfItsOwnTest extends TestCase
 
         $this->assertSame(2, substr_count($out, 'data-kit-product="tag"'));
     }
+
+    /**
+     * Ann's Kitchen, 14 Dec 2026: a dish copied with "+ Add a dish" opened the original's product form, and its Delete
+     * product deleted the original. The editor marks a page's products as their records' (data-kit-record, with their
+     * word keys kept in data-kit-record-edit and data-kit-record-href) before the copies are made, so a copy must take
+     * its own record id and its own keys.
+     */
+    public function test_a_copy_of_a_marked_card_is_its_own_record_with_its_own_words(): void
+    {
+        $out = $this->render(
+            '<article data-edit-item="t1" data-kit-product="jollof-rice">'
+            .'<h3 data-kit-name data-kit-record="jollof-rice" data-kit-record-edit="setting:menu.t1.name">Jollof Rice</h3>'
+            .'<a data-kit-record="jollof-rice" data-kit-record-href="menu.t1.link" href="#">More</a>'
+            .'<button data-kit-action="commerce.add-to-bag" data-kit-product="jollof-rice">Add</button></article>',
+            ['t1', 'n1_t1'],
+        );
+
+        $this->assertSame(2, substr_count($out, 'data-kit-record="jollof-rice"'), 'the original dish lost its record');
+        $this->assertSame(2, substr_count($out, 'data-kit-record="jollof-rice--n1_t1"'), 'the copy still opens the original dish');
+        $this->assertSame(1, substr_count($out, 'data-kit-record-edit="setting:menu.t1.name"'), 'the copy saves its name over the original\'s');
+        $this->assertSame(1, substr_count($out, 'data-kit-record-href="menu.t1.link"'), 'the copy\'s link is saved over the original\'s');
+    }
+
+    public function test_a_copy_of_a_card_that_opens_a_product_page_keeps_its_record(): void
+    {
+        $out = $this->render(
+            '<article data-edit-item="t1" data-kit-product="arc"><a href="/products/arc/" data-kit-action="commerce.product" data-kit-record="arc">Arc</a></article>',
+            ['t1', 'n1_t1'],
+        );
+
+        $this->assertSame(2, substr_count($out, 'data-kit-record="arc"'));
+    }
 }

@@ -1334,6 +1334,14 @@ class MarkupScanner
                 if ($node instanceof DOMElement && ($product = trim($node->getAttribute('data-kit-product'))) !== '') {
                     $node->setAttribute('data-kit-product', $product.'--'.$newId);
                 }
+                /*
+                 * and the record its parts were marked with (the host marks a page's products before their copies are
+                 * made): a copy marked as the original's opened the original's form, so its Delete product deleted the
+                 * original dish (Ann's Kitchen, 14 Dec 2026).
+                 */
+                if ($node instanceof DOMElement && ($record = trim($node->getAttribute('data-kit-record'))) !== '') {
+                    $node->setAttribute('data-kit-record', $record.'--'.$newId);
+                }
             }
         }
 
@@ -1366,7 +1374,8 @@ class MarkupScanner
                 $idMap[$oldId] = $newHtmlId;
                 $node->setAttribute('id', $newHtmlId);
             }
-            foreach (['data-edit', 'data-edit-img', 'data-edit-bg', 'data-edit-slide-caption', 'data-edit-choice'] as $attr) {
+            // A record's part keeps where its words are saved in data-kit-record-edit: the copy's are its own.
+            foreach (['data-edit', 'data-edit-img', 'data-edit-bg', 'data-edit-slide-caption', 'data-edit-choice', 'data-kit-record-edit'] as $attr) {
                 $current = $node->getAttribute($attr);
 
                 if (! str_starts_with($current, 'setting:')) {
@@ -1380,10 +1389,12 @@ class MarkupScanner
                 ));
             }
 
-            $href = $node->getAttribute('data-edit-href');
+            foreach (['data-edit-href', 'data-kit-record-href'] as $attr) {
+                $href = $node->getAttribute($attr);
 
-            if ($href !== '') {
-                $node->setAttribute('data-edit-href', $this->derivedKey($href, $newId, $from));
+                if ($href !== '') {
+                    $node->setAttribute($attr, $this->derivedKey($href, $newId, $from));
+                }
             }
 
             if (str_starts_with($node->getAttribute('data-style'), 's')) {
