@@ -36,14 +36,14 @@ import { attachADownload, downloadAttachedWords, mainShopCollection, renderShopP
 import { productChanged, renderProductForm, renderProductsList } from './product-form.js';
 import { renderCsvImport, renderNewCollection, renderSearchPanel, renderTableEditor } from './collections-panel.js';
 import { renderImport, undoTheLastImport, UNDO_KEY } from './catalogue.js';
-import { AT_THE_TOP, aChartOrTable, addedWith, besidePlace, describeStructure, factTargets, hrefTo, legalPageCopy, namesItsPage, newAddedId, pageSharedByCards, nounFor, orderWith, pageBase, pageOfLink, renderCategoryProducts, renderNewCategory, renderNewPage, renderSectionBrowser, renamedPageAddress } from './pages.js';
+import { AT_THE_TOP, aChartOrTable, addedWith, besidePlace, describeStructure, factTargets, hrefTo, legalPageCopy, namesItsPage, newAddedId, pageSharedByCards, nounFor, orderWith, pageBase, pageOfLink, firstLike, makeCategory, renderCategoryProducts, renderNewCategory, renderNewPage, renderSectionBrowser, renamedPageAddress } from './pages.js';
 import { legalPageStart, menuOrder, renderPagesList, startsOffered, whenSaid } from './pages-list.js';
 import { LEAVE_QUESTION, guardLeaving } from './unsaved.js';
 import { insertionNear, sectionName, sectionUnder, shownSectionLists, shownSections } from './section-inserter.js';
 import { DETAIL_MODE, addressBeside, copiedItemSettings, copiedStyles, copyPageForCard, deletablePage, deletePage, detailAddress, detailFactTargets, keyMap, linksTo, linksWarning, showOnlyTheDetail } from './card-page.js';
 import { renderChoice } from './choice.js';
 import { COL, COLUMNS, SKU_TAKEN, choosableCollections, collectionsCell, collectionsOfCell, collectionsSaid, gridRows, keepSizesInStep, keptRead, priceAsWritten, productsPlan, readProduct, readShownProduct, rowCells, sharedSkus, shownColumns, stockOfSize, watchedBy, stillHolds } from './products.js';
-import { SALE_HEADS, SALE_KINDS, STOCK_HEAD, dayOf, endSaid, flashSalePlan, keepRowInStep, keptProduct, ownPriceOf, ownPricesAmong, readSale, saleLabel, saleLineOf, saleRow, sizeKey, sizesSummary, stockFor, stockPlan, todayIs, withWrites } from './sale.js';
+import { SALE_HEADS, SALE_KINDS, STOCK_HEAD, amountOf, dayOf, endSaid, flashSalePlan, priceStyleOf, saleFor, writePrice, keepRowInStep, keptProduct, ownPriceOf, ownPricesAmong, readSale, saleLabel, saleLineOf, saleAsked, saleRow, sizeKey, sizesSummary, stockFor, stockPlan, todayIs, withWrites } from './sale.js';
 import { TYPES as FORM_TYPES, changeForm, definitionOf as formDefinitionOf, seedForm } from './forms.js';
 import { renderFormBuilder } from './form-builder.js';
 import { PENDING as EMBED_PENDING, anEmbed, embedOf, renderMapPanel, renderVideoPanel, saveMap, saveVideo } from './embeds.js';
@@ -8152,6 +8152,37 @@ const bootLiveEdit = () => {
             return saleDone;
         };
 
+        /**
+         * A sale's words written as the Flash sale grid's Save writes them (flashSalePlan), each on its own product's
+         * page part so History names it: the grid's and Ask AI's (set_sale; owner, 13 Dec 2026: "creating flash
+         * sales" by chat) one way. Returns the keys, for one Undo.
+         */
+        const writeTheSale = async (slots, writes) => {
+            const keys = [];
+            for (const { key, value, name, what } of writes) {
+                const plain = parseEditKey(key).key;
+                // each named for History by its own product, not by what was pressed to open the grid
+                const product = slots.find((slot) => slot.name === name);
+                // its product page's own part of the page ("section:products-kemi-gingham-dress.sale"), so
+                // History names the page; the unit is one the host accepts (LockUnit::DECLARED)
+                const base = window.liveEditPages?.editorBase ?? '';
+                const pageId = String(product?.href ?? '').startsWith(base) ? String(product.href).slice(base.length).replace(/^\/+|\/+$/g, '') : '';
+                const unit = pageId ? `section:${pageId.replace(/\//g, '-')}.sale` : null;
+                await patiently(() => request('/live-edit/setting', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...(unit ? { 'X-Live-Edit-Unit': encodeURIComponent(unit), 'X-Live-Edit-Unit-Label': encodeURIComponent(name) } : {}),
+                        ...(what ? { 'X-Live-Edit-What': encodeURIComponent(what) } : {}),
+                    },
+                    body: JSON.stringify({ key: plain, value, locale: window.liveEditLocale }),
+                }));
+                keys.push(plain);
+            }
+
+            return keys;
+        };
+
         /** The host's stock (KeepsShopStock), or null where it keeps none: then the grid has no In stock column. */
         const loadStock = async () => {
             try {
@@ -8386,27 +8417,7 @@ const bootLiveEdit = () => {
                             body: JSON.stringify({ changes: counts.changes }),
                         });
                     }
-                    const keys = [];
-                    for (const { key, value, name, what } of plan.writes) {
-                        const plain = parseEditKey(key).key;
-                        // each named for History by its own product, not by what was pressed to open the grid
-                        const product = slots.find((slot) => slot.name === name);
-                        // its product page's own part of the page ("section:products-kemi-gingham-dress.sale"), so
-                        // History names the page; the unit is one the host accepts (LockUnit::DECLARED)
-                        const base = window.liveEditPages?.editorBase ?? '';
-                        const pageId = String(product?.href ?? '').startsWith(base) ? String(product.href).slice(base.length).replace(/^\/+|\/+$/g, '') : '';
-                        const unit = pageId ? `section:${pageId.replace(/\//g, '-')}.sale` : null;
-                        await patiently(() => request('/live-edit/setting', {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                ...(unit ? { 'X-Live-Edit-Unit': encodeURIComponent(unit), 'X-Live-Edit-Unit-Label': encodeURIComponent(name) } : {}),
-                                ...(what ? { 'X-Live-Edit-What': encodeURIComponent(what) } : {}),
-                            },
-                            body: JSON.stringify({ key: plain, value, locale: window.liveEditLocale }),
-                        }));
-                        keys.push(plain);
-                    }
+                    const keys = await writeTheSale(slots, plan.writes);
                     // taken back together by one Undo
                     savedTogether(keys, 'Flash sale');
                     const waiting = slots.filter((slot) => slot.read === undefined).length;
@@ -12315,6 +12326,62 @@ const bootLiveEdit = () => {
                     if (current) current.dirty = true;
 
                     return pressSave();
+                }
+                if (action.type === 'sale') {
+                    /*
+                     * A flash sale by chat or voice (owner, 13 Dec 2026: "creating flash sales etc"): the products named
+                     * put on sale (a sale price or a % off), their days set, or their sale ended, planned and written
+                     * exactly as the Flash sale grid's Save does (flashSalePlan, writeTheSale), one Undo. The checkout
+                     * charges it as before (the website's TheSaleOnAProduct). Other products' sales are left as they are.
+                     */
+                    if (!window.liveEditShop?.products?.length) return { ok: false, error: 'This website has no shop products to put on sale.' };
+                    let all;
+                    try { all = await loadSaleProducts(); } catch { return { ok: false, error: 'The shop\'s products could not be read. Please try again.' }; }
+                    const asked = saleAsked(all, action);
+                    if (asked.missing.length) return { ok: false, error: `${asked.missing.join(', ')} ${asked.missing.length === 1 ? 'has' : 'have'} no sale line in this shop (or is not one of its products).` };
+                    if (!asked.slots.length) return { ok: true, final: true, said: action.on === false ? 'No product is on sale now.' : 'This shop has no products that can go on sale.' };
+                    const { slots, plan } = asked;
+                    if (plan.refused.length) return { ok: false, error: plan.refused.join(' ') };
+                    if (!plan.writes.length) return { ok: true, final: true, said: 'Nothing to change: the sale is already like that.' };
+                    let keys;
+                    try { keys = await writeTheSale(slots, plan.writes); } catch (error) { return { ok: false, error: error.message || 'The sale could not be saved.' }; }
+                    savedTogether(keys, 'Flash sale');
+                    keepSale(null);
+
+                    return { ok: true, reload: true };
+                }
+                if (action.type === 'collection_add') {
+                    /*
+                     * A new collection by chat or voice (owner, 13 Dec 2026: "fix the missing pieces"): made as the New
+                     * collection window makes it (pages.js makeCategory), like the shop's first collection, with the
+                     * products named in it; then the new page opens, as Create collection does.
+                     */
+                    const config = window.liveEditPages;
+                    const categories = (config?.categories ?? []).filter((category) => (category.copies ?? []).length);
+                    const like = firstLike(categories);
+                    if (!config || !like) return { ok: false, error: 'This design has no collection to start one like.' };
+                    const known = shopProducts();
+                    const same = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
+                    const chosen = (action.products ?? []).map((wanted) => known.find((product) => same(product.id, wanted)) ?? known.find((product) => same(product.name, wanted)));
+                    const missing = (action.products ?? []).filter((wanted, i) => !chosen[i]);
+                    if (missing.length) return { ok: false, error: `${missing.join(', ')} ${missing.length === 1 ? 'is' : 'are'} not one of this shop's products.` };
+                    const told = categories.some((category) => typeof category.inMenu === 'boolean');
+                    let id;
+                    try {
+                        id = await makeCategory({
+                            config,
+                            like,
+                            title: action.name,
+                            products: [...new Set(chosen.map((product) => product.id))],
+                            menu: action.in_menu ?? (!told || categories.some((category) => category.inMenu)),
+                            save: saveSetting,
+                            discard: (key) => request('/live-edit/changes', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, kind: 'setting' }) }),
+                        });
+                    } catch (error) {
+                        return { ok: false, error: error.message || 'That collection could not be made.' };
+                    }
+
+                    return { ok: true, goTo: `${config.editorBase}${id}` };
                 }
                 if (action.type === 'product_add') {
                     if (!window.liveEditPages?.catalogue) return { ok: false, error: 'This website has no product catalogue.' };

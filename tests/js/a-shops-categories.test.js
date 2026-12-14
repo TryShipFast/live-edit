@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { firstLike, leafCategories, productPicker, renderCategoryProducts, renderNewCategory } from '../../resources/js/pages.js';
+import { firstLike, leafCategories, makeCategory, productPicker, renderCategoryProducts, renderNewCategory } from '../../resources/js/pages.js';
 import { renderShopPanel } from '../../resources/js/shop.js';
 
 /*
@@ -103,6 +103,20 @@ describe("a shop's categories", () => {
         expect(Object.values(JSON.parse(saved[0][1]).added)).toEqual(['shop-speakers.intro', 'shop-speakers.speakers']);
         expect(JSON.parse(saved[1][1])).toEqual([{ id: 'open-days', title: 'Open days', menu: false }, { id: 'cables', title: 'Cables', menu: true }]);
         expect(went).toBe('/e/cables');
+    });
+
+    /* Owner, 13 Dec 2026: "fix the missing pieces": Ask AI's add_collection makes one as Create collection does. */
+    it('makes a collection without the window, for Ask AI, with its products, and refuses a name in use', async () => {
+        const saved = [];
+        const save = async (key, value) => saved.push([key, JSON.parse(value)]);
+        const id = await makeCategory({ config: { ...config, productsKey: 'shop:products:' }, like: categories[2], title: 'Winter care', products: ['wax', 'shine'], menu: true, save });
+
+        expect(id).toBe('winter-care');
+        expect(saved.map(([key]) => key)).toEqual(['structure:page:winter-care', 'shop:products:winter-care', 'structure:pages']);
+        expect(saved[1][1]).toEqual(['wax', 'shine']);
+        expect(saved[2][1].at(-1)).toEqual({ id: 'winter-care', title: 'Winter care', menu: true });
+        await expect(makeCategory({ config, like: categories[2], title: 'About', save })).rejects.toThrow();
+        await expect(makeCategory({ config, like: categories[2], title: '  ', save })).rejects.toThrow('Give the collection a name.');
     });
 
     /* Owner's open list, 10 Dec 2026: a New collection the plan refused left its sections and its products saved. */

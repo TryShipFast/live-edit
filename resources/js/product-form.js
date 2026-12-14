@@ -170,7 +170,10 @@ export const productToSave = (draft, { join = PRODUCT_FORM_JOIN, limits = { phot
  *   add_choices  [{ option: "Size", values: ["1 litre"] }]   a choice added (an option it names that is not there yet
  *                is added too)
  *   remove_choices [{ option, values }]   a choice taken out; an option left with none goes
- *   photo        an uploaded photo's address: its first photo, the one on its cards (the one it had moves to second)
+ *   photo        an uploaded photo's address: its first photo, the one on its cards (the one it had moves to second),
+ *                or, with photo_as "added", added after its photos, as the form's + Add a photo does
+ *   remove_photos  [2, 3]   its photos taken out, by their place (1 is the first), as the form's ×
+ *   main_photo   3   that photo moved to first, the one on its cards, as the form's ← does
  * Returns { record } or { error } in the form's own words.
  */
 export const productChanged = (record, changes, { join = PRODUCT_FORM_JOIN, limits } = {}) => {
@@ -218,7 +221,27 @@ export const productChanged = (record, changes, { join = PRODUCT_FORM_JOIN, limi
             draft.prices[combination] = set;
         }
     }
-    if (typeof changes.photo === 'string' && changes.photo) draft.photos = [changes.photo, ...draft.photos].slice(0, limits?.photos ?? 12);
+    // its photos as the form's Photos part changes them (owner, 13 Dec 2026: "there's a space for attaching multiple
+    // images to a product"): the main one chosen, some taken out, then the one sent first or added after the rest
+    const count = draft.photos.length;
+    const place = (n) => Number.isInteger(n) && n >= 1 && n <= count;
+    const removing = changes.remove_photos ?? [];
+    if ([...(changes.main_photo === undefined ? [] : [changes.main_photo]), ...removing].some((n) => !place(n))) {
+        return { error: count ? `${record.name} has ${count} ${count === 1 ? 'photo' : 'photos'}: say a photo from 1 to ${count}.` : `${record.name} has no photos yet.` };
+    }
+    if (changes.main_photo && removing.includes(changes.main_photo)) return { error: 'A photo taken out cannot be the main one too.' };
+    const main = changes.main_photo ? draft.photos[changes.main_photo - 1] : null;
+    draft.photos = draft.photos.filter((src, i) => !removing.includes(i + 1));
+    if (main) draft.photos = [main, ...draft.photos.filter((src) => src !== main)];
+    if (typeof changes.photo === 'string' && changes.photo) {
+        const most = limits?.photos ?? 12;
+        if (changes.photo_as === 'added') {
+            if (draft.photos.length >= most) return { error: `That is the most photos a product can have (${most}). Take one out to add another.` };
+            draft.photos.push(changes.photo);
+        } else {
+            draft.photos = [changes.photo, ...draft.photos].slice(0, most);
+        }
+    }
 
     return productToSave(draft, { join, ...(limits ? { limits } : {}) });
 };

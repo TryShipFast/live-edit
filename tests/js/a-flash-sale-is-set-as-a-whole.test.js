@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     amountOf, dayOf, endSaid, flashSalePlan, keepRowInStep, ownPricesAmong, percentOff, priceStyleOf, readSale, saleFor,
-    saleLabel, saleLineOf, saleRow, saleWrites, sizeKey, sizesSummary, stockFor, stockPlan, wordsForDay, writePrice, ownPriceOf,
+    saleAsked, saleLabel, saleLineOf, saleRow, saleWrites, sizeKey, sizesSummary, stockFor, stockPlan, wordsForDay, writePrice, ownPriceOf,
 } from '../../resources/js/sale.js';
 import { renderDataGrid } from '../../resources/js/data-panel.js';
 
@@ -159,6 +159,22 @@ describe('the grid', () => {
         expect(flashSalePlan(list, [['1', 'Kemi', '', '₦90,000', ''], ['', 'Bag', '', '', '']]).refused[0]).toBe('The sale price for Kemi must be less than its price, ₦74,950.');
         expect(flashSalePlan(list, [['', 'Kemi', '', '', ''], ['', 'Bag', '', '', '']], { from: '2026-12-01', until: '2026-11-30', daysChanged: true }).refused)
             .toContain('The end day is before the start day. Choose an end day on or after it.');
+    });
+
+    /* Owner, 13 Dec 2026: "creating flash sales etc": Ask AI's set_sale, planned as the grid's Save. */
+    it('plans a sale asked by chat as the grid would: a % off, a price, every product, or ended', () => {
+        const pct = saleAsked(products(), { products: ['bag'], on: true, percent: 25, until: '2026-12-31' });
+        expect(pct.missing).toEqual([]);
+        expect(pct.plan.writes.map(({ key, value }) => [key, value])).toEqual([['setting:tpl:kemi.sale', '₦15,000'], ['setting:tpl:kemi.until', '31 Dec 2026']]);
+
+        // by name, any case, its own days kept when none were said
+        expect(saleAsked(products(), { products: ['kemi'], on: true, price: '₦49,950' }).plan.writes.map(({ value }) => value)).toEqual(['₦49,950']);
+        // ended: only those on sale are touched
+        expect(saleAsked(products(), { all: true, on: false }).slots.map((slot) => slot.name)).toEqual(['Kemi']);
+        expect(saleAsked(products(), { all: true, on: false }).plan.writes.map(({ value }) => value)).toEqual(['No sale']);
+        // a product the shop does not sell, and a sale not below the price
+        expect(saleAsked(products(), { products: ['Scarf'], on: true, percent: 10 }).missing).toEqual(['Scarf']);
+        expect(saleAsked(products(), { products: ['Bag'], on: true, price: '₦25,000' }).plan.refused[0]).toBe('The sale price for Bag must be less than its price, ₦20,000.');
     });
 
     it('carries stock: a product\'s own count, or its sizes folded under it, and sends only what changed', () => {
