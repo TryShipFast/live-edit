@@ -1,0 +1,224 @@
+/**
+ * The rest of a product's card, in its form (owner, 14 Dec 2026, Ann's Kitchen: "for a package the only thing on the
+ * drawer / Name and price"; "where are the items in the package"; "how can the shop owner setup packages extras").
+ *
+ * A product sold by its card alone (a kitchen's package or dish, a salon's treatment) is all on its card: what it
+ * serves, what is in it, which extras it takes, its price before a promo. The product form already holds its photos,
+ * name, price and description; this is everything else the card says, read from the card itself, so whatever a
+ * template puts on a card is in its form, named as the template names it (part-name.js):
+ *
+ *   - each part with words of its own: a box;
+ *   - each list inside the card (what is in a package): a row a line, × to take one out, + Add to add one;
+ *   - the card's settings (choice.js: the groups of extras it takes): ticks, or a choice of one.
+ *
+ * Parts the template works out (data-kit-computed) are not typed: where they come from another page, the form says
+ * so. Nothing is saved until Save product, which saves these after the product's record.
+ */
+import { choiceKey, choicesOf, chosen, optionsFor } from './choice.js';
+import { partName } from './part-name.js';
+
+const WORDS = '[data-edit^="setting:"]';
+const keyOf = (node, attribute = 'data-edit') => String(node?.getAttribute?.(attribute) ?? '').replace(/^setting:/, '');
+const said = (node) => String(node?.getAttribute?.('data-edit-value') ?? node?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+/** The parts of `card` its form holds already, or that are not the owner's to type. */
+const notHere = (node, card, record) => node.closest('[data-kit-computed], button, [data-kit-action], select, textarea, [data-kit-sale], [data-kit-variant], [data-variant-row]')
+    || node.matches('img, picture, [data-kit-name], [data-kit-price]')
+    || (record.sku && node.matches('[data-kit-sku]'))
+    || (record.desc && node.matches('[data-kit-about]'))
+    || (node.querySelector(WORDS) && !(node.firstChild && [...node.childNodes].some((child) => child.nodeType === 3 && child.textContent.trim())))
+    || !card.contains(node);
+
+/** The lists inside the card, with the line each of its items says. */
+export const listsOf = (card) => [...card.querySelectorAll('[data-edit-list]')]
+    .filter((list) => list !== card.parentElement && list.parentElement?.closest('[data-edit-item]') === card && !list.closest('[data-kit-computed]'))
+    .map((list) => ({
+        list,
+        key: list.dataset.editList,
+        label: (list.dataset.editListLabel || 'Items').trim(),
+        most: parseInt(list.dataset.editListMax ?? '', 10),
+        items: [...list.children].filter((item) => item.dataset.editItem).map((item) => {
+            const words = item.matches(WORDS) ? item : item.querySelector(WORDS);
+
+            return { id: item.dataset.editItem, item, key: keyOf(words), was: said(words) };
+        }).filter((row) => row.key),
+    }));
+
+/** The card's parts with words of their own, outside its lists, in the order the card shows them. */
+export const partsOf = (card, record = {}) => [...card.querySelectorAll(WORDS)]
+    .filter((node) => node.closest('[data-edit-item]') === card && !notHere(node, card, record))
+    .map((node) => ({ node, key: keyOf(node), name: partName(node) || 'Words', was: said(node) }));
+
+/**
+ * Draws the part into the form. `save(key, value, what)` stores one setting; `copyOf(item, id)` is the copy a list
+ * draws for an item added as a copy of `item` (content.js copyOfItem); `newId(source)` mints the copy's id.
+ * Answers { part, isChanged(), save(), restore() }, or null when the card has nothing more than the form holds.
+ */
+export const renderCardParts = ({ card, record = {}, save, copyOf, newId, doc = document, focusOn = null, pageOf = () => null }) => {
+    const el = (tag, className, text) => {
+        const node = doc.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+    };
+    const parts = partsOf(card, record);
+    const lists = listsOf(card);
+    const choices = choiceKey(card) ? choicesOf(card.closest('[data-edit-choices]')).map((choice) => ({ choice, options: optionsFor(choice, doc) })).filter((one) => one.options.length) : [];
+    // parts drawn from another page (a home page's package, from Packages): said, with where to change them
+    const elsewhere = [...card.querySelectorAll('[data-kit-computed][data-kit-from-page]')].filter((node) => node.closest('[data-edit-item]') === card);
+    if (!parts.length && !lists.length && !choices.length && !elsewhere.length) return null;
+
+    const part = el('section', 'le-product-part le-product-part-card');
+    part.append(el('h3', 'le-shop-heading', 'Details'));
+    if (parts.length || lists.length || choices.length) part.append(el('p', 'le-hint', 'What its card says. Save product to keep it.'));
+    const boxes = [];
+    let focus = null;
+
+    for (const one of parts) {
+        const wrap = el('label', 'le-field le-card-part');
+        wrap.append(el('span', 'le-label', one.name));
+        const box = el('textarea', 'le-input le-textarea le-item-word');
+        box.rows = one.was.length > 60 ? 3 : 1;
+        box.value = one.was;
+        box.dataset.key = one.key;
+        wrap.append(box);
+        part.append(wrap);
+        boxes.push({ ...one, box });
+        if (focusOn && (focusOn === one.node || one.node.contains(focusOn))) focus = box;
+    }
+
+    // each list: rows of its lines, as the form's sizes are drawn
+    const rowsOf = lists.map((one) => {
+        const holder = el('div', 'le-field le-card-list');
+        holder.append(el('p', 'le-label', one.label));
+        const rows = el('div', 'le-product-sizes');
+        const add = el('button', 'le-btn-outline le-wide le-card-list-add', '+ Add a line');
+        add.type = 'button';
+        const state = { ...one, rows: one.items.map((row) => ({ ...row, now: row.was })) };
+        const draw = () => {
+            rows.replaceChildren();
+            state.rows.forEach((row, n) => {
+                const line = el('div', 'le-row le-product-size');
+                const box = el('input', 'le-input le-card-list-line');
+                box.type = 'text';
+                box.value = row.now;
+                box.setAttribute('aria-label', `${one.label}: line ${n + 1}`);
+                box.addEventListener('input', () => { row.now = box.value; });
+                const gone = el('button', 'le-chip-x', '×');
+                gone.type = 'button';
+                gone.setAttribute('aria-label', `Take out ${row.now || `line ${n + 1}`}`);
+                gone.addEventListener('click', () => { state.rows.splice(n, 1); draw(); });
+                line.append(box, gone);
+                rows.append(line);
+                if (focusOn && row.item && (focusOn === row.item || row.item.contains(focusOn)) && !focus) focus = box;
+            });
+            const full = Number.isFinite(state.most) && state.most > 0 && state.rows.length >= state.most;
+            add.disabled = full || !state.items.length;
+            add.title = full ? `It holds ${state.most} at most.` : '';
+        };
+        add.addEventListener('click', () => {
+            state.rows.push({ id: null, item: null, key: null, was: '', now: '' });
+            draw();
+            rows.querySelector('.le-product-size:last-child input')?.focus();
+        });
+        draw();
+        holder.append(rows, add);
+        part.append(holder);
+
+        return state;
+    });
+
+    // the card's settings: kept here until Save product, like the rest of the form
+    const settings = {};
+    const settingsBefore = {};
+    for (const { choice, options } of choices) {
+        settingsBefore[choice.attr] = card.getAttribute(choice.attr) ?? '';
+        settings[choice.attr] = chosen(card, choice);
+        const field = el('div', 'le-field le-card-setting');
+        field.append(el('p', 'le-label', choice.label));
+        if (choice.hint) field.append(el('p', 'le-hint', choice.hint));
+        if (choice.many) {
+            const ticks = el('div', 'le-card-setting-boxes');
+            for (const option of options) {
+                const row = el('label', 'le-check');
+                const tick = el('input');
+                tick.type = 'checkbox';
+                tick.value = option.value;
+                tick.checked = settings[choice.attr].includes(option.value);
+                tick.addEventListener('change', () => {
+                    settings[choice.attr] = [...ticks.querySelectorAll('input:checked')].map((box) => box.value);
+                    // the page follows, so the owner sees the card as it will be
+                    card.setAttribute(choice.attr, settings[choice.attr].join(' '));
+                });
+                row.append(tick, doc.createTextNode(` ${option.label}`));
+                ticks.append(row);
+            }
+            field.append(ticks);
+        } else {
+            const pick = el('select', 'le-input');
+            pick.setAttribute('aria-label', choice.label);
+            const known = new Set(options.map((option) => option.value));
+            for (const option of [...options, ...settings[choice.attr].filter((value) => !known.has(value)).map((value) => ({ value, label: value }))]) {
+                const item = el('option', '', option.label);
+                item.value = option.value;
+                item.selected = settings[choice.attr][0] === option.value;
+                pick.append(item);
+            }
+            pick.addEventListener('change', () => {
+                settings[choice.attr] = [pick.value];
+                card.setAttribute(choice.attr, pick.value);
+            });
+            field.append(pick);
+        }
+        part.append(field);
+    }
+
+    if (elsewhere.length) {
+        const page = pageOf(elsewhere[0].getAttribute('data-kit-from-page'));
+        part.append(el('p', 'le-hint le-card-elsewhere', page
+            ? `Its other details are set on your ${page} page: open it there to change them.`
+            : 'Its other details are set on another page of your website: open it there to change them.'));
+    }
+
+    const settingsNow = () => Object.fromEntries(choices.map(({ choice }) => [choice.attr, choice.many ? settings[choice.attr].join(' ') : (settings[choice.attr][0] ?? '')]));
+    const listChanged = (state) => state.rows.length !== state.items.length
+        || state.rows.some((row, n) => row.id !== state.items[n].id || row.now.trim() !== row.was);
+    const isChanged = () => boxes.some((one) => one.box.value.trim() !== one.was)
+        || rowsOf.some(listChanged)
+        || choices.some(({ choice }) => settingsNow()[choice.attr] !== settingsBefore[choice.attr]);
+
+    const saveAll = async () => {
+        for (const one of boxes) {
+            const now = one.box.value.trim();
+            if (now !== one.was) await save(one.key, now, one.name);
+        }
+        for (const state of rowsOf) {
+            if (!listChanged(state)) continue;
+            const kept = state.rows.filter((row) => row.now.trim() !== '');
+            const ids = [];
+            for (const row of kept) {
+                if (row.id) {
+                    if (row.now.trim() !== row.was) await save(row.key, row.now.trim(), state.label);
+                    ids.push(row.id);
+                    continue;
+                }
+                // a new line: a copy of the list's first, its own words saved under the copy's key first
+                const source = state.items[0].item;
+                const id = newId(source.dataset.editItem);
+                const copy = copyOf(source, id);
+                const words = copy.matches(WORDS) ? copy : copy.querySelector(WORDS);
+                await save(keyOf(words), row.now.trim(), state.label);
+                ids.push(id);
+            }
+            await save(state.key, JSON.stringify(ids), state.label);
+        }
+        if (choices.length && choices.some(({ choice }) => settingsNow()[choice.attr] !== settingsBefore[choice.attr])) {
+            await save(choiceKey(card), JSON.stringify(settingsNow()), choices.map(({ choice }) => choice.label).join(', '));
+        }
+    };
+    const restore = () => {
+        for (const [attribute, value] of Object.entries(settingsBefore)) card.setAttribute(attribute, value);
+    };
+
+    return { part, isChanged, save: saveAll, restore, focus: () => focus?.focus() };
+};

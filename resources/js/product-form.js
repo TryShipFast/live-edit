@@ -268,6 +268,7 @@ export const moved = (list, from, to) => {
 export const renderProductForm = ({
     container, product, collections = [], featured = null, save, upload = null, ask = null, done = () => {}, notify = () => {},
     remove = null, join = PRODUCT_FORM_JOIN, limits = { photos: 12, options: 6, combinations: 300 }, photoBase = '', doc = document,
+    more = null,
 }) => {
     const start = product.record ?? {};
     const draft = {
@@ -280,7 +281,8 @@ export const renderProductForm = ({
     let onHome = Boolean(featured?.has?.includes(product.id));
     const before = JSON.stringify({ draft, ticked: [...ticked].sort(), onHome });
     const now = () => JSON.stringify({ draft, ticked: [...ticked].sort(), onHome });
-    const isChanged = () => now() !== before;
+    // more: the rest of a card the product is sold by (card-parts.js), { part, isChanged(), save() }, saved after it
+    const isChanged = () => now() !== before || Boolean(more?.isChanged?.());
 
     const el = (tag, className, text) => {
         const node = doc.createElement(tag);
@@ -1048,6 +1050,7 @@ export const renderProductForm = ({
                 await save(featured.key, JSON.stringify(has));
                 featured.has = has;
             }
+            if (more?.save) await more.save();
             done(card ? `${answer.record.name} is saved: its card and checkout show it.` : `${answer.record.name} is saved: its cards, its page and checkout show it.`);
 
             return true;
@@ -1081,7 +1084,7 @@ export const renderProductForm = ({
 
     // a card is shown where it is listed: no collection or home page of the shop's lists it
     wherePart.hidden = Boolean(card);
-    form.append(said, photosPart, wordsPart, sizesPart, optionsPart, wherePart, foot);
+    form.append(said, photosPart, wordsPart, ...(more?.part ? [more.part] : []), sizesPart, optionsPart, wherePart, foot);
     container.append(form);
     // A field pressed or reached with Tab is never left under the Save bar, which stays at the bottom of the panel
     // (an owner on a phone, 11 Dec 2026: the Price box sat behind Save product). Again once a phone's keyboard is up.

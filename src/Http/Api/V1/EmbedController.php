@@ -73,6 +73,7 @@ class EmbedController
         'linked-detail-scope.js' => 'linked-detail-scope.js',
         'card-page.js' => 'card-page.js',
         'choice.js' => 'choice.js',
+        'card-parts.js' => 'card-parts.js',
         'sale.js' => 'sale.js',
         'products.js' => 'products.js',
         'history.js' => 'history.js',

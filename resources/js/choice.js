@@ -59,6 +59,8 @@ export const choicesOf = (list) => {
             from: typeof choice.from === 'string' ? choice.from : '',
             value: choice.value || 'value',
             many: Boolean(choice.many),
+            // a line under the setting, in the template's words ("Each is priced on your menu page")
+            ...(typeof choice.hint === 'string' && choice.hint.trim() ? { hint: choice.hint.trim().slice(0, 160) } : {}),
             ...(listed(choice) ? {
                 options: choice.options
                     .filter((option) => typeof option?.value === 'string')

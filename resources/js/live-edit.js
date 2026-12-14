@@ -34,6 +34,7 @@ import { renderSeoPanel } from './seo.js';
 import { productCardsSaid } from './product-cards-said.js';
 import { attachADownload, downloadAttachedWords, mainShopCollection, renderShopPanel, withWhatsappNumber } from './shop.js';
 import { productChanged, renderProductForm, renderProductsList } from './product-form.js';
+import { renderCardParts } from './card-parts.js';
 import { renderCsvImport, renderNewCollection, renderSearchPanel, renderTableEditor } from './collections-panel.js';
 import { renderImport, undoTheLastImport, UNDO_KEY } from './catalogue.js';
 import { AT_THE_TOP, aChartOrTable, addedWith, besidePlace, describeStructure, factTargets, hrefTo, legalPageCopy, namesItsPage, newAddedId, pageSharedByCards, nounFor, orderWith, pageBase, pageOfLink, firstLike, makeCategory, renderCategoryProducts, renderNewCategory, renderNewPage, renderSectionBrowser, renamedPageAddress } from './pages.js';
@@ -9027,9 +9028,38 @@ const bootLiveEdit = () => {
             drawerFields.replaceChildren(back, holder);
             const builder = window.liveEditPages;
             const saved = [];
+            /*
+             * A product sold by its card alone: the rest of its card in the form too (card-parts.js), what it serves,
+             * what is in it, the extras it takes, read from the card on this page (owner, 14 Dec 2026, Ann's Kitchen:
+             * "where are the items in the package"). The card pressed, else the first on the page.
+             */
+            const cardHere = product.card
+                ? (pressed?.closest?.(`[data-edit-item][data-kit-product="${CSS.escape(productId)}"]`)
+                    ?? document.querySelector(`main [data-edit-item][data-kit-product="${CSS.escape(productId)}"]`))
+                : null;
+            const { copyOfItem } = cardHere ? await import('./content.js') : {};
+            if (current !== opened) return;
+            const more = cardHere ? renderCardParts({
+                card: cardHere,
+                record: product.card ?? {},
+                focusOn: pressed,
+                copyOf: copyOfItem,
+                newId: (source) => copyId(source),
+                save: async (key, value, what) => {
+                    await saveSetting(key, value, `${what} of ${product.record?.name ?? 'the product'}`);
+                    saved.push(key);
+                },
+                pageOf: (address) => {
+                    const page = pageOfLink({ getAttribute: () => address }, builder?.pages ?? [], pageBase(builder, document.baseURI));
+
+                    return page?.title ?? null;
+                },
+            }) : null;
+            if (more) current.restore = () => more.restore();
             renderProductForm({
                 container: holder,
                 product,
+                more,
                 collections: choosableCollections(builder?.categories ?? []).map((one) => ({ id: one.id, title: one.title, productsKey: one.productsKey, has: one.has })),
                 featured: builder?.featured?.key ? builder.featured : null,
                 save: async (key, value) => {
@@ -9162,7 +9192,16 @@ const bootLiveEdit = () => {
             if (own && holder.contains(own) && !own.closest('[data-kit-variant], [data-variant-row], [data-kit-sale], [data-kit-computed], select, textarea')) {
                 return { id: holder.getAttribute('data-kit-product'), node: own };
             }
-            if (cardIds?.has(holder.getAttribute('data-kit-product'))) return null;
+            /*
+             * A product sold by its card alone: any part of its card opens its form, which holds the whole card
+             * (card-parts.js); its Add to basket button and words worked out by the design stay as they were.
+             */
+            if (cardIds?.has(holder.getAttribute('data-kit-product'))) {
+                if (target.closest('button, [data-kit-action], select, textarea, input, [data-kit-computed]:not([data-kit-from-page])')) return null;
+                if (!holder.closest('[data-edit-item]') || holder.closest('[data-edit-item]') !== holder) return null;
+
+                return { id: holder.getAttribute('data-kit-product'), node: target.closest('[data-edit], [data-edit-item]') ?? holder };
+            }
             // a choice, a cart button, a sale's price: theirs, not the record's (a row that is itself the product is its)
             const theirs = target.closest('[data-kit-variant], [data-variant-row], button, input, select, textarea, label, [data-kit-sale]');
             if (theirs && (theirs === holder ? false : holder.contains(theirs) || !theirs.contains(holder))) return null;
