@@ -1451,6 +1451,38 @@ export const firstLike = (categories = []) => {
     return pool.reduce((best, category) => ((category.products ?? 0) > (best?.products ?? 0) ? category : best), pool[0] ?? null);
 };
 
+/**
+ * A new collection made: a page like `like` (its sections copied), its products (`products`: ids, or null to keep
+ * the copied page's own), then its place in the list of pages, which may refuse it (a plan's limit); then the two
+ * saved first are taken back, so a refused collection leaves nothing behind (owner's open list, 10 Dec 2026). The
+ * New collection window's Create and Ask AI's add_collection (owner, 13 Dec 2026: "fix the missing pieces") one way.
+ * Returns its address (id); throws with the reason it was not made.
+ */
+export async function makeCategory({ config, like, title, products = [], menu = true, save, discard = null }) {
+    const id = slugFor(title);
+    const taken = config.taken ?? [];
+    const missing = !String(title ?? '').trim() ? 'Give the collection a name.'
+        : (id ? addressProblem(id, taken) : null) ?? whyNotYet({ title, address: id, chosen: like?.copies, taken });
+    if (missing) throw new Error(missing);
+    const saved = [];
+    try {
+        const added = {};
+        for (const section of like.copies) added[newAddedId()] = section;
+        await save(`structure:page:${id}`, JSON.stringify({ added }));
+        saved.push(`structure:page:${id}`);
+        if (config.productsKey && products) {
+            await save(`${config.productsKey}${id}`, JSON.stringify(products));
+            saved.push(`${config.productsKey}${id}`);
+        }
+        await save(config.pagesKey, JSON.stringify([...(config.made ?? []), { id, title: String(title).trim(), menu }]));
+    } catch (error) {
+        for (const key of saved.reverse()) await discard?.(key)?.catch?.(() => { /* left as a draft, unseen */ });
+        throw error;
+    }
+
+    return id;
+}
+
 export function renderNewCategory({ ui, config, from = null, save, discard = null, go, notify, products = [], including = null }) {
     const categories = (config.categories ?? []).filter((category) => (category.copies ?? []).length);
     const taken = config.taken ?? [];
@@ -1544,21 +1576,10 @@ export function renderNewCategory({ ui, config, from = null, save, discard = nul
          * Its sections and its products are saved before the list of pages, which may refuse it (a plan's limit). Then
          * the two saved first are taken back: a refused collection leaves nothing behind (owner's open list, 10 Dec 2026).
          */
-        const saved = [];
         try {
-            const id = address();
-            const added = {};
-            for (const section of like.copies) added[newAddedId()] = section;
-            await save(`structure:page:${id}`, JSON.stringify({ added }));
-            saved.push(`structure:page:${id}`);
-            if (config.productsKey && (picker || !from)) {
-                await save(`${config.productsKey}${id}`, JSON.stringify(picker ? picker.chosen() : []));
-                saved.push(`${config.productsKey}${id}`);
-            }
-            await save(config.pagesKey, JSON.stringify([...(config.made ?? []), { id, title: name.value.trim(), menu: menuBox.checked }]));
+            const id = await makeCategory({ config, like, title: name.value, products: picker || !from ? (picker ? picker.chosen() : []) : null, menu: menuBox.checked, save, discard });
             go(`${config.editorBase}${id}`);
         } catch (error) {
-            for (const key of saved.reverse()) await discard?.(key)?.catch?.(() => { /* left as a draft, unseen */ });
             ui.allowDismiss?.(true);
             notify(error.message);
             create.textContent = from ? 'Duplicate collection' : 'Create collection';

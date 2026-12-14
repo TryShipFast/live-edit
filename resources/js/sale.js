@@ -343,3 +343,31 @@ export const withWrites = (products, writes) => {
         return { ...product, read };
     });
 };
+
+/*
+ * A flash sale asked by chat or voice (Ask AI's set_sale; owner, 13 Dec 2026: "creating flash sales etc"): the rows
+ * the Flash sale grid would hold had the owner typed it, planned by its own flashSalePlan. `slots` are the grid's
+ * products; `action` names some (by id or name) or all, on with a sale price or a % off (or the sale it has), or off,
+ * and its days (YYYY-MM-DD; '' clears one, absent keeps them). Other products' sales are left as they are.
+ */
+export const saleAsked = (slots, action = {}) => {
+    const same = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
+    const on = action.on !== false;
+    const wanted = action.products ?? [];
+    // every product ("20% off everything", "end all my sales"): those on sale, when the sale is ended
+    const named = action.all ? slots.filter((slot) => on || slot.read.onSale) : wanted.map((one) => slots.find((slot) => same(slot.id, one)) ?? slots.find((slot) => same(slot.name, one)));
+    const missing = action.all ? [] : wanted.filter((one, i) => !named[i]);
+    const chosen = missing.length ? [] : [...new Set(named)];
+    const rows = chosen.map((slot) => {
+        const own = slot.read.own;
+        let sale = null;
+        if (on && action.price) sale = amountOf(action.price);
+        else if (on && Number(action.percent) > 0 && own) sale = saleFor(own, Number(action.percent));
+        else if (on && slot.read.onSale) sale = amountOf(slot.read.sale.words);
+
+        return [on, slot.name, slot.read.price.words, sale === null ? '' : writePrice(sale, priceStyleOf(slot.read.price.words)), ''];
+    });
+    const daysChanged = ['from', 'until'].some((day) => typeof action[day] === 'string');
+
+    return { missing, slots: chosen, plan: flashSalePlan(chosen, rows, { from: action.from || null, until: action.until || null, daysChanged }) };
+};

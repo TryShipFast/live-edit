@@ -40,6 +40,17 @@ describe('a product changed by chat', () => {
         expect(now.prices['500 ml · Lime']).toBeUndefined();
     });
 
+    /* Owner, 13 Dec 2026: "there's a space for attaching multiple images to a product". */
+    it('adds a photo after the others, takes photos out and makes one the main photo, as the form\'s Photos part does', () => {
+        expect(productChanged(record, { photo: '/storage/c.jpg', photo_as: 'added' }).record.photos).toEqual(['a.jpg', 'b.jpg', '/storage/c.jpg']);
+        expect(productChanged(record, { main_photo: 2 }).record.photos).toEqual(['b.jpg', 'a.jpg']);
+        expect(productChanged(record, { remove_photos: [1] }).record.photos).toEqual(['b.jpg']);
+        expect(productChanged(record, { remove_photos: [3] }).error).toBe('Chrome and trim polish has 2 photos: say a photo from 1 to 2.');
+        expect(productChanged(record, { main_photo: 1, remove_photos: [1] }).error).toBe('A photo taken out cannot be the main one too.');
+        const full = { ...record, photos: Array.from({ length: 12 }, (x, i) => `${i}.jpg`) };
+        expect(productChanged(full, { photo: 'new.jpg', photo_as: 'added' }).error).toBe('That is the most photos a product can have (12). Take one out to add another.');
+    });
+
     it('puts a new photo first, on its cards', () => {
         expect(productChanged(record, { photo: '/storage/new.jpg' }).record.photos).toEqual(['/storage/new.jpg', 'a.jpg', 'b.jpg']);
     });
