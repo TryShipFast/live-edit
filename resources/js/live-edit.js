@@ -6262,10 +6262,9 @@ const bootLiveEdit = () => {
             const inside = listsInCard(copy);
             const insideSource = listsInCard(source).map((one) => one.list);
             const plain = (node) => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
-            const wordsOf = (item, field) => {
-                const node = [...item.querySelectorAll(`[data-field="${CSS.escape(field)}"]`)].find((one) => !insideSource.some((l) => l.contains(one)) || item !== source);
-                return plain(node);
-            };
+            // the words of a field in an item, outside the lists inside it
+            const wordsOf = (item, field) => plain([...item.querySelectorAll(`[data-field="${CSS.escape(field)}"]`)]
+                .find((one) => ![...item.querySelectorAll('[data-edit-list]')].some((l) => l !== item && l.contains(one) && !l.contains(item))) ?? item.querySelector(`[data-field="${CSS.escape(field)}"]`));
             const alike = (field) => items.length > 1 && items.every((one) => wordsOf(one, field) === wordsOf(items[0], field));
             const isLabel = (node) => node.matches('b, strong, dt, label') || /^before\b/i.test(node.getAttribute('data-edit-label') ?? '')
                 || Boolean(node.closest('button, [data-kit-action]'))
@@ -6288,10 +6287,22 @@ const bootLiveEdit = () => {
                 await patiently(() => saveSetting(key, '', said));
                 await patiently(() => saveSetting(`${key}Alt`, '', said));
             }
-            for (const one of inside) {
+            // each list inside it down to its first line, that line's own words empty too (a salon group's first
+            // service: its name, price and time), its labels kept as above, judged among that list's own lines
+            for (const [n, one] of inside.entries()) {
                 const first = one.items[0];
                 if (!first) continue;
-                await patiently(() => saveSetting(first.key, '', said));
+                const theirs = [...(insideSource[n]?.children ?? [])].filter((child) => child.dataset?.editItem);
+                const lineAlike = (field) => theirs.length > 1 && theirs.every((line) => wordsOf(line, field) === wordsOf(theirs[0], field));
+                const parts = [...(first.item.matches(WORDS) ? [first.item] : []), ...first.item.querySelectorAll(WORDS)]
+                    .filter((node) => !node.matches('img, picture, source, select, option, svg') && !node.closest('[data-kit-computed], [data-sample-note]') && !node.querySelector(WORDS));
+                for (const node of parts) {
+                    const key = keyIn(node);
+                    if (!key || !plain(node)) continue;
+                    const field = node.getAttribute('data-field') ?? '';
+                    if (node !== (first.item.matches(WORDS) ? first.item : null) && parts.length > 1 && (field && theirs.length > 1 ? lineAlike(field) : isLabel(node))) continue;
+                    await patiently(() => saveSetting(key, '', said));
+                }
                 await patiently(() => saveSetting(one.key, JSON.stringify([first.id]), said));
             }
             const choiceKey = choiceKeyOf(copy);
