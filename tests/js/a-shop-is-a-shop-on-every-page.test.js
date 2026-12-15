@@ -75,4 +75,9 @@ describe('a shop is a shop on every page', () => {
         await vi.waitFor(() => expect(done).toHaveBeenCalledWith('Rice party pack is added to Promos.'));
         expect(addCard).toHaveBeenCalledWith({ name: 'Rice party pack', price: 'CA$40.00', line: '', group: 'packs#t2' });
     });
+
+    it('in a shop emptied of its products, still goes in the menu’s first course, not this page’s', async () => {
+        const { form } = draw({ config: { products: [], lists: { packs: { shown: here() }, dishes: { shown: '/edit/menu/' }, 'dishes-2': { shown: '/edit/menu/' } } } });
+        await vi.waitFor(() => expect(form.querySelector('.le-shop-card-goes-in').textContent).toBe('It goes in “Rice meals” on The menu.'));
+    });
 });
