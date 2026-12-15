@@ -27,7 +27,7 @@
  *             // download (`download: true`) with the file buyers get after paying (`file: { name, size }` or null)
  *   downloads: { attach, start, finish, token, room, accept },   // where a download's file goes (the host's: straight
  *             // to its storage by start and finish, else attach), the room the plan leaves, the kinds it takes
- *   checkout: { href, modes: [{ id, label, needs: [..] }] },
+ *   checkout: { href, modes: [{ id, label, needs: [..], setUp, ready, setUpSays, setUpOpen, readySays }] },
  *   currency: { key, value, options: [{ value, label }] },   // what the shop sells in (naira by default)
  *   layouts:  { key, value, paid?, options: [{ id, label, hint, plan: 'all' | 'paid' }] },  // the catalogue's layouts
  *   pageSize: { key, value, options: [8, 12, ..] },     // products a shop page shows before Show more products
@@ -942,13 +942,15 @@ export const renderShopPanel = ({
     for (const mode of config?.checkout?.modes ?? []) {
         const li = el('li', 'le-shop-row');
         li.append(el('strong', null, mode.label));
+        // in the host's own words where it gives them (Go Live: Get paid, the one place a shop's payments are set up,
+        // said the same in its dashboard and its chat; owner, 15 Dec 2026: "reference only one UI")
         if (mode.setUp && mode.ready) {
-            li.append(el('span', 'le-hint', 'Set up: customers pay online and the money goes to your bank account.'));
+            li.append(el('span', 'le-hint', mode.readySays || 'Set up: customers pay online and the money goes to your bank account.'));
         } else if (mode.setUp) {
             // where it is set up, when the host says (first-time owner walk on Oxbow Hem, 4 Dec 2026: it said what was
             // needed and nowhere how)
-            li.append(el('span', 'le-hint', 'Not set up yet. Add the bank account your money goes to, in your dashboard.'));
-            const go = el('a', 'le-chip-btn', 'Set up payments');
+            li.append(el('span', 'le-hint', mode.setUpSays || 'Not set up yet. Add the bank account your money goes to, in your dashboard.'));
+            const go = el('a', 'le-chip-btn', mode.setUpOpen || 'Set up payments');
             go.href = mode.setUp;
             go.target = '_blank';
             go.rel = 'noopener';
