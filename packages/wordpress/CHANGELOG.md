@@ -1,5 +1,15 @@
 # ShipFast Live Edit for WordPress
 
+## 0.25.1 (15 Dec 2026)
+
+- Add a product asks no collection (owner, on Ann's Kitchen: "still asking for collection when you're creating a
+  product"; chose "Don't ask, put it on the menu"): name, price and a line, and it goes in the first collection with
+  room on the page that shows most of the shop (Ann's Kitchen's menu), said under the form ("It goes in Rice meals").
+  A collection's own + Add a product still puts it in that collection. From Packages it no longer lands in Meal packages.
+- A price typed as a bare figure is written like the shop's own prices (owner: "the price says 10 like a number no
+  currency added"): "10" in a shop priced "CA$14.00" is CA$10.00. A price typed with its sign is kept. The form's
+  example is the shop's own price, in its currency.
+
 ## 0.25.0 (15 Dec 2026)
 
 - + Add starts a new item empty; Duplicate copies (owner, on Aurelia's rooms and offers: "Duplicate copies, Add starts

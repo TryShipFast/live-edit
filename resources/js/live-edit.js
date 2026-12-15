@@ -32,7 +32,7 @@ import { computedOf, computedKind } from './computed.js';
 import { uploadWidget } from './upload.js';
 import { renderSeoPanel } from './seo.js';
 import { productCardsSaid } from './product-cards-said.js';
-import { attachADownload, downloadAttachedWords, mainShopCollection, renderShopPanel, withWhatsappNumber } from './shop.js';
+import { attachADownload, downloadAttachedWords, mainShopCollection, priceLike, renderShopPanel, withWhatsappNumber } from './shop.js';
 import { productChanged, renderProductForm, renderProductsList } from './product-form.js';
 import { cardOf as productCardOf, cardSettingsChanged, listsOf as listsInCard, renderCardParts } from './card-parts.js';
 import { renderCsvImport, renderNewCollection, renderSearchPanel, renderTableEditor } from './collections-panel.js';
@@ -6310,6 +6310,10 @@ const bootLiveEdit = () => {
             if (choiceKey && settings.length) await patiently(() => saveSetting(choiceKey, JSON.stringify(Object.fromEntries(settings.map((one) => [one.attr, '']))), said));
         };
         const addACard = async ({ name, price, line = '', group, kind, collectionName = '' }) => {
+            // a bare figure written like the shop's own prices ("10" in a CA$14.00 shop is CA$10.00)
+            const priced = [...document.querySelectorAll('main [data-kit-price]')].map((node) => node.textContent.trim()).find((words) => /\d/.test(words))
+                ?? (window.liveEditShop?.products ?? []).map((one) => String(one?.price ?? '').trim()).find((words) => /\d/.test(words)) ?? '';
+            price = priceLike(price, priced);
             if (kind) {
                 await addAProductWithItsPage({ name, price, line });
 
