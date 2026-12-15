@@ -80,7 +80,12 @@ export const optionsFor = (choice, root = document) => {
     try {
         controls = [...root.querySelectorAll(choice.from)];
         // on another page (pagesForChoices): the owner's own there, the ones they added and renamed included
-        if (!controls.length && choice.page && fetched.has(pageKey(choice.page))) controls = [...fetched.get(pageKey(choice.page)).querySelectorAll(choice.from)];
+        if (!controls.length && choice.page && fetched.has(pageKey(choice.page))) {
+            controls = [...fetched.get(pageKey(choice.page)).querySelectorAll(choice.from)];
+            // read there and none left (the owner deleted every group of extras): none offered, never the design's own
+            // (owner, 15 Dec 2026: "they have been deleted before", of Sides, Swallow, Proteins and Drinks on a new package)
+            if (!controls.length) return [];
+        }
     } catch {
         return choice.options ?? [];
     }
@@ -104,6 +109,8 @@ export const optionsFor = (choice, root = document) => {
  * editor shows it, so a group added or renamed there is offered here. Without it, the template's own options.
  */
 const fetched = new Map();
+// pages asked for, read or not: a page that could not be read offers the template's own options, once asked
+const asked = new Map();
 const pageKey = (page) => String(page).replace(/^\.?\/+/, '').replace(/index\.html$/, '').replace(/\/+$/, '');
 export const pagesForChoices = async (doc = document) => {
     const wanted = new Set();
@@ -112,9 +119,18 @@ export const pagesForChoices = async (doc = document) => {
             if (choice.page && choice.from && !doc.querySelector(choice.from)) wanted.add(choice.page);
         }
     }
-    await Promise.all([...wanted].map(async (page) => {
+    await Promise.all([...wanted].map((page) => {
         const key = pageKey(page);
-        if (fetched.has(key)) return;
+        if (!asked.has(key)) asked.set(key, readPage(doc, page, key));
+
+        return asked.get(key);
+    }));
+};
+/** Whether a choice's options wait on another page not read yet (a panel opened before pagesForChoices finished). */
+const waitsOnPage = (choice, doc) => Boolean(choice.page && choice.from && !doc.querySelector(choice.from) && !fetched.has(pageKey(choice.page))
+    && !(asked.has(pageKey(choice.page)) && asked.get(pageKey(choice.page)).done));
+const readPage = (doc, page, key) => {
+    const reading = (async () => {
         // the page's own link on this page carries the editor's address (data-editor-href) where the host adds one
         const target = new URL(page, doc.baseURI).pathname.replace(/index\.html$/, '');
         const link = [...doc.querySelectorAll('a[href]')].find((a) => new URL(a.href, doc.baseURI).pathname.replace(/index\.html$/, '') === target);
@@ -124,7 +140,9 @@ export const pagesForChoices = async (doc = document) => {
             if (!answer.ok) return;
             fetched.set(key, new DOMParser().parseFromString(await answer.text(), 'text/html'));
         } catch { /* the template's own options are offered */ }
-    }));
+    })().finally(() => { reading.done = true; });
+
+    return reading;
 };
 
 /** What the item holds now for one setting, as a list of values. */
@@ -200,9 +218,9 @@ export const renderChoice = ({ item, list, save, notify = () => {}, hint: said =
         }
     };
 
-    for (const choice of choices) {
+    const fieldFor = (choice) => {
         const options = optionsFor(choice, item.ownerDocument);
-        if (!options.length) continue;
+        if (!options.length) return null;
         const current = chosen(item, choice);
         const field = document.createElement('div');
         field.className = 'le-field le-card-setting';
@@ -252,7 +270,28 @@ export const renderChoice = ({ item, list, save, notify = () => {}, hint: said =
             select.addEventListener('change', () => store(choice, select.value));
             field.append(select);
         }
-        wrap.append(field);
+
+        return field;
+    };
+    const doc = item.ownerDocument ?? document;
+    for (const choice of choices) {
+        /*
+         * Offered from another page not read yet (a package's extras, from the menu, when its panel opens the moment it
+         * is added): drawn once that page is read, so the groups the owner deleted there are never offered meanwhile.
+         */
+        if (waitsOnPage(choice, doc)) {
+            const holder = document.createElement('div');
+            holder.className = 'le-card-setting le-card-setting--reading';
+            wrap.append(holder);
+            void pagesForChoices(doc).then(() => {
+                const field = fieldFor(choice);
+                if (field) holder.replaceWith(field);
+                else holder.remove();
+            });
+            continue;
+        }
+        const field = fieldFor(choice);
+        if (field) wrap.append(field);
     }
     if (!wrap.children.length) return null;
 

@@ -80,4 +80,10 @@ describe('a shop is a shop on every page', () => {
         const { form } = draw({ config: { products: [], lists: { packs: { shown: here() }, dishes: { shown: '/edit/menu/' }, 'dishes-2': { shown: '/edit/menu/' } } } });
         await vi.waitFor(() => expect(form.querySelector('.le-shop-card-goes-in').textContent).toBe('It goes in “Rice meals” on The menu.'));
     });
+
+    it('goes on the menu even when the owner’s products so far are mostly packages', async () => {
+        const packs = [1, 2, 3].map((n) => ({ id: `p${n}`, name: `Pack ${n}`, shown: here(), inAList: true }));
+        const { form } = draw({ config: { products: packs, lists: { packs: { shown: here() }, dishes: { shown: '/edit/menu/' }, 'dishes-2': { shown: '/edit/menu/' } } } });
+        await vi.waitFor(() => expect(form.querySelector('.le-shop-card-goes-in').textContent).toBe('It goes in “Rice meals” on The menu.'));
+    });
 });

@@ -5831,7 +5831,8 @@ const bootLiveEdit = () => {
                     // a shop whose collections are kinds (a kitchen's packages): one choice per kind, the product saying it
                     if (collection?.dataset.kitCollection === 'kinds') {
                         const kinds = kindCollectionsIn(collection);
-                        if (kinds.length) return kinds.map((one) => ({ key: one.key, label: one.title, ...full }));
+                        // a collection of kinds (a kitchen's packages): offered only when chosen, never by itself
+                        if (kinds.length) return kinds.map((one) => ({ key: one.key, label: one.title, kinds: true, ...full }));
                     }
 
                     // a copy of products set up on another page (a kitchen's home page packages, drawn from Packages)
