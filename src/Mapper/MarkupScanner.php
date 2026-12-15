@@ -538,8 +538,13 @@ class MarkupScanner
             }
         }
 
-        foreach ($xpath->query('//*[@data-edit]') as $node) {
-            $value = $node->getAttribute('data-edit');
+        /*
+         * And a shop's product part, whose words are its record's while editing (data-kit-record-edit, marked by the
+         * host before a list's copies are made): a copy of a dish is filled with its own saved words, as publishing
+         * fills it from data-edit (owner, 14 Dec 2026, Ann's Kitchen: an added dish showed the dish it was copied from).
+         */
+        foreach ($xpath->query('//*[@data-edit] | //*[@data-kit-record-edit]') as $node) {
+            $value = $node->getAttribute('data-edit') ?: $node->getAttribute('data-kit-record-edit');
             if (! str_starts_with($value, 'setting:')) {
                 continue;
             }

@@ -18,10 +18,11 @@ use ShipFast\LiveEdit\Mapper\MarkupScanner;
  */
 class ACopiedProductIsAProductOfItsOwnTest extends TestCase
 {
-    private function render(string $item, array $order): string
+    private function render(string $item, array $order, array $words = []): string
     {
         return (new MarkupScanner)->applyOverrides('<div data-edit-list="prints">'.$item.'</div>', [
             'prints' => json_encode($order),
+            ...$words,
         ]);
     }
 
@@ -87,5 +88,24 @@ class ACopiedProductIsAProductOfItsOwnTest extends TestCase
         );
 
         $this->assertSame(2, substr_count($out, 'data-kit-record="arc"'));
+    }
+
+    public function test_a_copy_of_a_marked_card_shows_its_own_saved_words(): void
+    {
+        // Ann's Kitchen (14 Dec 2026): a dish added from the Shop tab is saved under the copy's keys, and showed the
+        // name of the dish it was copied from while editing
+        $out = $this->render(
+            '<article data-edit-item="t1" data-kit-product="jollof-rice">'
+            .'<h3 data-kit-name data-kit-record="jollof-rice" data-kit-record-edit="setting:menu.t1.name">Jollof Rice</h3>'
+            .'<p data-kit-price data-kit-record="jollof-rice" data-kit-record-edit="setting:menu.t1.price">₦14,000</p>'
+            .'<button data-kit-action="commerce.add-to-bag" data-kit-product="jollof-rice">Add</button></article>',
+            ['t1', 'n1_t1'],
+            ['menu.t1.name@n1_t1' => 'Coconut Rice', 'menu.t1.price@n1_t1' => '₦15,000'],
+        );
+
+        $this->assertMatchesRegularExpression('/data-kit-record="jollof-rice"[^>]*>Jollof Rice</', $out, 'the original dish took the copy\'s name');
+        $this->assertMatchesRegularExpression('/data-kit-record="jollof-rice--n1_t1"[^>]*>Coconut Rice</', $out, 'the copy shows the name it was copied with');
+        $this->assertStringContainsString('>₦15,000<', $out);
+        $this->assertStringContainsString('>₦14,000<', $out);
     }
 }

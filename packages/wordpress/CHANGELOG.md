@@ -1,5 +1,12 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.97 (15 Dec 2026)
+
+- A product card the owner copied (a dish added from the Shop tab, or a card's + Add) is its own product while editing:
+  pressing it opens its own form, its name and price are saved as its own, and Delete product deletes only the copy.
+  Before, the copy opened the product it was copied from, so deleting it deleted the original too.
+- A copied card shows the name and price it was saved with while editing, not the original's.
+
 ## 0.23.88 (13 Dec 2026)
 
 - One Post settings panel on every blog: Status (Published, Draft, or Scheduled with a day and time), the Date readers
