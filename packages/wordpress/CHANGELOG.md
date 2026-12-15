@@ -1,5 +1,11 @@
 # ShipFast Live Edit for WordPress
 
+## 0.24.5 (15 Dec 2026)
+
+- The Shop tab's How customers pay says, in the host's own words where it gives them (`setUpSays`, `setUpOpen`,
+  `readySays`), where online payments are set up and where the money goes once they are. Go Live sends every owner to
+  one place: Get paid, on the shop's Orders page.
+
 ## 0.24.4 (15 Dec 2026)
 
 - A new collection is a new one: it has only the name typed. Its other words start empty, shown as "Click to add
