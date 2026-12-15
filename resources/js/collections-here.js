@@ -1,3 +1,5 @@
+import { choiceKey, choicesOf, optionsFor } from './choice.js';
+
 /*
  * A shop's collections drawn on its page (data-kit-collection), as the Shop tab's Collections and Ask AI both read them
  * (shopCollectionsOnThePage, chat-page.js pageCollectionsOf): which of them the owner adds and deletes, and where each
@@ -30,4 +32,37 @@ export const collectionPlaceOf = (node) => {
     const kind = node?.dataset?.kitCollection;
 
     return kind === 'group' ? 'Groups of extras' : kind === 'kinds' ? 'Kinds' : 'Collections';
+};
+
+/*
+ * What a new collection starts with (owner, 15 Dec 2026: "a new group has no business with copying any old group, a new
+ * group is a new group"): drawn like the one it is copied from, with nothing the owner put on that one. Its name is the
+ * one typed; its other words start empty (ready to type on the page; a button or link keeps its label); it holds no products; its settings start fresh,
+ * each at its first choice and a number (most portions on a plate) at its highest. The saves, as [key, value].
+ */
+const keyOf = (node) => {
+    const value = node?.getAttribute('data-edit') ?? node?.getAttribute('data-kit-record-edit') ?? '';
+
+    return value.startsWith('setting:') ? value.slice('setting:'.length) : '';
+};
+export const freshCollection = (copy, { title, headingKey = '', listKey = '' }, doc = document) => {
+    const writes = [];
+    if (headingKey) writes.push([headingKey, title]);
+    const products = listKey ? [...copy.querySelectorAll('[data-edit-list]')].find((list) => list.dataset.editList === listKey) : null;
+    if (listKey) writes.push([listKey, '[]']);
+    const words = [...copy.querySelectorAll('[data-edit], [data-kit-record-edit]')].filter((node) => !products?.contains(node) && !node.closest('a, button')).map(keyOf);
+    for (const key of new Set(words)) if (key && key !== headingKey) writes.push([key, '']);
+    const part = copy.matches('[data-edit-choices][data-edit-choice]') ? copy : copy.querySelector('[data-edit-choices][data-edit-choice]:not([data-edit-item])');
+    const ruleKey = choiceKey(part);
+    if (ruleKey) {
+        const fresh = Object.fromEntries(choicesOf(part).map((choice) => {
+            const options = optionsFor(choice, doc).map((one) => String(one.value));
+            const numbers = options.length > 0 && options.every((value) => /^\d+$/.test(value));
+
+            return [choice.attr, numbers ? String(Math.max(...options.map(Number))) : (options[0] ?? '')];
+        }).filter(([, value]) => value !== ''));
+        if (Object.keys(fresh).length) writes.push([ruleKey, JSON.stringify(fresh)]);
+    }
+
+    return writes;
 };

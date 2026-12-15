@@ -43,7 +43,7 @@ import { LEAVE_QUESTION, guardLeaving } from './unsaved.js';
 import { insertionNear, sectionName, sectionUnder, shownSectionLists, shownSections } from './section-inserter.js';
 import { DETAIL_MODE, addressBeside, copiedItemSettings, copiedStyles, copyPageForCard, deletablePage, deletePage, detailAddress, detailFactTargets, keyMap, linksTo, linksWarning, showOnlyTheDetail } from './card-page.js';
 import { renderChoice, choiceKey as choiceKeyOf, choicesOf as choicesOfList, optionsFor as optionsForChoice, pagesForChoices } from './choice.js';
-import { collectionItemOf, collectionPlaceOf } from './collections-here.js';
+import { collectionItemOf, collectionPlaceOf, freshCollection } from './collections-here.js';
 import { COL, COLUMNS, SKU_TAKEN, choosableCollections, collectionsCell, collectionsOfCell, collectionsSaid, gridRows, keepSizesInStep, keptRead, priceAsWritten, productsPlan, readProduct, readShownProduct, rowCells, sharedSkus, shownColumns, stockOfSize, watchedBy, stillHolds } from './products.js';
 import { SALE_HEADS, SALE_KINDS, STOCK_HEAD, amountOf, dayOf, endSaid, flashSalePlan, priceStyleOf, saleFor, writePrice, keepRowInStep, keptProduct, ownPriceOf, ownPricesAmong, readSale, saleLabel, saleLineOf, saleAsked, saleRow, sizeKey, sizesSummary, stockFor, stockPlan, todayIs, withWrites } from './sale.js';
 import { TYPES as FORM_TYPES, changeForm, definitionOf as formDefinitionOf, seedForm } from './forms.js';
@@ -5967,7 +5967,7 @@ const bootLiveEdit = () => {
 
             return true;
         };
-        /* A new collection: the last one the owner can add to, copied with its heading set and no product in it. */
+        /* A new collection: drawn like the last one the owner can add to, with only its name in it (below). */
         const newAGroupCollection = async (title, { chat = false, place = '' } = {}) => {
             // where it shows, as the owner chose it ("Show it on"): the last one there is copied
             const addable = shopCollectionsOnThePage().filter((one) => one.removable);
@@ -5995,9 +5995,11 @@ const bootLiveEdit = () => {
             const id = copyId(from.section.dataset.editItem, from.section.parentElement?.dataset.editListKind === 'sections');
             const copy = copyOfItem(from.section, id);
             const theCopy = shopCollectionsOnThePage(Object.assign(document.createElement('div'), { innerHTML: `<main>${copy.outerHTML}</main>` }))[0];
-            await storeTheCopysContent(from.section, id);
-            if (theCopy?.headingKey) await saveSetting(theCopy.headingKey, title, `Collection “${title}”: its name`);
-            if (theCopy?.key) await saveSetting(theCopy.key, '[]', `Collection “${title}”: no products yet`);
+            // only its name: no words, products, settings or look of the one it is drawn from (collections-here.js)
+            const said = { [theCopy?.headingKey]: 'its name', [theCopy?.key]: 'no products yet' };
+            for (const [key, value] of freshCollection(copy, { title, headingKey: theCopy?.headingKey ?? '', listKey: theCopy?.key ?? '' })) {
+                await patiently(() => saveSetting(key, value, `Collection “${title}”: ${said[key] ?? (value === '' ? 'its words, to type' : 'how customers choose from it')}`));
+            }
             const sections = from.section.parentElement;
             const ids = [...sections.children].filter((child) => child.dataset.editItem).map((child) => child.dataset.editItem);
             ids.splice(ids.indexOf(from.section.dataset.editItem) + 1, 0, id);
@@ -7135,7 +7137,15 @@ const bootLiveEdit = () => {
                 }
             }
             // The card's category when its words do not show it (choice.js): chosen from the filter's own options.
-            const choicePicker = !sections && item ? renderChoice({ item, list, save: saveSetting, notify }) : null;
+            // or a part's own settings when the card is one (a group of extras: how customers choose from it), said as the part says
+            const partHint = item?.getAttribute('data-kit-part-hint') || undefined;
+            const choicePicker = !sections && item ? renderChoice({ item, list, save: saveSetting, notify, hint: partHint }) : null;
+            if (choicePicker && item.hasAttribute('data-kit-part-title')) {
+                const heading = document.createElement('div');
+                heading.className = 'le-section-heading';
+                heading.textContent = item.getAttribute('data-kit-part-title');
+                block.append(heading);
+            }
             if (choicePicker) block.append(choicePicker);
             /*
              * A list drawn from the owner's own API (connected-list.js; owner, 14 Nov 2026: pricing "can be gotten from

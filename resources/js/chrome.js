@@ -2211,6 +2211,11 @@ body.editing [data-edit-href]:not([data-edit]):hover,
 body.editing img[data-edit-img]:hover,
 body.editing [data-edit-bg]:hover,
 body.editing [data-edit]:focus-visible { outline-color: rgba(17, 24, 39, .4); }
+/* A collection's words left empty (a new collection starts with only its name) are still there to press and type,
+   while editing only: a visitor sees nothing. */
+body.editing [data-kit-collection] [data-edit]:empty:not(img)::before {
+  content: 'Click to add words'; opacity: .45; font-style: italic;
+}
 /* A sentence whose original has changed since it was translated.
  *
  * Marked where it sits, because a count cannot be acted on: told that six

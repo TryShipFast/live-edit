@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { collectionItemOf, collectionPlaceOf } from '../../resources/js/collections-here.js';
+import { collectionItemOf, collectionPlaceOf, freshCollection } from '../../resources/js/collections-here.js';
 import { choicesOf, optionsFor } from '../../resources/js/choice.js';
 
 /*
@@ -48,5 +48,23 @@ describe('a group of extras is a collection', () => {
         // on a page with no groups, the design's own
         document.querySelectorAll('[data-extras]').forEach((g) => g.remove());
         expect(optionsFor(choice, document)).toEqual([{ value: 'sides', label: 'Sides' }]);
+    });
+
+    it('starts a new group with only its name: no words, products or rule of the one it is drawn from', () => {
+        document.body.innerHTML = '<main></main>';
+        const copy = document.createElement('div');
+        copy.innerHTML = `<section id="drinks--n2_g4" data-edit-item="n2_g4" data-extras="drinks" data-kit-collection="group"
+            data-extras-need="required" data-extras-most="2" data-edit-choice="setting:tpl:g.n2_g4.part"
+            data-edit-choices='[{"attr":"data-extras-need","label":"Must","options":[{"value":"optional","label":"Optional"},{"value":"required","label":"Required"}]},{"attr":"data-extras-most","label":"Most","options":[{"value":"1","label":"1"},{"value":"5","label":"5"},{"value":"10","label":"10"}]}]'>
+            <h3 data-edit="setting:tpl:g.n2_g4.heading">Drinks</h3><p data-edit="setting:tpl:g.n2_g4.text-2">Also sold on their own.</p>
+            <a href="#plate" data-edit="setting:tpl:g.n2_g4.link">Build your plate</a>
+            <ul data-edit-list="tpl:g.n2_g4.portions"><li data-edit-item="t1"><span data-edit="setting:tpl:g.n2_g4.t1.name">Water</span></li></ul></section>`;
+        const writes = Object.fromEntries(freshCollection(copy.firstElementChild, { title: 'Soups', headingKey: 'tpl:g.n2_g4.heading', listKey: 'tpl:g.n2_g4.portions' }));
+        expect(writes).toEqual({
+            'tpl:g.n2_g4.heading': 'Soups',
+            'tpl:g.n2_g4.portions': '[]',
+            'tpl:g.n2_g4.text-2': '',
+            'tpl:g.n2_g4.part': JSON.stringify({ 'data-extras-need': 'optional', 'data-extras-most': '10' }),
+        });
     });
 });
