@@ -1,5 +1,18 @@
 # ShipFast Live Edit for WordPress
 
+## 0.25.4 (15 Dec 2026)
+
+- A product never becomes a package unless its collection was chosen (owner: "the fact that a prdct redirects to
+  packages after save and become a package is the one to be completely eradicated"). The Shop tab's Add a product goes
+  only to a plain collection (a menu course), never to a collection of kinds (Meal packages, Promos), from any page
+  and whatever the shop holds; with none to go to, it says so and adds nothing. Only a package collection's own
+  + Add a product adds a package.
+- The page a new product goes to is the one holding most of the shop's groups (the menu), not the one with most
+  products: an owner whose products had gone to Packages kept sending new ones there.
+- A package's extras are only the groups left on the menu (owner: "they have been deleted before"; "i will add extras
+  myself not preselected for me"). Its panel waits for the menu to be read instead of offering the design's four
+  groups meanwhile, and offers none when every group was deleted. None is ticked on a new package.
+
 ## 0.25.3 (15 Dec 2026)
 
 - The Shop tab's examples are in the shop's own currency (owner, on Ann's Kitchen: "“Lagos, 1 to 2 days” ₦3,000 ...

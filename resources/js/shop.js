@@ -1635,16 +1635,31 @@ export const renderShopPanel = ({
         const mainPath = (() => {
             const counted = new Map();
             const count = (at) => { if (at) counted.set(pathOf(at), (counted.get(pathOf(at)) ?? 0) + 1); };
-            for (const one of designed) if (one?.inAList !== false) count(one?.shown);
-            // a shop emptied of its products (Start with an empty shop): the page that holds most of its collections,
-            // from the design cards the host keeps for them (Ann's Kitchen's menu, not the Packages page it is on)
-            if (!counted.size) for (const one of Object.values(config?.lists ?? {})) count(one?.shown);
+            /*
+             * The page that holds most of the shop's groups of products, from the design cards the host keeps for each
+             * (Ann's Kitchen's menu: eight lists, against one on Packages). Not its products: an owner whose new products
+             * had gone to Packages had more there than on the menu, so every next one went to Packages too (owner, 15 Dec
+             * 2026: "still went and reload to packages and became a package").
+             */
+            for (const one of Object.values(config?.lists ?? {})) count(one?.shown);
+            // a host that keeps no design cards: the page that shows most of the products
+            if (!counted.size) for (const one of designed) if (one?.inAList !== false) count(one?.shown);
             return [...counted.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
         })();
-        const firstOnTheMenu = () => groups.find((one) => !one.full && pathOf(one.where ?? win.location.href) === mainPath) ?? groups.find((one) => !one.full);
+        /*
+         * Never a package unless its collection was chosen (owner, 15 Dec 2026: "the fact that a prdct redirects to
+         * packages after save and become a package is the one to be completely eradicated"): a collection of kinds (a
+         * kitchen's Meal packages, Promos) is never where a product goes by itself, from any page, whatever the shop
+         * holds. Only its own + Add a product puts one there (form.chooseGroup).
+         */
+        const plain = (one) => !one.full && !one.kinds;
+        const firstOnTheMenu = () => groups.find((one) => plain(one) && pathOf(one.where ?? win.location.href) === mainPath) ?? groups.find(plain);
         const sayWhere = () => {
             const one = groups.find((g) => g.key === group.value);
-            goesIn.textContent = one ? `It goes in \u201c${one.label}\u201d${one.page ? ` on ${one.page}` : ''}.` : '';
+            goesIn.textContent = one ? `It goes in \u201c${one.label}\u201d${one.page ? ` on ${one.page}` : ''}.`
+                : groups.length ? 'Your menu has no collection to add it to. Add one under Collections on your menu page first, then add the product.' : '';
+            goesIn.classList.toggle('le-hint--warn', !one && groups.length > 0);
+            if (everywhere) form.querySelector('.le-shop-new-go')?.toggleAttribute('disabled', !one);
         };
         form.chooseGroup = (key) => {
             picked = key && groups.some((one) => one.key === key && !one.full) ? key : null;
@@ -1679,7 +1694,7 @@ export const renderShopPanel = ({
             if (everywhere) form.chooseGroup(picked);
             form.querySelector('.le-shop-groups-full')?.remove();
             form.querySelector('.le-shop-no-groups')?.remove();
-            go.disabled = !roomy;
+            go.disabled = !roomy || (everywhere && !group.value);
             if (!every.length) form.insertBefore(el('p', 'le-hint le-hint--warn le-shop-no-groups', 'Your shop has no collection to add a product to. Make one under Collections first.'), go);
             else if (!roomy) form.insertBefore(el('p', 'le-hint le-hint--warn le-shop-groups-full', 'Every collection is full. Delete a product from one first, then add yours.'), go);
         };
@@ -1727,7 +1742,8 @@ export const renderShopPanel = ({
 
                 return;
             }
-            const chosen = groups.find((one) => one.key === group.value) ?? roomy ?? groups[0];
+            // where the form says it goes and nowhere else: with nothing said, nothing is added (never a package by default)
+            const chosen = groups.find((one) => one.key === group.value) ?? (everywhere ? null : roomy ?? groups[0]);
             if (!chosen) return notify('Choose the collection it goes in.');
             go.disabled = true;
             go.textContent = 'Adding…';
