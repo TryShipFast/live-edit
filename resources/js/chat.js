@@ -320,6 +320,16 @@ export function createChat({ shadow, request, showSaved, openPhoto, openPublish,
                 item.append(el('b', '', `${change.label}: `), document.createTextNode(`${said}, on every page`));
             } else if (change.type === 'sale') {
                 item.append(el('b', '', `${change.label}: `), document.createTextNode(saleSaid(change)));
+            } else if (change.type === 'collection_here_add') {
+                item.append(el('b', '', `${change.label}: `), document.createTextNode('a new collection, empty for now'));
+            } else if (change.type === 'collection_rename') {
+                item.append(el('b', '', `${change.label}: `), document.createTextNode(`renamed \u201C${change.name}\u201D`));
+            } else if (change.type === 'collection_delete') {
+                item.append(el('b', '', `${change.label}: `), document.createTextNode('collection deleted'));
+            } else if (change.type === 'collection_move') {
+                item.append(el('b', '', `${change.label}: `), document.createTextNode(`moved to ${change.to}`));
+            } else if (change.type === 'product_add' && change.collection) {
+                item.append(el('b', '', `${change.label}: `), document.createTextNode(`added to ${change.collection} at ${change.price}`));
             } else if (change.type === 'collection_add') {
                 const count = change.products?.length ?? 0;
                 item.append(el('b', '', `${change.label}: `), document.createTextNode(`a new collection, ${count ? `${count} product${count === 1 ? '' : 's'} in it` : 'empty for now'}`));

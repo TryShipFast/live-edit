@@ -1819,6 +1819,13 @@ const bootLiveEdit = () => {
             // a shop of cards with no page each (Ann's Kitchen's dishes): Add a product adds a card (shop.js addCardForm)
             addCard: (spec) => addACard(spec),
             cardGroups: () => groupsOfCards(),
+            // a shop's collections drawn on its page (data-kit-collection): listed, renamed, deleted, made and filled
+            groupCollections: () => shopCollectionsOnThePage(),
+            groupCollectionActions: {
+                rename: (collection, title) => renameAGroupCollection(collection, title),
+                remove: (collection) => deleteAGroupCollection(collection).catch((error) => notify(error.message)),
+                create: (title) => newAGroupCollection(title),
+            },
             importProducts: window.liveEditPages?.catalogue ? openImport : null,
             undoImport: window.liveEditPages?.catalogue && (() => { try { return sessionStorage.getItem(UNDO_KEY); } catch { return null; } })() ? undoImport : null,
             // Add a product and Remove (the owner's own products), written as Import products writes them.
@@ -5803,17 +5810,122 @@ const bootLiveEdit = () => {
             return [...document.querySelectorAll('main [data-edit-list]')]
                 .filter((list) => list.dataset.editListKind !== 'sections' && !list.closest('[data-kit-computed]')
                     // or a group of cards emptied (Start with an empty shop, every card deleted): the host knows its design card
-                    && ([...list.children].some(soldWhereItStands) || Boolean(window.liveEditShop?.lists?.[list.dataset.editList])))
+                    && ([...list.children].some(soldWhereItStands) || Boolean(designedCardOf(list))))
                 .map((list) => {
                     // full: as many as it holds (data-edit-list-max), so the form offers a group with room (phone walk,
                     // 11 Dec 2026: Stillwater's first group was full, and Add this product was refused)
                     const most = parseInt(list.dataset.editListMax ?? '', 10);
                     const has = [...list.children].filter((child) => child.dataset.editItem).length;
 
-                    return { key: list.dataset.editList, label: (list.dataset.editListLabel || list.closest('[data-edit-section-label]')?.dataset.editSectionLabel || 'Products').trim(),
+                    // a collection's list is called what its heading says now (renamed in the Shop tab or on the page)
+                    const collection = list.closest('[data-kit-collection]');
+                    const said = collection ? (headingOfCollection(collection, list)?.textContent ?? '').replace(/\s+/g, ' ').trim() : '';
+
+                    return { key: list.dataset.editList, label: (said || list.dataset.editListLabel || list.closest('[data-edit-section-label]')?.dataset.editSectionLabel || 'Products').trim(),
                         ...(Number.isFinite(most) && most > 0 && has >= most ? { full: most } : {}) };
                 })
                 .filter((one) => !seen.has(one.key) && seen.add(one.key));
+        };
+        /*
+         * A shop's collections drawn on a page (owner, 15 Dec 2026: "Both we have said this times without numbers.
+         * Let's standardize our shops like shopify and co would"; "Every shop will definitely start from scratch"). The
+         * template declares each group that holds products, `data-kit-collection` ("course": the owner adds and deletes
+         * them, a new one copied from the last; "group": kept as drawn, renamed and filled). It is a collection with
+         * no product in it too, so a shop started empty has its collections, and the owner fills them.
+         */
+        // the design's card of a group of products, for a list in a section the owner copied too (`<list>@<copy>`)
+        const designedCardOf = (list) => {
+            const lists = window.liveEditShop?.lists ?? {};
+            const key = list?.dataset?.editList ?? '';
+
+            return lists[key] ?? lists[key.split('@')[0]] ?? null;
+        };
+        const headingOfCollection = (node, list = null) => [...node.querySelectorAll('h1, h2, h3')].find((h) => !list?.contains(h) && !h.closest('[data-edit-item] [data-edit-item]')) ?? null;
+        const productListIn = (node) => [...node.querySelectorAll('[data-edit-list]')].find((list) => list.dataset.editListKind !== 'sections'
+            && ([...list.children].some((child) => child.matches?.('[data-kit-product]') || child.querySelector?.('[data-kit-product]')) || Boolean(designedCardOf(list))))
+            ?? null;
+        const shopCollectionsOnThePage = (root = document) => [...root.querySelectorAll('main [data-kit-collection]')].map((node) => {
+            const list = productListIn(node);
+            const heading = headingOfCollection(node, list);
+            const words = heading?.matches('[data-edit], [data-kit-record-edit]') ? heading : heading?.querySelector('[data-edit]');
+            const item = node.closest('[data-edit-item]');
+            const section = node.dataset.kitCollection === 'course' && item?.parentElement?.dataset.editListKind === 'sections'
+                && [...item.querySelectorAll('[data-kit-collection]')].every((one) => one === node) ? item : null;
+            const products = list ? [...list.children].filter((child) => child.dataset?.editItem).map((child) => {
+                const card = child.matches('[data-kit-product]') ? child : child.querySelector('[data-kit-product]');
+
+                return card ? { id: card.getAttribute('data-kit-product'), name: (card.querySelector('[data-kit-name]')?.textContent ?? '').replace(/\s+/g, ' ').trim(), item: child.dataset.editItem } : null;
+            }).filter(Boolean) : [];
+
+            return {
+                node, list, section, heading, products,
+                kind: node.dataset.kitCollection === 'course' ? 'course' : 'group',
+                key: list?.dataset.editList ?? '',
+                title: (heading?.textContent ?? list?.dataset.editListLabel ?? '').replace(/\s+/g, ' ').trim() || 'Collection',
+                headingKey: keyIn(words),
+                removable: Boolean(section),
+            };
+        }).filter((one) => one.list);
+        const backToTheShop = (message) => {
+            sessionStorage.setItem('tb_editing', '1');
+            try { sessionStorage.setItem('le-open-tab', 'Shop'); } catch { /* a convenience */ }
+            reloadWithToast(message);
+        };
+        // each also done by Ask AI (chat: true), which draws the page again itself once its answer is shown
+        const renameAGroupCollection = async (collection, title, { chat = false } = {}) => {
+            if (!collection.headingKey) throw new Error('This collection is renamed on the page: click its heading and type its new name.');
+            await saveSetting(collection.headingKey, title, `Collection renamed: “${collection.title}” is now “${title}”`);
+            if (!chat) backToTheShop(`“${title}” saved ✓`);
+        };
+        const deleteAGroupCollection = async (collection, { chat = false } = {}) => {
+            if (!collection.removable) throw new Error(`“${collection.title}” is part of this design: rename it or fill it instead.`);
+            const many = collection.products.length;
+            if (!await askTo({ title: `Delete the “${collection.title}” collection?`, subtitle: many ? `Its ${many} ${many === 1 ? 'product goes' : 'products go'} from the page too. Undo brings it back.` : 'Undo brings it back.', yes: 'Delete collection', no: 'Keep it' })) return false;
+            const sections = collection.section.parentElement;
+            const ids = [...sections.children].filter((child) => child.dataset.editItem).map((child) => child.dataset.editItem).filter((id) => id !== collection.section.dataset.editItem);
+            await saveListOrder(sections, ids, `Collection deleted: “${collection.title}”`);
+            if (!chat) backToTheShop(`“${collection.title}” is deleted.`);
+
+            return true;
+        };
+        /* A new collection: the last one the owner can add to, copied with its heading set and no product in it. */
+        const newAGroupCollection = async (title, { chat = false } = {}) => {
+            const from = shopCollectionsOnThePage().filter((one) => one.removable).pop();
+            if (!from) throw new Error('This design keeps its collections as they are: rename them and fill them instead.');
+            const { copyOfItem } = await import('./content.js');
+            const id = copyId(from.section.dataset.editItem, true);
+            const copy = copyOfItem(from.section, id);
+            const theCopy = shopCollectionsOnThePage(Object.assign(document.createElement('div'), { innerHTML: `<main>${copy.outerHTML}</main>` }))[0];
+            await storeTheCopysContent(from.section, id);
+            if (theCopy?.headingKey) await saveSetting(theCopy.headingKey, title, `Collection “${title}”: its name`);
+            if (theCopy?.key) await saveSetting(theCopy.key, '[]', `Collection “${title}”: no products yet`);
+            const sections = from.section.parentElement;
+            const ids = [...sections.children].filter((child) => child.dataset.editItem).map((child) => child.dataset.editItem);
+            ids.splice(ids.indexOf(from.section.dataset.editItem) + 1, 0, id);
+            await saveListOrder(sections, ids, `Collection added: “${title}”`);
+            if (!chat) backToTheShop(`“${title}” added ✓ Add its products from + Add a product.`);
+        };
+        /*
+         * A product moved to another collection: made there as the owner's own card, with its name, price, line and its
+         * whole record (photos, options, description), then taken out of the one it was in. A menu lists a dish once.
+         */
+        const moveToACollection = async (productId, toKey) => {
+            const collections = shopCollectionsOnThePage();
+            const to = collections.find((one) => one.key === toKey);
+            const from = collections.find((one) => one.products.some((product) => product.id === productId));
+            if (!to || !from) throw new Error('That collection is not on this page any more. Reload the page and try again.');
+            if (to === from) return;
+            const card = from.products.find((product) => product.id === productId);
+            const item = from.list.querySelector(`:scope > [data-edit-item="${CSS.escape(card.item)}"]`);
+            const said = (selector) => (item?.querySelector(selector)?.textContent ?? '').replace(/\s+/g, ' ').trim();
+            const answer = await productRecords().catch(() => null);
+            const record = (answer?.products ?? []).find((one) => one.id === productId)?.record ?? null;
+            const made = await addACard({ name: record?.name || card.name || said('[data-kit-name]'), price: record?.price || said('[data-kit-price]'), group: to.key });
+            if (record && made?.product) await saveSetting(`shop.product:${made.product}`, JSON.stringify(record), `Product “${record.name ?? card.name}”: moved to “${to.title}”`);
+            const left = [...from.list.children].filter((child) => child.dataset.editItem).map((child) => child.dataset.editItem).filter((id) => id !== card.item);
+            await saveListOrder(from.list, left, `“${card.name}” moved from “${from.title}” to “${to.title}”`);
+
+            return { to: to.title };
         };
         /*
          * Where a part's words are saved: its data-edit, or, on a product the form edits, the place the host kept for it
@@ -5931,7 +6043,7 @@ const bootLiveEdit = () => {
             const list = [...document.querySelectorAll('main [data-edit-list]')].find((one) => one.dataset.editList === group);
             const items = list ? [...list.children].filter((child) => child.dataset.editItem) : [];
             const source = items.find(soldWhereItStands);
-            const designedCard = list ? window.liveEditShop?.lists?.[list.dataset.editList] : null;
+            const designedCard = list ? designedCardOf(list) : null;
             if (!source && !designedCard?.name) throw new Error('That group is not on this page any more. Reload the page and try again.');
             const most = parseInt(list.dataset.editListMax ?? '', 10);
             if (Number.isFinite(most) && most > 0 && items.length >= most) throw new Error(`This group holds ${most} at most. Choose another group, or delete one first.`);
@@ -5942,11 +6054,18 @@ const bootLiveEdit = () => {
              */
             if (!source) {
                 const id = copyId(designedCard.item);
-                await patiently(() => saveSetting(`${designedCard.name}@${id}`, name, `Product “${name}”: Added to “${groupLabel}” at ${price}`));
-                if (designedCard.price) await patiently(() => saveSetting(`${designedCard.price}@${id}`, price, `Price of “${name}”: ${price}`));
+                // in a section the owner copied (a new collection), its card's words are keyed with the section's copy too
+                const { derivedKey } = await import('./content.js');
+                const within = String(list.dataset.editList).split('@').slice(1);
+                const keyed = (key) => [...within, id].reduce((one, part) => derivedKey(one, part), key);
+                // under the card's own copy key (how the editor draws a product's words, data-kit-record-edit) and, in a
+                // copied section, the key publishing reads too (its data-edit, with the section's copy in it)
+                const keysOf = (key) => [...new Set([`${key}@${id}`, keyed(key)])];
+                for (const key of keysOf(designedCard.name)) await patiently(() => saveSetting(key, name, `Product “${name}”: Added to “${groupLabel}” at ${price}`));
+                if (designedCard.price) for (const key of keysOf(designedCard.price)) await patiently(() => saveSetting(key, price, `Price of “${name}”: ${price}`));
                 await saveListOrder(list, [...items.map((child) => child.dataset.editItem), id], `${groupLabel}: Added “${name}”`);
 
-                return;
+                return { id, product: designedCard.product ? `${designedCard.product}--${id}` : null };
             }
             const { copyOfItem } = await import('./content.js');
             const id = copyId(source.dataset.editItem);
@@ -5973,6 +6092,10 @@ const bootLiveEdit = () => {
             await patiently(() => saveSetting(priceKey, price, `Price of “${name}”: ${price}`));
             if (lineKey && line) await patiently(() => saveSetting(lineKey, line, `About “${name}”: ${line}`));
             await saveListOrder(list, [...items.map((child) => child.dataset.editItem), id], `${groupLabel}: Added “${name}”`);
+            // the copy's product, as the host names it: the design's product it was copied from, then the copy's id
+            const sourceProduct = (source.matches('[data-kit-product]') ? source : source.querySelector('[data-kit-product]'))?.getAttribute('data-kit-product')?.split('--')[0] ?? null;
+
+            return { id, product: sourceProduct ? `${sourceProduct}--${id}` : null };
         };
 
         /** A list's order saved as its value (and its partner's, for tabs and their panels). */
@@ -9187,6 +9310,43 @@ const bootLiveEdit = () => {
                 limits: answer.limits,
                 photoBase: answer.photoBase ?? '',
             });
+            /*
+             * Its collection, where the page draws its collections (data-kit-collection): chosen like Shopify's product
+             * organisation, and moved with its record (moveToACollection).
+             */
+            const inCollections = shopCollectionsOnThePage();
+            const its = inCollections.find((one) => one.products.some((one2) => one2.id === productId));
+            if (its && inCollections.length > 1) {
+                const box = el('div', 'le-field le-product-collection');
+                const label = el('label', 'le-label', 'Collection');
+                const choice = el('select', 'le-input le-product-collection-choice');
+                choice.id = 'le-product-collection';
+                label.htmlFor = choice.id;
+                for (const one of inCollections) {
+                    const option = el('option', null, one.title);
+                    option.value = one.key;
+                    choice.append(option);
+                }
+                choice.value = its.key;
+                const move = el('button', 'le-btn-outline le-product-collection-move', 'Move to this collection');
+                move.type = 'button';
+                move.hidden = true;
+                choice.addEventListener('change', () => { move.hidden = choice.value === its.key; });
+                move.addEventListener('click', async () => {
+                    move.disabled = true;
+                    move.textContent = 'Moving…';
+                    try {
+                        const { to } = await moveToACollection(productId, choice.value);
+                        backToTheShop(`${product.record?.name ?? 'The product'} is in “${to}” now ✓`);
+                    } catch (error) {
+                        notify(error.message);
+                        move.disabled = false;
+                        move.textContent = 'Move to this collection';
+                    }
+                });
+                box.append(label, choice, el('p', 'le-hint', 'The collection customers find it in. Moving it keeps its photos, options and price.'), move);
+                holder.prepend(box);
+            }
         };
         /*
          * An own product's name and price, as its record now says them, in the shop's own list too: the Shop tab reads
@@ -12470,6 +12630,39 @@ const bootLiveEdit = () => {
                     try { keys = await writeTheSale(slots, plan.writes); } catch (error) { return { ok: false, error: error.message || 'The sale could not be saved.' }; }
                     savedTogether(keys, 'Flash sale');
                     keepSale(null);
+
+                    return { ok: true, reload: true };
+                }
+                /*
+                 * A shop's collections drawn on its page (data-kit-collection: a kitchen's courses and its groups of
+                 * extras) by chat or voice, done as the Shop tab's Collections does it (owner, 15 Dec 2026: "Let's
+                 * standardize our shops like shopify and co would"): made, renamed, deleted, a product added to one or
+                 * moved to another.
+                 */
+                if (['collection_here_add', 'collection_rename', 'collection_delete', 'collection_move'].includes(action.type)
+                    || (action.type === 'product_add' && action.collection_key)) {
+                    const collections = shopCollectionsOnThePage();
+                    const named = (key) => collections.find((one) => one.key === key) ?? null;
+                    try {
+                        if (action.type === 'collection_here_add') {
+                            if (collections.some((one) => one.title.toLowerCase() === String(action.name).trim().toLowerCase())) return { ok: false, error: `You already have a collection called ${action.name}.` };
+                            await newAGroupCollection(String(action.name).trim(), { chat: true });
+                        } else if (action.type === 'collection_rename') {
+                            const collection = named(action.collection_key);
+                            if (!collection) return { ok: false, error: 'That collection is not on this page any more.' };
+                            await renameAGroupCollection(collection, String(action.name).trim(), { chat: true });
+                        } else if (action.type === 'collection_delete') {
+                            const collection = named(action.collection_key);
+                            if (!collection) return { ok: false, error: 'That collection is not on this page any more.' };
+                            if (!await deleteAGroupCollection(collection, { chat: true })) return { ok: false, error: `${collection.title} is kept.`, final: true };
+                        } else if (action.type === 'collection_move') {
+                            await moveToACollection(action.product, action.collection_key);
+                        } else {
+                            await addACard({ name: action.name, price: action.price, group: action.collection_key });
+                        }
+                    } catch (error) {
+                        return { ok: false, error: error.message || 'That could not be changed.' };
+                    }
 
                     return { ok: true, reload: true };
                 }

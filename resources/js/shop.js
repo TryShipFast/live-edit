@@ -172,7 +172,10 @@ export const renderShopPanel = ({
     categories = [], newCategory = null, renameCategory = null, deleteCategory = null, startEmpty = null, deleteListed = null, categoryProducts = null, importProducts = null, undoImport = null,
     catalogue = null, upload = null, taken = [], flashSale = null, ask = null, products = null, knownSkus = async () => [],
     attachFile = null, productAdded = null, openProduct = null, addCard = null, cardGroups = () => [],
+    groupCollections = () => [], groupCollectionActions = null,
 }) => {
+    // the Add a product form, opened from a collection with that collection chosen (set where the form is drawn)
+    let openAddCard = null;
     const el = (tag, className, text) => {
         const node = doc.createElement(tag);
         if (className) node.className = className;
@@ -457,6 +460,14 @@ export const renderShopPanel = ({
             });
             part.append(add, ...(form ? [form] : []));
             if (form) {
+                openAddCard = (key) => {
+                    form.hidden = false;
+                    add.setAttribute('aria-expanded', 'true');
+                    const choice = form.querySelector('select.le-shop-card-group');
+                    if (choice && key && [...choice.options].some((option) => option.value === key && !option.disabled)) choice.value = key;
+                    form.scrollIntoView?.({ block: 'center' });
+                    form.querySelector('input')?.focus();
+                };
                 let asked = false;
                 try {
                     asked = (doc.defaultView ?? window).sessionStorage.getItem(ADD_CARD_OPEN) === '1';
@@ -580,6 +591,119 @@ export const renderShopPanel = ({
         const add = button('le-btn-outline le-wide le-new-category-btn', '+ New collection');
         add.addEventListener('click', () => newCategory(null));
         groups.append(rows, add);
+        parts.push(groups);
+    }
+
+    /*
+     * Collections drawn on a page (data-kit-collection: a menu's courses and its groups of extras), listed as a shop's
+     * collections are, with nothing in them too (owner, 15 Dec 2026: "Let's standardize our shops like shopify and co
+     * would"; "Every shop will definitely start from scratch"). Each says how many products it has and which; a pencil
+     * renames it (its heading); a bin deletes one the owner can add to (a course); + Add a product fills it.
+     */
+    const onThePage = groupCollectionActions && !groups ? groupCollections() : [];
+    if (onThePage.length) {
+        groups = section('Collections', 'How your products are grouped for customers, like the courses of a menu. Add products to a collection, rename it, or make a new one.', 'categories');
+        const rows = el('ul', 'le-shop-list le-shop-categories le-shop-collections-here');
+        for (const collection of onThePage) {
+            const li = el('li', 'le-shop-row le-shop-category le-category-card');
+            li.dataset.collection = collection.key;
+            const head = el('div', 'le-category-head');
+            const titled = el('div', 'le-category-title');
+            const count = collection.products.length;
+            titled.append(el('span', 'le-shop-name', collection.title),
+                el('span', 'le-hint le-shop-count', count ? `${count} ${count === 1 ? 'product' : 'products'}: ${collection.products.map((one) => one.name).filter(Boolean).slice(0, 4).join(', ')}${count > 4 ? ', …' : ''}` : 'No products yet'));
+            const icons = el('span', 'le-category-icons');
+            head.append(titled, icons);
+            li.append(head);
+            if (collection.headingKey) {
+                const rename = iconButton('le-category-rename', 'pencil', `Rename ${collection.title}`);
+                rename.addEventListener('click', () => {
+                    const input = el('input', 'le-input le-category-name');
+                    input.value = collection.title;
+                    input.maxLength = 120;
+                    input.setAttribute('aria-label', `New name for ${collection.title}`);
+                    const keep = button('le-btn le-category-rename-save', 'Save');
+                    const cancel = button('le-link-btn', 'Cancel');
+                    const before = [...head.childNodes];
+                    cancel.addEventListener('click', () => head.replaceChildren(...before));
+                    keep.addEventListener('click', async () => {
+                        const title = input.value.trim();
+                        if (!title) { notify('Give the collection a name.'); input.focus(); return; }
+                        if (title === collection.title) { head.replaceChildren(...before); return; }
+                        keep.disabled = true;
+                        keep.textContent = 'Saving…';
+                        try {
+                            await groupCollectionActions.rename(collection, title);
+                        } catch (error) {
+                            notify(error?.message || 'The collection name could not be saved.');
+                            keep.disabled = false;
+                            keep.textContent = 'Save';
+                        }
+                    });
+                    input.addEventListener('keydown', (event) => { if (event.key === 'Enter') keep.click(); if (event.key === 'Escape') cancel.click(); });
+                    const row = el('span', 'le-shop-actions');
+                    row.append(keep, cancel);
+                    head.replaceChildren(input, row);
+                    input.focus();
+                    input.select();
+                });
+                icons.append(rename);
+            }
+            if (collection.removable) {
+                const remove = iconButton('le-icon-btn--danger le-category-delete', 'bin', `Delete ${collection.title}`);
+                remove.addEventListener('click', () => groupCollectionActions.remove(collection));
+                icons.append(remove);
+            }
+            const actions = el('span', 'le-shop-actions le-category-actions');
+            if (openAddCard) {
+                const fill = button('le-link-btn le-collection-add', '+ Add a product', `Add a product to ${collection.title}`);
+                fill.addEventListener('click', () => openAddCard(collection.key));
+                actions.append(fill);
+            }
+            const show = button('le-link-btn le-category-open', 'Show on the page', `Show ${collection.title} on the page`);
+            show.addEventListener('click', () => collection.node?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }));
+            actions.append(show);
+            li.append(actions);
+            rows.append(li);
+        }
+        groups.append(rows);
+        if (onThePage.some((one) => one.removable)) {
+            const add = button('le-btn-outline le-wide le-new-category-btn', '+ New collection');
+            const form = el('form', 'le-shop-new-collection');
+            form.hidden = true;
+            const name = el('input', 'le-input');
+            name.id = 'le-shop-new-collection-name';
+            name.type = 'text';
+            name.maxLength = 120;
+            name.placeholder = 'For example: Desserts';
+            const label = el('label', 'le-label', 'Collection name');
+            label.htmlFor = name.id;
+            const go = el('button', 'le-btn le-shop-new-collection-go', 'Add collection');
+            go.type = 'submit';
+            form.append(label, name, go);
+            add.setAttribute('aria-expanded', 'false');
+            add.addEventListener('click', () => {
+                form.hidden = !form.hidden;
+                add.setAttribute('aria-expanded', String(!form.hidden));
+                if (!form.hidden) name.focus();
+            });
+            form.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                const title = name.value.trim();
+                if (!title) { notify('Give the collection a name.'); name.focus(); return; }
+                if (onThePage.some((one) => one.title.toLowerCase() === title.toLowerCase())) { notify(`You already have a collection called “${title}”.`); name.focus(); return; }
+                go.disabled = true;
+                go.textContent = 'Adding…';
+                try {
+                    await groupCollectionActions.create(title);
+                } catch (error) {
+                    notify(error?.message || 'The collection could not be added.');
+                    go.disabled = false;
+                    go.textContent = 'Add collection';
+                }
+            });
+            groups.append(add, form);
+        }
         parts.push(groups);
     }
 
@@ -1290,7 +1414,7 @@ export const renderShopPanel = ({
         if (kinds.length) form.append(labelled(kind, 'What are you adding?', 'It is listed with the others of its kind, with a page of its own like theirs.'));
         form.append(labelled(name, 'Product name'), labelled(price, 'Price', `With its figure, as customers read it: ${example(15000)}.`),
             labelled(line, 'A line about it (optional)', 'What customers read under its name.'));
-        if (groups.length > 1) form.append(labelled(group, 'Show it in', 'The group on this page it is listed in.'));
+        if (groups.length > 1) form.append(labelled(group, 'Collection', 'The collection it is listed in. Change it later in the product\u2019s form.'));
         const go = el('button', 'le-btn le-shop-new-go', 'Add this product');
         go.type = 'submit';
         // every group full: said before the owner types, not after they press Add

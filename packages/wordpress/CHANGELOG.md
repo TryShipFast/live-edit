@@ -1,5 +1,16 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.99 (15 Dec 2026)
+
+- A shop's collections drawn on one page (a menu's courses and groups of extras) are collections in the Shop tab: each
+  with its products, renamed with the pencil, deleted with the bin where the design allows, filled with + Add a product,
+  and + New collection adds an empty one.
+- They work from a clean shop: after Start with an empty shop every collection is still there, and a product added to
+  any of them, a new one included, shows its own name and price.
+- A product's form says its collection and moves it to another.
+- Ask AI and voice do the same: "add Chin chin to Small chops at ₦2,000", "make a Desserts collection", "rename Grills
+  to Barbecue", "move the suya to Desserts", "delete Desserts".
+
 ## 0.23.98 (15 Dec 2026)
 
 - A part can keep settings of its own (a menu's group of extras: Optional or Required, the most portions on one plate):

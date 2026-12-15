@@ -446,10 +446,20 @@ class MarkupScanner
                     $container->removeChild($child);
                 }
             }
-            if ($items === []) {
+            /*
+             * A list emptied by its order keeps the card it was drawn with, out of sight (data-le-kept-item, for this
+             * pass only): a section copied from it (a shop's new collection, copied from a course emptied by Start with
+             * an empty shop) still has a card to draw the owner's first product from (owner, 15 Dec 2026: "Every shop
+             * will definitely start from scratch").
+             */
+            $kept = null;
+            if ($items === [] && $container->getAttribute('data-le-kept-item') !== '') {
+                $kept = $this->keptItem($container);
+            }
+            if ($items === [] && $kept === null) {
                 continue;
             }
-            $first = reset($items);
+            $first = $kept ?? reset($items);
             $prototypes = [];
             foreach ($container->getElementsByTagName('template') as $prototype) {
                 if (! $prototype instanceof DOMElement) {
@@ -503,6 +513,16 @@ class MarkupScanner
                     $container->appendChild($clone);
                 }
             }
+            $drawnHere = false;
+            foreach ($container->childNodes as $child) {
+                if ($child instanceof DOMElement && $child->hasAttribute('data-edit-item')) {
+                    $drawnHere = true;
+                    break;
+                }
+            }
+            if (! $drawnHere && $first instanceof DOMElement && $first->ownerDocument !== null) {
+                $container->setAttribute('data-le-kept-item', (string) $first->ownerDocument->saveHTML($first));
+            }
             /*
              * A shop's product list drawn from a collection's ticks (data-kit-ticked): the ticks decide which products
              * it shows, the saved order only their order. A product added after the order was saved (its card "p-<id>",
@@ -532,9 +552,10 @@ class MarkupScanner
             }
             }
         }
-        foreach ($xpath->query('//*[@'.$processedListAttribute.']') ?: [] as $container) {
+        foreach ($xpath->query('//*[@'.$processedListAttribute.'] | //*[@data-le-kept-item]') ?: [] as $container) {
             if ($container instanceof DOMElement) {
                 $container->removeAttribute($processedListAttribute);
+                $container->removeAttribute('data-le-kept-item');
             }
         }
 
@@ -1176,6 +1197,24 @@ class MarkupScanner
      * @param  array<string, DOMElement>  $items
      * @param  array<int, mixed>  $order
      */
+    /** The card a list emptied by its order was drawn with (data-le-kept-item), as an element of this document. */
+    private function keptItem(DOMElement $container): ?DOMElement
+    {
+        $doc = $container->ownerDocument;
+        if ($doc === null) {
+            return null;
+        }
+        $holder = new \DOMDocument;
+        libxml_use_internal_errors(true);
+        $holder->loadHTML('<?xml encoding="UTF-8"><body>'.$container->getAttribute('data-le-kept-item').'</body>', LIBXML_NOWARNING | LIBXML_NOERROR | LIBXML_HTML_NODEFDTD);
+        libxml_clear_errors();
+        $body = $holder->getElementsByTagName('body')->item(0);
+        $item = $body?->firstElementChild;
+        $imported = $item instanceof DOMElement ? $doc->importNode($item, true) : null;
+
+        return $imported instanceof DOMElement ? $imported : null;
+    }
+
     protected function itemAddedFrom(array $items, array $order, int $position): ?DOMElement
     {
         $nearest = null;

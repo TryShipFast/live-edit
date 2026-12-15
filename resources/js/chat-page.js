@@ -525,6 +525,8 @@ export function pageForTheChat(root = document) {
         charts: chartsOf(root),
         // a part's own settings (a kitchen's group of extras: required or optional, how many on a plate), as its panel sets them
         part_settings: partSettingsOf(doc, root),
+        // the shop's collections drawn on this page (a kitchen's courses and groups of extras), as the Shop tab lists them
+        page_collections: pageCollectionsOf(root),
         // the videos from YouTube or Vimeo and the maps to an address, each as its panel shows it (embeds.js)
         videos: videosOf(root),
         maps: mapsOf(root),
@@ -578,6 +580,31 @@ export function pageForTheChat(root = document) {
  * most portions on one plate), as the panel under their heading sets them: the part's key, its name (its heading's
  * words), and each setting with its options and the one chosen, in the owner's words.
  */
+/*
+ * A shop's collections drawn on the page (data-kit-collection), as the Shop tab's Collections lists them (live-edit.js
+ * shopCollectionsOnThePage): its name, its products, and whether the owner can delete it (a course they can add and
+ * delete, alone in its section; a group of extras is kept as drawn).
+ */
+export const pageCollectionsOf = (root) => [...root.querySelectorAll('[data-kit-collection]')].map((node) => {
+    const list = [...node.querySelectorAll('[data-edit-list]')].find((one) => one.dataset.editListKind !== 'sections');
+    if (!list) return null;
+    const heading = [...node.querySelectorAll('h1, h2, h3')].find((h) => !list.contains(h)) ?? null;
+    const item = node.closest('[data-edit-item]');
+    const products = [...list.children].filter((child) => child.dataset?.editItem).map((child) => {
+        const card = child.matches('[data-kit-product]') ? child : child.querySelector('[data-kit-product]');
+
+        return card ? { id: cut(card.getAttribute('data-kit-product'), 200), name: cut((card.querySelector('[data-kit-name]')?.textContent ?? '').replace(/\s+/g, ' ').trim(), 200) } : null;
+    }).filter(Boolean).slice(0, 60);
+
+    return {
+        key: cut(list.dataset.editList, 200),
+        name: cut((heading?.textContent ?? list.dataset.editListLabel ?? '').replace(/\s+/g, ' ').trim() || 'Collection', 120),
+        products,
+        can_delete: node.dataset.kitCollection === 'course' && item?.parentElement?.dataset.editListKind === 'sections'
+            && [...item.querySelectorAll('[data-kit-collection]')].every((one) => one === node),
+    };
+}).filter(Boolean).slice(0, 30);
+
 export const partSettingsOf = (doc, root) => [...root.querySelectorAll('[data-edit-choices][data-edit-choice]:not([data-edit-item]):not([data-chart]):not([data-search])')]
     .filter((part) => !part.closest('#live-edit-ui') && choiceKey(part))
     .slice(0, 20)
