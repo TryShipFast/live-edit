@@ -246,7 +246,8 @@ export const renderShopPanel = ({
     const designed = config?.products ?? [];
     const own = catalogue?.items ?? [];
     const drawn = new Map((catalogue?.drawn ?? []).map((d) => [d.id, d.href]));
-    if (designed.length || own.length || catalogue || importProducts) {
+    // a shop of cards emptied has no products and still its groups to add the first to (TheShopTheyRun `lists`)
+    if (designed.length || own.length || catalogue || importProducts || Object.keys(config?.lists ?? {}).length) {
         const total = designed.length + own.length;
         const part = section(`Your products (${total})`, openProduct
             ? 'What your shop sells. The pencil opens a product: its photos, name, price, options and collections, in one place. The bin deletes it.'
@@ -341,7 +342,7 @@ export const renderShopPanel = ({
             });
             add.setAttribute('aria-expanded', 'false');
             part.append(add, form);
-        } else if (addCard && designed.length) {
+        } else if (addCard && (designed.length || Object.keys(config?.lists ?? {}).length)) {
             /*
              * A shop whose products are cards with no page of their own (Ann's Kitchen's dishes): a product added is a
              * card like the others, in the group the owner picks (owner, 10 Dec 2026: a novice could only add one by
@@ -393,6 +394,8 @@ export const renderShopPanel = ({
             const counted = new Map();
             // only where a card can be added like the others: one in a list (a clinic's lone gift voucher is in none)
             for (const one of designed) if (one.shown && one.inAList !== false) counted.set(one.shown, (counted.get(one.shown) ?? 0) + 1);
+            // a shop emptied of its cards: the page its groups are on (TheShopTheyRun `lists`), where the first is added
+            if (!counted.size) for (const one of Object.values(config?.lists ?? {})) if (one?.shown) counted.set(one.shown, (counted.get(one.shown) ?? 0) + 1);
             const where = [...counted.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
             const here = (() => { try { return !where || new URL(where, win.location.href).pathname === win.location.pathname; } catch { return true; } })();
             const groups = here ? cardGroups() : [];
@@ -453,9 +456,10 @@ export const renderShopPanel = ({
         }
         // The design's sample products are there so the shop is not empty; an owner selling their own starts from none
         // (owner, 9 Dec 2026: "sample product are just for templates", "starting afresh ... from ground up")
-        // only where something can go: a shop whose products are all cards on shared pages (Quillstack's courses, Ann's
-        // Kitchen's dishes) deletes them where they are (novice walk, 10 Dec 2026)
-        if (startEmpty && total > 0 && (own.length || categories.length || designed.some((product) => product.href))) {
+        // only where something can go
+        // and a shop of cards in lists (Ann's Kitchen's dishes): every card comes out of its list (owner, 15 Dec 2026: "no
+        // way to start from empty like the wig template")
+        if (startEmpty && total > 0 && (own.length || categories.length || designed.some((product) => product.href || product.places?.length || product.copy))) {
             const empty = button('le-link-btn le-danger le-shop-start-empty', 'Start with an empty shop');
             empty.addEventListener('click', () => startEmpty());
             part.append(empty, el('p', 'le-hint', 'Deletes every product and collection in one go, the samples too, so you can add your own.'));

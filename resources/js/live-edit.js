@@ -5789,7 +5789,8 @@ const bootLiveEdit = () => {
 
             return [...document.querySelectorAll('main [data-edit-list]')]
                 .filter((list) => list.dataset.editListKind !== 'sections' && !list.closest('[data-kit-computed]')
-                    && [...list.children].some(soldWhereItStands))
+                    // or a group of cards emptied (Start with an empty shop, every card deleted): the host knows its design card
+                    && ([...list.children].some(soldWhereItStands) || Boolean(window.liveEditShop?.lists?.[list.dataset.editList])))
                 .map((list) => {
                     // full: as many as it holds (data-edit-list-max), so the form offers a group with room (phone walk,
                     // 11 Dec 2026: Stillwater's first group was full, and Add this product was refused)
@@ -5917,9 +5918,23 @@ const bootLiveEdit = () => {
             const list = [...document.querySelectorAll('main [data-edit-list]')].find((one) => one.dataset.editList === group);
             const items = list ? [...list.children].filter((child) => child.dataset.editItem) : [];
             const source = items.find(soldWhereItStands);
-            if (!source) throw new Error('That group is not on this page any more. Reload the page and try again.');
+            const designedCard = list ? window.liveEditShop?.lists?.[list.dataset.editList] : null;
+            if (!source && !designedCard?.name) throw new Error('That group is not on this page any more. Reload the page and try again.');
             const most = parseInt(list.dataset.editListMax ?? '', 10);
             if (Number.isFinite(most) && most > 0 && items.length >= most) throw new Error(`This group holds ${most} at most. Choose another group, or delete one first.`);
+            const groupLabel = (list.dataset.editListLabel || list.closest('[data-edit-section-label]')?.dataset.editSectionLabel || 'your shop').trim();
+            /*
+             * A group with no card left to copy (the shop emptied): the new product is made from the design's own card of
+             * that group, named and priced under its own keys (TheShopTheyRun `lists`), as a copy of a card on the page is.
+             */
+            if (!source) {
+                const id = copyId(designedCard.item);
+                await patiently(() => saveSetting(`${designedCard.name}@${id}`, name, `Product “${name}”: Added to “${groupLabel}” at ${price}`));
+                if (designedCard.price) await patiently(() => saveSetting(`${designedCard.price}@${id}`, price, `Price of “${name}”: ${price}`));
+                await saveListOrder(list, [...items.map((child) => child.dataset.editItem), id], `${groupLabel}: Added “${name}”`);
+
+                return;
+            }
             const { copyOfItem } = await import('./content.js');
             const id = copyId(source.dataset.editItem);
             const copy = copyOfItem(source, id);
@@ -5940,7 +5955,6 @@ const bootLiveEdit = () => {
              * Said in words in Changes and the Publish review, which read "Text Walk test item", "Text ₦5,000" and
              * "Text A list of 8 items" from any other page (novice walk, 10 Dec 2026): the product and where it went.
              */
-            const groupLabel = (list.dataset.editListLabel || list.closest('[data-edit-section-label]')?.dataset.editSectionLabel || 'your shop').trim();
             await storeTheCopysContent(source, id);
             await patiently(() => saveSetting(nameKey, name, `Product “${name}”: Added to “${groupLabel}” at ${price}`));
             await patiently(() => saveSetting(priceKey, price, `Price of “${name}”: ${price}`));
@@ -8781,16 +8795,36 @@ const bootLiveEdit = () => {
                 return (builder?.pages ?? []).find((one) => one.id === record?.page || (at && pathOf(one.href ?? '') === at)) ?? null;
             };
             const designed = listed.filter((product) => !own.some((one) => one.id === product.id));
-            const going = designed.map((product) => ({ product, page: pageOf(product) })).filter((one) => one.page);
-            const staying = designed.filter((product) => !going.some((one) => one.product.id === product.id));
+            // a product sold by its card has no page of its own: the page that lists it (a menu) is never deleted with it
+            const isACard = (product) => Boolean(product.places?.length || product.copy);
+            const going = designed.filter((product) => !isACard(product)).map((product) => ({ product, page: pageOf(product) })).filter((one) => one.page);
+            /*
+             * A product sold by its card (Ann's Kitchen's dishes, its packages on two pages) and a copy of one: out of
+             * every list it is an item of (TheShopTheyRun `places`, a copy's own `list` and `item`), one save a list.
+             */
+            const cards = designed.filter((product) => product.places?.length || (product.copy && product.list && product.item));
+            const staying = designed.filter((product) => !going.some((one) => one.product.id === product.id) && !cards.includes(product));
             const collections = categories.filter((category) => category !== main && !String(main?.id ?? '').startsWith(`${category.id}/`));
 
-            return { builder, main, own, going, staying, collections };
+            return { builder, main, own, going, cards, staying, collections };
         };
         const startWithAnEmptyShop = async (plan) => {
-            const { builder, main, own, going, collections } = plan;
+            const { builder, main, own, going, cards = [], collections } = plan;
             const keys = [];
             const saveOnce = async (key, value, what) => { await saveSetting(key, value, what); keys.push(key); };
+            // the cards out of their lists: each list saved once, without any of them
+            const lists = window.liveEditShop?.lists ?? {};
+            const out = new Map();
+            for (const product of cards) {
+                for (const { list, item } of product.places ?? (product.copy ? [{ list: product.list, item: product.item }] : [])) {
+                    if (!out.has(list)) out.set(list, new Set());
+                    out.get(list).add(item);
+                }
+            }
+            for (const [list, items] of out) {
+                const order = lists[list]?.order ?? cards.find((product) => product.copy && product.list === list)?.order ?? [];
+                await saveOnce(list, JSON.stringify(order.filter((id) => !items.has(id))), 'every product taken out of your shop');
+            }
             if (own.length && builder.catalogue?.key) {
                 await saveOnce(builder.catalogue.key, '[]', 'your products removed from your shop');
                 builder.catalogue.items.splice(0);
@@ -8836,7 +8870,7 @@ const bootLiveEdit = () => {
         const askToStartWithAnEmptyShop = async () => {
             let plan;
             try { plan = await anEmptyShop(); } catch (error) { notify(error?.message || 'Your shop could not be read.'); return; }
-            const count = plan.going.length + plan.own.length;
+            const count = plan.going.length + plan.own.length + plan.cards.length;
             // nothing it could delete: every product a card on a page shared with others (Ann's Kitchen's dishes on
             // its menu, novice walk, 10 Dec 2026), said instead of a dialog that changed nothing
             if (!count && !plan.collections.length) {
@@ -8846,7 +8880,9 @@ const bootLiveEdit = () => {
             }
             const shows = el('div', 'le-collection-delete');
             const many = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
-            shows.append(el('p', null, [count ? many(count, 'product') : '', plan.collections.length ? many(plan.collections.length, 'collection') : ''].filter(Boolean).join(' and ') + ' go, with their pages.'));
+            shows.append(el('p', null, [count ? many(count, 'product') : '', plan.collections.length ? many(plan.collections.length, 'collection') : ''].filter(Boolean).join(' and ') + (plan.going.length || plan.collections.length ? ' go, with their pages.' : ' go from your pages.')));
+            // a shop of cards keeps its groups (Ann's Kitchen's Rice meals, Soups and swallow), each empty, ready for its own
+            if (plan.cards.length && !plan.going.length) shows.append(el('p', 'le-hint', 'Your pages and their groups stay, empty, ready for your own. Add a product puts one in the group you choose.'));
             if (plan.main) shows.append(el('p', 'le-hint', `Your shop page (“${plan.main.title}”) stays, empty, ready for your own.`));
             if (plan.staying.length) {
                 shows.append(el('p', 'le-hint', `${plan.staying.map((product) => product.name).join(', ')} ${plan.staying.length === 1 ? 'stays: it is' : 'stay: they are'} sold on a page shared with other things. Delete ${plan.staying.length === 1 ? 'it' : 'them'} there if you do not sell ${plan.staying.length === 1 ? 'it' : 'them'}.`));
