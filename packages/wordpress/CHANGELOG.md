@@ -1,5 +1,16 @@
 # ShipFast Live Edit for WordPress
 
+## 0.25.0 (15 Dec 2026)
+
+- + Add starts a new item empty; Duplicate copies (owner, on Aurelia's rooms and offers: "Duplicate copies, Add starts
+  empty"). A card's panel now offers both: + Add puts an empty card beside it (and the list's own + Add one at the
+  end), Duplicate an exact copy. The empty card keeps the design's look and the words every card says alike ("From, a
+  night", "View room"); everything that is the card's own (its name, facts, line, price, photo, the lines inside it and
+  its settings) starts empty, and its panel opens ready to type ("Your new room starts empty"). A gallery's + Add a photo
+  and a dropdown's + Add a choice are as before. Ask AI's "add" is the empty one, "duplicate" the copy.
+- While editing, an empty part of a card says "Click to add words", and an empty photo is a plain tile, never a broken
+  picture.
+
 ## 0.24.9 (15 Dec 2026)
 
 - A shop is a shop on every page: the Shop tab's + Add a product is the same form wherever the owner is, and offers

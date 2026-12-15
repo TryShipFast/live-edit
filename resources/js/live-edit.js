@@ -6246,6 +6246,69 @@ const bootLiveEdit = () => {
             const settings = choicesOfList(list.closest('[data-edit-choices]') ?? list);
             if (choiceKey && settings.length) await blank(choiceKey, JSON.stringify(Object.fromEntries(settings.map((one) => [one.attr, '']))));
         };
+        /*
+         * + Add starts a new item empty; Duplicate copies (owner, 15 Dec 2026, on Aurelia's rooms and offers: "Duplicate
+         * copies, Add starts empty", after "a new product is a new product"). The item is drawn from the one it is
+         * added beside, as every list item is, so its own words are saved empty under the new item's keys: every word
+         * that differs between the list's items (a room's name, facts, line and price), each picture, each list inside
+         * it down to one empty line, and its settings. Words every item says alike are the design's labels ("From, a
+         * night", "View room") and stay. In a list of one, labels are told by their tag (b, strong, a button, a link
+         * outside a heading). `copy` is the item as it will be drawn (copyOfItem), `source` the item it is drawn from.
+         */
+        const blankTheAddedItem = async (copy, source, list) => {
+            const said = 'A new item, empty to fill in';
+            const WORDS = '[data-edit^="setting:"], [data-kit-record-edit]';
+            const items = [...list.children].filter((child) => child.dataset?.editItem);
+            const inside = listsInCard(copy);
+            const insideSource = listsInCard(source).map((one) => one.list);
+            const plain = (node) => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
+            // the words of a field in an item, outside the lists inside it
+            const wordsOf = (item, field) => plain([...item.querySelectorAll(`[data-field="${CSS.escape(field)}"]`)]
+                .find((one) => ![...item.querySelectorAll('[data-edit-list]')].some((l) => l !== item && l.contains(one) && !l.contains(item))) ?? item.querySelector(`[data-field="${CSS.escape(field)}"]`));
+            const alike = (field) => items.length > 1 && items.every((one) => wordsOf(one, field) === wordsOf(items[0], field));
+            const isLabel = (node) => node.matches('b, strong, dt, label') || /^before\b/i.test(node.getAttribute('data-edit-label') ?? '')
+                || Boolean(node.closest('button, [data-kit-action]'))
+                || Boolean(node.closest('a') && !node.closest('h1, h2, h3, h4, h5, h6'));
+            const nodes = [...(copy.matches(WORDS) ? [copy] : []), ...copy.querySelectorAll(WORDS)]
+                .filter((node) => !node.matches('img, picture, source, select, option, svg')
+                    && !node.closest('[data-kit-computed], [data-sample-note]')
+                    && !inside.some((one) => one.list.contains(node))
+                    && !(node.querySelector(WORDS)));
+            for (const node of nodes) {
+                const key = keyIn(node);
+                if (!key || !plain(node)) continue;
+                const field = node.getAttribute('data-field') ?? '';
+                if (field && items.length > 1 ? alike(field) : isLabel(node)) continue;
+                await patiently(() => saveSetting(key, '', said));
+            }
+            for (const picture of copy.querySelectorAll('img[data-edit-img]')) {
+                const key = (picture.getAttribute('data-edit-img') ?? '').replace(/^setting:/, '');
+                if (!key) continue;
+                await patiently(() => saveSetting(key, '', said));
+                await patiently(() => saveSetting(`${key}Alt`, '', said));
+            }
+            // each list inside it down to its first line, that line's own words empty too (a salon group's first
+            // service: its name, price and time), its labels kept as above, judged among that list's own lines
+            for (const [n, one] of inside.entries()) {
+                const first = one.items[0];
+                if (!first) continue;
+                const theirs = [...(insideSource[n]?.children ?? [])].filter((child) => child.dataset?.editItem);
+                const lineAlike = (field) => theirs.length > 1 && theirs.every((line) => wordsOf(line, field) === wordsOf(theirs[0], field));
+                const parts = [...(first.item.matches(WORDS) ? [first.item] : []), ...first.item.querySelectorAll(WORDS)]
+                    .filter((node) => !node.matches('img, picture, source, select, option, svg') && !node.closest('[data-kit-computed], [data-sample-note]') && !node.querySelector(WORDS));
+                for (const node of parts) {
+                    const key = keyIn(node);
+                    if (!key || !plain(node)) continue;
+                    const field = node.getAttribute('data-field') ?? '';
+                    if (node !== (first.item.matches(WORDS) ? first.item : null) && parts.length > 1 && (field && theirs.length > 1 ? lineAlike(field) : isLabel(node))) continue;
+                    await patiently(() => saveSetting(key, '', said));
+                }
+                await patiently(() => saveSetting(one.key, JSON.stringify([first.id]), said));
+            }
+            const choiceKey = choiceKeyOf(copy);
+            const settings = choicesOfList(list.closest('[data-edit-choices]') ?? list);
+            if (choiceKey && settings.length) await patiently(() => saveSetting(choiceKey, JSON.stringify(Object.fromEntries(settings.map((one) => [one.attr, '']))), said));
+        };
         const addACard = async ({ name, price, line = '', group, kind, collectionName = '' }) => {
             if (kind) {
                 await addAProductWithItsPage({ name, price, line });
@@ -6922,12 +6985,12 @@ const bootLiveEdit = () => {
 
             // With an item chosen, "Duplicate" below does exactly this (a copy right after it),
             // so offering both asked a novice to choose between two names for one thing.
-            if (!sections && !item && !list.hasAttribute('data-kit-container-blocks')) {
+            if (!sections && !list.hasAttribute('data-kit-container-blocks')) {
                 const add = document.createElement('button');
                 add.type = 'button';
                 add.className = 'le-chip-btn';
                 // named as every other list's add is ("+ Add item" stood beside "+ Add another" elsewhere)
-                add.textContent = list.tagName === 'SELECT' ? '+ Add a choice' : galleryOf(list) ? '+ Add a photo' : itemNoun(list) ? `+ Add ${anOrA(itemNoun(list))} ${itemNoun(list)}` : '+ Add another';
+                add.textContent = list.tagName === 'SELECT' ? '+ Add a choice' : photosOnly(list) ? '+ Add a photo' : itemNoun(list) ? `+ Add ${anOrA(itemNoun(list))} ${itemNoun(list)}` : '+ Add another';
                 add.disabled = full && !list.hasAttribute('data-kit-posts');
                 // named, and its action kept on it, so Ask AI (chat.js) runs exactly what a press runs
                 add.dataset.act = 'add';
@@ -6940,7 +7003,25 @@ const bootLiveEdit = () => {
                     // became a copy of another item once the one before it was deleted, and lost its words on reload
                     const made = ids.length ? copyId(ids[at]) : 'n' + Date.now().toString(36);
                     ids.splice(at + 1, 0, made);
-                    if (list.tagName !== 'SELECT') return saveOrder(ids, 'Added \u2713');
+                    if (list.tagName !== 'SELECT') {
+                        // a new one starts empty, ready to type (Duplicate is the copy): never another item's words
+                        const source = ids.length > 1 ? [...list.children].find((child) => child.dataset.editItem === ids[at]) : null;
+                        return (async () => {
+                            if (source && !photosOnly(list)) {
+                                const { copyOfItem } = await import('./content.js');
+                                try { await blankTheAddedItem(copyOfItem(source, made), source, list); } catch (error) { notify(error.message); return false; }
+                            }
+                            const added = await saveOrder(ids, 'Added \u2713');
+                            const fresh = added && [...document.querySelectorAll('[data-edit-list]')].find((one) => one.dataset.editList === list.dataset.editList)
+                                ?.querySelector(`:scope > [data-edit-item="${CSS.escape(made)}"]`);
+                            if (fresh && source && !photosOnly(list)) {
+                                fresh.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                                editItemWords(fresh, { fresh: 'empty' });
+                            }
+
+                            return added;
+                        })();
+                    }
 
                     /*
                      * A dropdown's new choice opens with its words chosen, to be typed over, as Google Forms' Add
@@ -7023,9 +7104,9 @@ const bootLiveEdit = () => {
                     const duplicate = document.createElement('button');
                     duplicate.type = 'button';
                     duplicate.className = 'le-chip-btn';
-                    // An owner adds a review; they do not duplicate one (first-time owner walk, 7 Nov 2026).
-                    duplicate.textContent = sections ? 'Duplicate section'
-                        : itemNoun(list) ? `+ Add ${anOrA(itemNoun(list))} ${itemNoun(list)}` : '+ Add another';
+                    // Duplicate copies; + Add beside it starts one empty (owner, 15 Dec 2026: "Duplicate copies, Add
+                    // starts empty"; it had been one button, a copy, since the first-time owner walk of 7 Nov 2026)
+                    duplicate.textContent = sections ? 'Duplicate section' : 'Duplicate';
                     duplicate.disabled = !sections && full && !list.hasAttribute('data-kit-posts');
                     duplicate.dataset.act = 'duplicate';
                     duplicate.addEventListener('click', duplicate.leRun = async () => {
@@ -7760,6 +7841,9 @@ const bootLiveEdit = () => {
             const list = node?.closest?.('[data-edit-list]:not([data-edit-list-kind="sections"])');
             return list && [...list.children].some((item) => item.dataset.editItem && item.querySelector('img[data-edit-img]')) ? list : null;
         };
+        // a list of photos and nothing else to read (a gallery), not cards that hold a photo among their words (rooms)
+        const photosOnly = (list) => Boolean(galleryOf(list)) && [...list.children].filter((item) => item.dataset?.editItem)
+            .every((item) => ![...item.querySelectorAll('[data-edit^="setting:"], [data-kit-record-edit]')].some((node) => !node.matches('img, picture, source') && (node.textContent ?? '').trim()));
         const editGallery = (list) => {
             current = { kind: 'gallery' };
             lastOpened = list;
@@ -7907,7 +7991,9 @@ const bootLiveEdit = () => {
             drawerFields.replaceChildren();
             const hint = document.createElement('p');
             hint.className = 'le-hint';
-            hint.textContent = fresh
+            hint.textContent = fresh === 'empty'
+                ? `Your new ${noun || 'item'} starts empty. Type its words and add its photo, then Save changes.`
+                : fresh
                 ? `Your new ${noun || 'item'} is a copy of the one before it. Type its own words, then Save changes.`
                 : 'Type its words, then Save changes.';
             drawerFields.append(hint);
@@ -13727,7 +13813,8 @@ const bootLiveEdit = () => {
                     let button = null;
                     if (action.action === 'add') {
                         // "add another" after an item is the item's own add (a copy to change); at the end, the list's
-                        button = buttons.find((b) => b.dataset.act === (item ? 'duplicate' : 'add')) ?? buttons.find((b) => b.dataset.act === 'add');
+                        // a new one, empty, beside the item or at the end; "duplicate" is the copy
+                        button = buttons.find((b) => b.dataset.act === 'add') ?? buttons.find((b) => b.dataset.act === 'duplicate');
                     } else if (action.action === 'duplicate' || action.action === 'remove') {
                         button = buttons.find((b) => b.dataset.act === action.action);
                     } else if (['move_up', 'move_down', 'move_left', 'move_right'].includes(action.action)) {

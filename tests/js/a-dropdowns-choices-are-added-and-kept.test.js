@@ -32,6 +32,8 @@ describe('a dropdown whose choices are a list', () => {
 
     it('mints a list-level add from the item it copies, and opens a new choice ready to type over', () => {
         expect(source).toContain("const made = ids.length ? copyId(ids[at]) : 'n' + Date.now().toString(36);");
-        expect(source).toMatch(/if \(list\.tagName !== 'SELECT'\) return saveOrder\(ids, 'Added \\u2713'\);/);
+        // any other list's new item starts empty (blankTheAddedItem); a dropdown's choice opens ready to type over
+        expect(source).toContain("if (list.tagName !== 'SELECT') {");
+        expect(source).toContain('await blankTheAddedItem(copyOfItem(source, made), source, list)');
     });
 });
