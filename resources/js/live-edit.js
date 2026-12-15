@@ -32,7 +32,7 @@ import { computedOf, computedKind } from './computed.js';
 import { uploadWidget } from './upload.js';
 import { renderSeoPanel } from './seo.js';
 import { productCardsSaid } from './product-cards-said.js';
-import { attachADownload, downloadAttachedWords, mainShopCollection, priceLike, renderShopPanel, withWhatsappNumber } from './shop.js';
+import { attachADownload, downloadAttachedWords, mainShopCollection, priceLike, renderShopPanel, shopPriceSample, withWhatsappNumber } from './shop.js';
 import { productChanged, renderProductForm, renderProductsList } from './product-form.js';
 import { cardOf as productCardOf, cardSettingsChanged, listsOf as listsInCard, renderCardParts } from './card-parts.js';
 import { renderCsvImport, renderNewCollection, renderSearchPanel, renderTableEditor } from './collections-panel.js';
@@ -12425,6 +12425,12 @@ const bootLiveEdit = () => {
             );
             const onTheShopPage = 'Your product cards are on your shop page: open it from your menu, then press Next or Back to see this step there.';
 
+            // examples in the shop's own currency (a CA$ shop is never told "Lagos" and "₦3,000": owner, 15 Dec 2026)
+            const shopSays = (() => {
+                const sample = shopPriceSample(document, window.liveEditShop);
+                const naira = !sample || /₦|NGN/.test(sample);
+                return { place: naira ? 'Lagos' : 'In town', price: (n) => (naira ? `₦${n.toLocaleString('en-NG')}` : priceLike(String(n / 1000), sample)) };
+            })();
             const guides = {
                 'getting-started': [
                     /*
@@ -12467,8 +12473,8 @@ const bootLiveEdit = () => {
                 'shop-setup': [
                     { point: shopPart('How customers pay'), title: 'First, how customers pay', copy: 'The Shop tab lists the ways your checkout takes payment. Customers fill in their details, then choose one of these.' },
                     { point: whatsappField, title: 'Your WhatsApp number', copy: 'Type it with the country code, digits only, then press Save shop details. WhatsApp orders arrive there as a message listing what the customer chose.' },
-                    { point: shopPart('Delivery'), title: 'Your delivery choices', copy: 'Give each delivery choice the name your customers know ("Lagos, 1 to 2 days") and its price ("₦3,000"). The bag reads the figures, so it adds delivery by itself. Tick Customers can pay when it arrives on the choices where you take cash or transfer at the door.' },
-                    { point: productCard, title: 'Make your first product yours', copy: 'Click a product card and change its name, price and photo. A price needs its figure ("₦15,000"): the bag and checkout read it.', elsewhere: onTheShopPage },
+                    { point: shopPart('Delivery'), title: 'Your delivery choices', copy: `Give each delivery choice the name your customers know ("${shopSays.place}, 1 to 2 days") and its price ("${shopSays.price(3000)}"). The bag reads the figures, so it adds delivery by itself. Tick Customers can pay when it arrives on the choices where you take cash or transfer at the door.` },
+                    { point: productCard, title: 'Make your first product yours', copy: `Click a product card and change its name, price and photo. A price needs its figure ("${shopSays.price(15000)}"): the bag and checkout read it.`, elsewhere: onTheShopPage },
                     { point: productCard, title: 'Sizes, colours and the story', copy: 'In the product\'s panel, press Edit all details. Its own page opens over the shop: click a size, colour, photo or word there to change it, then press Done.', elsewhere: onTheShopPage },
                     { point: shopPart('Your products'), title: 'Your products, all at once', copy: 'Edit products opens every product and size in one grid: prices, SKUs, collections, Featured and stock, saved once. Add a product adds one: a name, a price, an SKU if you use them, a photo and its collections.' },
                     { point: shopPart('Collections'), title: 'Your collections', copy: 'Each collection is a page of products. Choose products ticks which products it shows (nothing is deleted). New collection makes one: give it a name and tick its products, and it opens with that name in its heading and menu. Copy starts one like another.' },
