@@ -730,7 +730,11 @@ export const renderShopPanel = ({
             label.htmlFor = name.id;
             const go = el('button', 'le-btn le-shop-new-collection-go', 'Add collection');
             go.type = 'submit';
-            form.append(label, name);
+            // label over its box, spaced as every field of the Shop tab is (owner, 15 Dec 2026: "the label very close to
+            // the textfield")
+            const field = el('div', 'le-field');
+            field.append(label, name);
+            form.append(field);
             /*
              * Where it shows, asked when it is made where the page has more than one place for collections (Ann's
              * Kitchen's menu: the menu itself, and the extras on Build your plate; owner, 15 Dec 2026: "Ask when it is

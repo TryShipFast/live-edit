@@ -1,5 +1,10 @@
 # ShipFast Live Edit for WordPress
 
+## 0.24.8 (15 Dec 2026)
+
+- The Shop tab's New collection form is spaced like its other fields: the name's label over its box (a `.le-field`), and
+  the name, Show it on and Add collection evenly apart.
+
 ## 0.24.7 (15 Dec 2026)
 
 - Every collection deleted is never a dead end: the page keeps the design's first collection of each place out of
