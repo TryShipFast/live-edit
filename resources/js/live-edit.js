@@ -9050,7 +9050,12 @@ const bootLiveEdit = () => {
 
                 return (builder?.pages ?? []).find((one) => one.id === record?.page || (at && pathOf(one.href ?? '') === at)) ?? null;
             };
-            const designed = listed.filter((product) => !own.some((one) => one.id === product.id));
+            /*
+             * Start afresh takes the template's samples only (owner, 15 Dec 2026: "a link to start afresh and that
+             * removes sample data"): a product the owner added (their catalogue, a card they added: `copy`) and a
+             * collection they made stay.
+             */
+            const designed = listed.filter((product) => !own.some((one) => one.id === product.id) && !product.copy);
             // a product sold by its card has no page of its own: the page that lists it (a menu) is never deleted with it
             const isACard = (product) => Boolean(product.places?.length || product.copy);
             const going = designed.filter((product) => !isACard(product)).map((product) => ({ product, page: pageOf(product) })).filter((one) => one.page);
@@ -9058,13 +9063,14 @@ const bootLiveEdit = () => {
              * A product sold by its card (Ann's Kitchen's dishes, its packages on two pages) and a copy of one: out of
              * every list it is an item of (TheShopTheyRun `places`, a copy's own `list` and `item`), one save a list.
              */
-            const cards = designed.filter((product) => product.places?.length || (product.copy && product.list && product.item));
+            const cards = designed.filter((product) => product.places?.length);
             const staying = designed.filter((product) => !going.some((one) => one.product.id === product.id) && !cards.includes(product));
-            const collections = categories.filter((category) => category !== main && !String(main?.id ?? '').startsWith(`${category.id}/`));
+            const collections = categories.filter((category) => !category.made && category !== main && !String(main?.id ?? '').startsWith(`${category.id}/`));
+            const sampleIds = new Set(designed.map((product) => String(product.id)));
 
-            return { builder, main, own, going, cards, staying, collections };
+            return { builder, main, own: [], going, cards, staying, collections, sampleIds };
         };
-        const startWithAnEmptyShop = async (plan) => {
+        const startWithAnEmptyShop = async (plan, { chat = false } = {}) => {
             const { builder, main, own, going, cards = [], collections } = plan;
             const keys = [];
             const saveOnce = async (key, value, what) => { await saveSetting(key, value, what); keys.push(key); };
@@ -9072,13 +9078,13 @@ const bootLiveEdit = () => {
             const lists = window.liveEditShop?.lists ?? {};
             const out = new Map();
             for (const product of cards) {
-                for (const { list, item } of product.places ?? (product.copy ? [{ list: product.list, item: product.item }] : [])) {
+                for (const { list, item } of product.places ?? []) {
                     if (!out.has(list)) out.set(list, new Set());
                     out.get(list).add(item);
                 }
             }
             for (const [list, items] of out) {
-                const order = lists[list]?.order ?? cards.find((product) => product.copy && product.list === list)?.order ?? [];
+                const order = lists[list]?.order ?? [];
                 await saveOnce(list, JSON.stringify(order.filter((id) => !items.has(id))), 'every product taken out of your shop');
             }
             if (own.length && builder.catalogue?.key) {
@@ -9103,13 +9109,16 @@ const bootLiveEdit = () => {
                 for (const id of gone) await saveOnce(`structure:page:${id}`, '', 'a page deleted with the shop');
                 builder.made = made;
             }
-            for (const category of [main].filter((one) => one?.productsKey && Array.isArray(one.has) && one.has.length)) {
-                await saveOnce(category.productsKey, '[]', `products in ${category.title}`);
-                category.has.splice(0);
+            const theirs = (ids) => ids.filter((id) => !plan.sampleIds?.has(String(id)));
+            for (const category of [main].filter((one) => one?.productsKey && Array.isArray(one.has) && theirs(one.has).length !== one.has.length)) {
+                const kept = theirs(category.has);
+                await saveOnce(category.productsKey, JSON.stringify(kept), `products in ${category.title}`);
+                category.has.splice(0, category.has.length, ...kept);
             }
-            if (builder.featured?.key && Array.isArray(builder.featured.has) && builder.featured.has.length) {
-                await saveOnce(builder.featured.key, '[]', 'products on your home page');
-                builder.featured.has = [];
+            if (builder.featured?.key && Array.isArray(builder.featured.has) && theirs(builder.featured.has).length !== builder.featured.has.length) {
+                const kept = theirs(builder.featured.has);
+                await saveOnce(builder.featured.key, JSON.stringify(kept), 'products on your home page');
+                builder.featured.has = kept;
             }
             const slugs = { ...(builder.pageSlugs ?? {}) };
             const before = Object.keys(slugs).length;
@@ -9118,25 +9127,27 @@ const bootLiveEdit = () => {
                 await saveOnce(builder.pageSlugsKey, Object.keys(slugs).length ? JSON.stringify(slugs) : '', 'collection addresses');
                 builder.pageSlugs = slugs;
             }
-            savedTogether([...new Set(keys)], 'Empty shop');
+            savedTogether([...new Set(keys)], 'Start afresh');
+            // by chat, the chat draws the page again once its answer is shown
+            if (chat) return;
             sessionStorage.setItem('tb_editing', '1');
             try { sessionStorage.setItem('le-open-tab', 'Shop'); } catch { /* a convenience */ }
-            reloadWithToast('Your shop is empty, ready for your own products. Press + Add a product to add the first.');
+            reloadWithToast('The samples are gone, ready for your own products. Press + Add a product to add the first.');
         };
-        const askToStartWithAnEmptyShop = async () => {
+        const askToStartWithAnEmptyShop = async ({ chat = false } = {}) => {
             let plan;
-            try { plan = await anEmptyShop(); } catch (error) { notify(error?.message || 'Your shop could not be read.'); return; }
+            try { plan = await anEmptyShop(); } catch (error) { notify(error?.message || 'Your shop could not be read.'); return false; }
             const count = plan.going.length + plan.own.length + plan.cards.length;
             // nothing it could delete: every product a card on a page shared with others (Ann's Kitchen's dishes on
             // its menu, novice walk, 10 Dec 2026), said instead of a dialog that changed nothing
             if (!count && !plan.collections.length) {
-                notify('Your products are cards on your pages, not pages of their own. Press a product’s pencil to open its page, then delete its card there.');
+                notify(plan.staying.length ? 'Your products are cards on your pages, not pages of their own. Press a product’s pencil to open its page, then delete its card there.' : 'There are no samples left: everything in your shop is yours.');
 
-                return;
+                return false;
             }
             const shows = el('div', 'le-collection-delete');
             const many = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
-            shows.append(el('p', null, [count ? many(count, 'product') : '', plan.collections.length ? many(plan.collections.length, 'collection') : ''].filter(Boolean).join(' and ') + (plan.going.length || plan.collections.length ? ' go, with their pages.' : ' go from your pages.')));
+            shows.append(el('p', null, [count ? many(count, 'sample product') : '', plan.collections.length ? many(plan.collections.length, 'sample collection') : ''].filter(Boolean).join(' and ') + (plan.going.length || plan.collections.length ? ' go, with their pages.' : ' go from your pages.') + ' Anything you added stays.'));
             // a shop of cards keeps its groups (Ann's Kitchen's Rice meals, Soups and swallow), each empty, ready for its own
             if (plan.cards.length && !plan.going.length) shows.append(el('p', 'le-hint', 'Your pages and their groups stay, empty, ready for your own. Add a product puts one in the group you choose.'));
             if (plan.main) shows.append(el('p', 'le-hint', `Your shop page (“${plan.main.title}”) stays, empty, ready for your own.`));
@@ -9144,16 +9155,18 @@ const bootLiveEdit = () => {
                 shows.append(el('p', 'le-hint', `${plan.staying.map((product) => product.name).join(', ')} ${plan.staying.length === 1 ? 'stays: it is' : 'stay: they are'} sold on a page shared with other things. Delete ${plan.staying.length === 1 ? 'it' : 'them'} there if you do not sell ${plan.staying.length === 1 ? 'it' : 'them'}.`));
             }
             const yes = await askTo({
-                title: 'Start with an empty shop?',
-                subtitle: 'Nothing changes on your live website until you publish.',
-                yes: 'Delete them all',
+                title: 'Start afresh?',
+                subtitle: 'The template’s samples go. Nothing changes on your live website until you publish.',
+                yes: 'Remove the samples',
                 no: 'Keep them',
                 shows,
             });
-            if (!yes) return;
+            if (!yes) return false;
             try {
-                await startWithAnEmptyShop(plan);
-            } catch (error) { notify(error?.message || 'Your shop could not be emptied.'); }
+                await startWithAnEmptyShop(plan, { chat });
+            } catch (error) { notify(error?.message || 'The samples could not be removed.'); return false; }
+
+            return true;
         };
         const renderCollectionManager = (grid, manager) => {
             const builder = window.liveEditPages;
@@ -13226,6 +13239,13 @@ const bootLiveEdit = () => {
 
                     return { ok: true };
                 }
+                if (action.type === 'start_afresh') {
+                    // the Shop tab's Start afresh, its question and all: the samples go only on the owner's yes
+                    if (!window.liveEditPages) return { ok: false, error: 'This website has no shop samples to remove.' };
+                    if (!await askToStartWithAnEmptyShop({ chat: true })) return { ok: false, error: 'The samples are kept.', final: true };
+
+                    return { ok: true, reload: true };
+                }
                 if (action.type === 'undo') {
                     // the bar's own Undo and Redo: the latest change taken back, or put back
                     const button = action.which === 'redo' ? ui.redoButton : ui.undoButton;
@@ -14850,6 +14870,19 @@ const bootLiveEdit = () => {
             window.history.replaceState(null, '', window.location.pathname + (query ? `?${query}` : ''));
             setEditing(true);
             openNewPage();
+        } else if (params.has('start-afresh') && window.liveEditPages) {
+            /*
+             * Arriving to start afresh (a link the owner is given: the page's address with ?start-afresh): the editor
+             * open on the Shop tab and its Start afresh asked, the samples removed only on their yes (owner,
+             * 15 Dec 2026: "give them a link to start afresh and that removes sample data").
+             */
+            params.delete('start-afresh');
+            const query = params.toString();
+            window.history.replaceState(null, '', window.location.pathname + (query ? `?${query}` : ''));
+            setEditing(true);
+            showTab('Shop');
+            openDrawer();
+            askToStartWithAnEmptyShop();
         } else if (params.has('edit')) {
             params.delete('edit');
             const query = params.toString();

@@ -14,13 +14,23 @@ const panel = (more = {}) => {
 };
 
 describe('starting with an empty shop', () => {
-    it('is offered while the shop has products, and asks the editor', () => {
+    it('is offered first while the shop has the template\'s samples, and asks the editor', () => {
+        // owner, 15 Dec 2026: "give them a link to start afresh and that removes sample data"
         let asked = 0;
-        const button = panel({ startEmpty: () => { asked += 1; } }).querySelector('.le-shop-start-empty');
+        const tab = panel({ startEmpty: () => { asked += 1; } });
+        const button = tab.querySelector('.le-shop-start-empty');
 
-        expect(button.textContent).toBe('Start with an empty shop');
+        expect(button.textContent).toBe('Start afresh');
+        expect(tab.firstElementChild.dataset.shopPart).toBe('afresh');
         button.click();
         expect(asked).toBe(1);
+    });
+
+    it('is not offered once only the owner\'s own are left', () => {
+        const own = panel({ startEmpty: () => {}, config: { products: [{ id: 'n1_rice', name: 'Rice', price: '₦2,000', copy: true, list: 'menu', item: 'n1_rice' }] } });
+
+        expect(own.querySelector('.le-shop-start-empty')).toBeNull();
+        expect(panel({ startEmpty: () => {}, categories: [{ id: 'mine', title: 'Mine', made: true }] , config: { products: [] } }).querySelector('.le-shop-start-empty')).toBeNull();
     });
 
     it('is not offered where the editor cannot do it, or with no products', () => {

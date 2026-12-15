@@ -245,6 +245,24 @@ export const renderShopPanel = ({
     container.replaceChildren();
     const parts = [];
 
+    /*
+     * Start afresh, first in the tab while the design's samples are there (owner, 15 Dec 2026: "give them a link to
+     * start afresh and that removes sample data"; "sample data are for the template"; "not for owners to edit"; earlier,
+     * 9 Dec 2026: "sample product are just for templates", "starting afresh ... from ground up"). The samples show the
+     * design; an owner selling their own starts from none, so the way out of them is the first thing they see, not a
+     * button under the products. A shop of cards in lists (Ann's Kitchen's dishes) has every card taken out too.
+     */
+    const samples = (config?.products ?? []).filter((product) => !product.copy && (product.href || product.places?.length));
+    if (startEmpty && (samples.length || categories.some((category) => !category.made))) {
+        const fresh = el('section', 'le-shop-section le-shop-afresh');
+        fresh.dataset.shopPart = 'afresh';
+        fresh.append(el('p', 'le-shop-afresh-say', 'The products and collections you see are the template\u2019s samples. They show the design; they are not yours to edit.'));
+        const go = button('le-btn le-wide le-shop-start-empty', 'Start afresh');
+        go.addEventListener('click', () => startEmpty());
+        fresh.append(go, el('p', 'le-hint', 'Removes every sample product and collection in one go, so you add your own. Anything you added stays.'));
+        parts.push(fresh);
+    }
+
     // 1. Your products.
     const designed = config?.products ?? [];
     const own = catalogue?.items ?? [];
@@ -495,16 +513,6 @@ export const renderShopPanel = ({
             const back = button('le-link-btn le-undo-import', 'Undo the last spreadsheet import');
             back.addEventListener('click', () => undoImport());
             part.append(back);
-        }
-        // The design's sample products are there so the shop is not empty; an owner selling their own starts from none
-        // (owner, 9 Dec 2026: "sample product are just for templates", "starting afresh ... from ground up")
-        // only where something can go
-        // and a shop of cards in lists (Ann's Kitchen's dishes): every card comes out of its list (owner, 15 Dec 2026: "no
-        // way to start from empty like the wig template")
-        if (startEmpty && total > 0 && (own.length || categories.length || designed.some((product) => product.href || product.places?.length || product.copy))) {
-            const empty = button('le-link-btn le-danger le-shop-start-empty', 'Start with an empty shop');
-            empty.addEventListener('click', () => startEmpty());
-            part.append(empty, el('p', 'le-hint', 'Deletes every product and collection in one go, the samples too, so you can add your own.'));
         }
         parts.push(part);
     }

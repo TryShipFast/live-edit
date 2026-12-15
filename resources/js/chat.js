@@ -320,6 +320,8 @@ export function createChat({ shadow, request, showSaved, openPhoto, openPublish,
                 item.append(el('b', '', `${change.label}: `), document.createTextNode(`${said}, on every page`));
             } else if (change.type === 'sale') {
                 item.append(el('b', '', `${change.label}: `), document.createTextNode(saleSaid(change)));
+            } else if (change.type === 'start_afresh') {
+                item.append(el('b', '', `${change.label}: `), document.createTextNode('the template\u2019s samples removed, ready for your own'));
             } else if (change.type === 'collection_here_add') {
                 item.append(el('b', '', `${change.label}: `), document.createTextNode('a new collection, empty for now'));
             } else if (change.type === 'collection_rename') {
