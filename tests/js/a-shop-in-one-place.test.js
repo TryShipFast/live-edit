@@ -79,8 +79,10 @@ describe('the shop in one place', () => {
         const [name, price, free] = part.querySelectorAll('input');
         expect(part.querySelector(`label[for="${name.id}"]`).textContent).toBe('Name customers see');
         expect(name.value).toBe('Royal Mail tracked, 2 to 3 working days');
-        expect(free.placeholder).toBe('₦50,000');
-        expect(price.placeholder).toBe('₦3,000');
+        // examples in the shop's own currency (owner, 15 Dec 2026: "wrong illustration on a CAD shop")
+        expect(free.placeholder).toBe('£50.00');
+        expect(price.placeholder).toBe('£3.00');
+        expect(part.querySelector('.le-hint, p')?.textContent ?? part.textContent).not.toContain('Lagos');
 
         name.value = 'Lagos, 1 to 2 days';
         price.value = '£3';
@@ -99,11 +101,19 @@ describe('the shop in one place', () => {
         expect(said[0]).toContain('needs a name');
     });
 
-    it('writes every example in naira, never in the sample prices\' currency', () => {
+    /*
+     * Owner, 2 Nov 2026: "any default currency should be Naira": a shop with no price in any currency is shown naira.
+     * Owner, 15 Dec 2026, on Ann's Kitchen: "“Lagos, 1 to 2 days” ₦3,000 ... wrong illustration on a CAD shop": a shop
+     * whose prices carry a sign is shown its own (the sign is the shop's currency: the host's TheShopsCurrency).
+     */
+    it('writes every example in the shop\'s own currency, naira when it has none', () => {
         const container = document.createElement('div');
         renderShopPanel({ container, config: { fields: [{ keys: ['r'], label: 'Standard', kind: 'rate', value: '£4.50' }] }, save: async () => {} });
-        expect(container.querySelector('[data-shop-part="delivery"] .le-hint').textContent).toContain('₦3,000');
-        expect([...container.querySelectorAll('input')].map((i) => i.placeholder).join(' ')).not.toMatch(/[£$€]/);
+        expect(container.querySelector('[data-shop-part="delivery"] .le-hint').textContent).toContain('£3.00');
+        expect([...container.querySelectorAll('input')].map((i) => i.placeholder).join(' ')).not.toMatch(/₦|Lagos/);
+        const bare = document.createElement('div');
+        renderShopPanel({ container: bare, config: { fields: [{ keys: ['r'], label: 'Standard', kind: 'rate', value: '' }] }, save: async () => {} });
+        expect(bare.querySelector('[data-shop-part="delivery"] .le-hint').textContent).toContain('“Lagos, 1 to 2 days” ₦3,000');
     });
 
     it('adds a product from a name, a price and its categories, written as an import writes it', async () => {

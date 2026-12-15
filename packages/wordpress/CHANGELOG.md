@@ -1,5 +1,13 @@
 # ShipFast Live Edit for WordPress
 
+## 0.25.3 (15 Dec 2026)
+
+- The Shop tab's examples are in the shop's own currency (owner, on Ann's Kitchen: "“Lagos, 1 to 2 days” ₦3,000 ...
+  wrong illustration on a CAD shop"). The sign the shop's prices carry is its currency (the host's TheShopsCurrency),
+  so a CA$ shop reads "In town, 1 to 2 days" CA$3.00 in Delivery, CA$50.00 for free delivery, CA$2.00 for a code's
+  amount off, and the editor's shop guide says the same. A naira shop, or one with no price yet, reads Lagos and naira
+  as before (owner, 2 Nov 2026: "any default currency should be Naira").
+
 ## 0.25.2 (15 Dec 2026)
 
 - In a shop emptied of its products (Start with an empty shop), Add a product went in the first collection of the page

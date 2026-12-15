@@ -153,7 +153,7 @@ export const mainShopCollection = (categories) => {
 export const ADD_CARD_OPEN = 'le-shop-add-card-open';
 /** Set when Add a product adds to a collection on another page: { name, price, line, group, where }, added there. */
 export const ADD_CARD_THERE = 'le-shop-add-card-there';
-const example = (naira) => `₦${naira.toLocaleString('en-NG')}`;
+const nairaExample = (naira) => `₦${naira.toLocaleString('en-NG')}`;
 
 /**
  * A price typed as a bare figure ("10") written the way the shop's own prices are ("CA$14.00" makes it "CA$10.00"),
@@ -177,6 +177,27 @@ export const priceLike = (typed, sample) => {
     return `${sign}${sign ? spaced : ''}${figure}${after}`;
 };
 
+/**
+ * One of the shop's own prices, to write examples and bare figures like it: a product's, a delivery choice's or the
+ * free-delivery figure on the page, else the currency the shop is set to sell in.
+ */
+export const shopPriceSample = (doc = document, config = null) => {
+    // the sign the shop's prices are written with, which is its currency (the host's TheShopsCurrency puts the
+    // chosen one on every price; "A shop with no choice keeps the sign its prices are written with")
+    const said = [...doc.querySelectorAll('main [data-kit-price], [data-kit-rate], [data-kit-free-over]')]
+        .map((node) => node.textContent.trim()).find((words) => /\d/.test(words));
+    if (said) return said;
+    // the delivery prices the Shop tab edits, written on pages other than this one
+    const priced = [...(config?.fields ?? []).map((field) => field?.value), ...(config?.delivery?.choices ?? []).map((choice) => choice?.price)]
+        .map((words) => String(words ?? '').trim()).find((words) => /\d/.test(words) && /[^\d\s.,]/.test(words));
+    if (priced) return priced;
+
+    // no price anywhere yet: the currency the host says the shop sells in (naira by default)
+    const signs = { NGN: '₦1,000', CAD: 'CA$10.00', USD: '$10.00', GBP: '£10.00', EUR: '€10.00', GHS: 'GH₵10.00', KES: 'KSh 1,000', ZAR: 'R10.00' };
+
+    return signs[String(config?.currency?.value ?? '').toUpperCase()] ?? '';
+};
+
 /** Free delivery, the code and its discount are terms; any other priced term is a delivery choice. */
 const kindOf = (field) => {
     if (field.kind === 'whatsapp' || field.kind === 'rate') return field.kind;
@@ -198,6 +219,15 @@ export const renderShopPanel = ({
     attachFile = null, productAdded = null, openProduct = null, addCard = null, cardGroups = () => [], cardGroupsEverywhere = null,
     groupCollections = () => [], groupCollectionActions = null, keptCollections = () => [],
 }) => {
+    /*
+     * Examples in the shop's own currency (owner, 15 Dec 2026, on Ann's Kitchen: "“Lagos, 1 to 2 days” ₦3,000 ...
+     * wrong illustration on a CAD shop"). A naira shop, or one with no price yet, reads naira and Lagos as before; any
+     * other is shown its own sign and a figure of its scale (₦3,000 is CA$3.00), and a place no one has to look up.
+     */
+    const shopSample = shopPriceSample(doc, config);
+    const inNaira = !shopSample || /₦|NGN/.test(shopSample);
+    const example = (naira) => (inNaira ? nairaExample(naira) : priceLike(String(naira / 1000), shopSample));
+    const place = inNaira ? 'Lagos' : 'In town';
     // the Add a product form, opened from a collection with that collection chosen (set where the form is drawn)
     let openAddCard = null;
     const el = (tag, className, text) => {
@@ -942,7 +972,7 @@ export const renderShopPanel = ({
     if (list) {
         // Choices the owner adds and removes (the host's TheShopTheyRun::deliveryChoices): a list on the checkout
         // page, saved as Live Edit's Duplicate and Delete save it, so the page and this tab never disagree.
-        const part = section('Delivery', `The delivery choices customers pick at checkout. Name each the way your customers know it, with its price: “Lagos, 1 to 2 days” ${example(3000)}. The first is your standard delivery, the one free delivery is for.`, 'delivery');
+        const part = section('Delivery', `The delivery choices customers pick at checkout. Name each the way your customers know it, with its price: “${place}, 1 to 2 days” ${example(3000)}. The first is your standard delivery, the one free delivery is for.`, 'delivery');
         // Pay on delivery (the host's TheShopsPayOnDelivery), ticked per choice and saved with the rest as one list.
         const onDelivery = config?.payOnDelivery?.key ? new Set(config.payOnDelivery.ways ?? []) : null;
         const waysInOrder = list.choices.map((choice) => choice.way).filter(Boolean);
@@ -953,7 +983,7 @@ export const renderShopPanel = ({
         list.choices.forEach((choice, i) => {
             const box = el('fieldset', 'le-shop-choice');
             box.append(el('legend', 'le-label', choice.standard ? 'Standard delivery' : `Delivery choice ${i + 1}`));
-            if (choice.nameKeys?.length) box.append(input({ keys: choice.nameKeys }, { label: 'Name customers see', value: choice.name, keys: choice.nameKeys, kind: 'name', placeholder: 'Lagos, 1 to 2 days' }));
+            if (choice.nameKeys?.length) box.append(input({ keys: choice.nameKeys }, { label: 'Name customers see', value: choice.name, keys: choice.nameKeys, kind: 'name', placeholder: `${place}, 1 to 2 days` }));
             box.append(input({ keys: choice.priceKeys }, { label: 'Price', value: choice.price, keys: choice.priceKeys, kind: 'rate', placeholder: example(3000) }));
             if (onDelivery && choice.way) {
                 const line = el('label', 'le-check le-shop-pay-on-delivery');
@@ -992,7 +1022,7 @@ export const renderShopPanel = ({
             const price = el('input', 'le-input');
             name.id = 'le-shop-new-choice-name';
             price.id = 'le-shop-new-choice-price';
-            name.placeholder = 'Lagos express, next day';
+            name.placeholder = inNaira ? 'Lagos express, next day' : 'Express, next day';
             price.placeholder = example(8000);
             for (const [box, words] of [[name, 'Name customers see'], [price, 'Price']]) {
                 const wrap = el('div', 'le-field');
@@ -1034,11 +1064,11 @@ export const renderShopPanel = ({
         free.forEach((f) => part.append(input(f, { label: 'Free delivery on orders over', value: f.value, keys: f.keys, placeholder: example(50000), hint: 'Customers pay no standard delivery when their order reaches this amount.' })));
         parts.push(part);
     } else if (rates.length || free.length) {
-        const part = section('Delivery', `The delivery choices customers pick at checkout. Name each the way your customers know it, with its price: “Lagos, 1 to 2 days” ${example(3000)}.`, 'delivery');
+        const part = section('Delivery', `The delivery choices customers pick at checkout. Name each the way your customers know it, with its price: “${place}, 1 to 2 days” ${example(3000)}.`, 'delivery');
         rates.forEach((f, i) => {
             const choice = el('fieldset', 'le-shop-choice');
             choice.append(el('legend', 'le-label', rates.length > 1 ? `Delivery choice ${i + 1}` : 'Delivery choice'));
-            if (f.nameKeys?.length) choice.append(input(f, { label: 'Name customers see', value: f.name ?? f.label, keys: f.nameKeys, kind: 'name', placeholder: 'Lagos, 1 to 2 days' }));
+            if (f.nameKeys?.length) choice.append(input(f, { label: 'Name customers see', value: f.name ?? f.label, keys: f.nameKeys, kind: 'name', placeholder: `${place}, 1 to 2 days` }));
             else choice.append(el('p', 'le-shop-choice-name', f.label));
             choice.append(input(f, { label: 'Price', value: f.value, keys: f.keys, placeholder: example(3000) }));
             part.append(choice);
@@ -1276,7 +1306,7 @@ export const renderShopPanel = ({
                 amountField.hidden = kind.value === 'delivery';
                 amount.placeholder = kind.value === 'amount' ? example(2000) : '10%';
             };
-            amount.value = item.kind === 'delivery' || item.value === '' || item.value === undefined ? '' : item.kind === 'amount' ? example(Number(item.value)) : `${Number(item.value)}%`;
+            amount.value = item.kind === 'delivery' || item.value === '' || item.value === undefined ? '' : item.kind === 'amount' ? (inNaira ? nairaExample(Number(item.value)) : priceLike(String(Number(item.value)), shopSample)) : `${Number(item.value)}%`;
             kind.addEventListener('change', sayAmount);
             sayAmount();
             const ends = el('input', 'le-input le-shop-code-ends');
@@ -1470,8 +1500,7 @@ export const renderShopPanel = ({
         // an example from this shop (it read "Ceramic coating kit" on a clothes shop)
         name.placeholder = designed[0]?.name ? `For example: ${designed[0].name}` : 'Product name';
         // the shop's own price as the example, in its own currency (Ann's Kitchen's CA$, not a naira figure)
-        const sample = [...doc.querySelectorAll('main [data-kit-price], [data-kit-rate], [data-kit-free-over]')].map((node) => node.textContent.trim()).find((words) => /\d/.test(words))
-            ?? designed.find((one) => /\d/.test(one?.price ?? ''))?.price?.trim() ?? '';
+        const sample = shopSample;
         price.placeholder = sample || example(15000);
         const labelled = (box, words, hint) => {
             const wrap = el('div', 'le-field');
@@ -1569,7 +1598,7 @@ export const renderShopPanel = ({
         name.type = price.type = line.type = 'text';
         name.placeholder = designed[0]?.name ? `For example: ${designed[0].name}` : 'Product name';
         // the shop's own price as the example, in its own currency (Ann's Kitchen's CA$, not a naira figure)
-        const sample = [...doc.querySelectorAll('main [data-kit-price], [data-kit-rate], [data-kit-free-over]')].map((node) => node.textContent.trim()).find((words) => /\d/.test(words)) ?? '';
+        const sample = shopSample;
         price.placeholder = sample || example(15000);
         line.maxLength = 200;
         const group = el('select', 'le-input le-shop-card-group');
