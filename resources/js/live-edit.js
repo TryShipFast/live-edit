@@ -42,7 +42,8 @@ import { legalPageStart, menuOrder, renderPagesList, startsOffered, whenSaid } f
 import { LEAVE_QUESTION, guardLeaving } from './unsaved.js';
 import { insertionNear, sectionName, sectionUnder, shownSectionLists, shownSections } from './section-inserter.js';
 import { DETAIL_MODE, addressBeside, copiedItemSettings, copiedStyles, copyPageForCard, deletablePage, deletePage, detailAddress, detailFactTargets, keyMap, linksTo, linksWarning, showOnlyTheDetail } from './card-page.js';
-import { renderChoice, choiceKey as choiceKeyOf, choicesOf as choicesOfList, optionsFor as optionsForChoice } from './choice.js';
+import { renderChoice, choiceKey as choiceKeyOf, choicesOf as choicesOfList, optionsFor as optionsForChoice, pagesForChoices } from './choice.js';
+import { collectionItemOf, collectionPlaceOf } from './collections-here.js';
 import { COL, COLUMNS, SKU_TAKEN, choosableCollections, collectionsCell, collectionsOfCell, collectionsSaid, gridRows, keepSizesInStep, keptRead, priceAsWritten, productsPlan, readProduct, readShownProduct, rowCells, sharedSkus, shownColumns, stockOfSize, watchedBy, stillHolds } from './products.js';
 import { SALE_HEADS, SALE_KINDS, STOCK_HEAD, amountOf, dayOf, endSaid, flashSalePlan, priceStyleOf, saleFor, writePrice, keepRowInStep, keptProduct, ownPriceOf, ownPricesAmong, readSale, saleLabel, saleLineOf, saleAsked, saleRow, sizeKey, sizesSummary, stockFor, stockPlan, todayIs, withWrites } from './sale.js';
 import { TYPES as FORM_TYPES, changeForm, definitionOf as formDefinitionOf, seedForm } from './forms.js';
@@ -1824,7 +1825,7 @@ const bootLiveEdit = () => {
             groupCollectionActions: {
                 rename: (collection, title) => renameAGroupCollection(collection, title),
                 remove: (collection) => deleteAGroupCollection(collection).catch((error) => notify(error.message)),
-                create: (title) => newAGroupCollection(title),
+                create: (title, place = '') => newAGroupCollection(title, { place }),
             },
             importProducts: window.liveEditPages?.catalogue ? openImport : null,
             undoImport: window.liveEditPages?.catalogue && (() => { try { return sessionStorage.getItem(UNDO_KEY); } catch { return null; } })() ? undoImport : null,
@@ -5847,7 +5848,8 @@ const bootLiveEdit = () => {
 
             return lists[key] ?? lists[key.split('@')[0]] ?? null;
         };
-        const headingOfCollection = (node, list = null) => [...node.querySelectorAll('h1, h2, h3')].find((h) => !list?.contains(h) && !h.closest('[data-edit-item] [data-edit-item]')) ?? null;
+        // its own heading: not one in a product of it (a card's), where the collection is itself an item (a group of extras) too
+        const headingOfCollection = (node, list = null) => [...node.querySelectorAll('h1, h2, h3')].find((h) => !list?.contains(h) && (h.closest('[data-edit-item]')?.contains(node) ?? true)) ?? null;
         const productListIn = (node) => [...node.querySelectorAll('[data-edit-list]')].find((list) => list.dataset.editListKind !== 'sections'
             && ([...list.children].some((child) => child.matches?.('[data-kit-product]') || child.querySelector?.('[data-kit-product]')) || Boolean(designedCardOf(list))))
             ?? null;
@@ -5875,7 +5877,7 @@ const bootLiveEdit = () => {
                 }).filter(Boolean);
 
                 return { node, list, chips, chip, section: null, heading: words, products, kind: 'kind', key: `${list.dataset.editList}#${chip.dataset.editItem}`,
-                    title, headingKey: keyIn(words), removable: true };
+                    title, headingKey: keyIn(words), removable: true, place: collectionPlaceOf(node) };
             });
         };
         const shopCollectionsOnThePage = (root = document) => [...root.querySelectorAll('main [data-kit-collection]')].flatMap((node) => {
@@ -5883,9 +5885,8 @@ const bootLiveEdit = () => {
             const list = productListIn(node);
             const heading = headingOfCollection(node, list);
             const words = heading?.matches('[data-edit], [data-kit-record-edit]') ? heading : heading?.querySelector('[data-edit]');
-            const item = node.closest('[data-edit-item]');
-            const section = node.dataset.kitCollection === 'course' && item?.parentElement?.dataset.editListKind === 'sections'
-                && [...item.querySelectorAll('[data-kit-collection]')].every((one) => one === node) ? item : null;
+            // the item the owner adds and deletes it as (a course's page section, a group in its list of groups)
+            const section = collectionItemOf(node);
             const products = list ? [...list.children].filter((child) => child.dataset?.editItem).map((child) => {
                 const card = child.matches('[data-kit-product]') ? child : child.querySelector('[data-kit-product]');
 
@@ -5899,6 +5900,7 @@ const bootLiveEdit = () => {
                 title: (heading?.textContent ?? list?.dataset.editListLabel ?? '').replace(/\s+/g, ' ').trim() || 'Collection',
                 headingKey: keyIn(words),
                 removable: Boolean(section),
+                place: collectionPlaceOf(node),
             };
         }).filter((one) => one?.list);
         // the Shop tab's Collections, at the one named (pressed on a course button or tile)
@@ -5966,8 +5968,12 @@ const bootLiveEdit = () => {
             return true;
         };
         /* A new collection: the last one the owner can add to, copied with its heading set and no product in it. */
-        const newAGroupCollection = async (title, { chat = false } = {}) => {
-            const from = shopCollectionsOnThePage().filter((one) => one.removable).pop();
+        const newAGroupCollection = async (title, { chat = false, place = '' } = {}) => {
+            // where it shows, as the owner chose it ("Show it on"): the last one there is copied
+            const addable = shopCollectionsOnThePage().filter((one) => one.removable);
+            const there = place ? addable.filter((one) => one.place.toLowerCase() === String(place).trim().toLowerCase()) : addable;
+            if (place && !there.length && addable.length) throw new Error(`New collections show on ${[...new Set(addable.map((one) => one.place))].join(' or ')}.`);
+            const from = there.pop();
             if (!from) throw new Error('This design keeps its collections as they are: rename them and fill them instead.');
             const { copyOfItem } = await import('./content.js');
             // a kind: a chip like the last, saying its name
@@ -5985,7 +5991,8 @@ const bootLiveEdit = () => {
 
                 return;
             }
-            const id = copyId(from.section.dataset.editItem, true);
+            // a page section is copied as sections are; a group in its list as a list's item is
+            const id = copyId(from.section.dataset.editItem, from.section.parentElement?.dataset.editListKind === 'sections');
             const copy = copyOfItem(from.section, id);
             const theCopy = shopCollectionsOnThePage(Object.assign(document.createElement('div'), { innerHTML: `<main>${copy.outerHTML}</main>` }))[0];
             await storeTheCopysContent(from.section, id);
@@ -12806,7 +12813,7 @@ const bootLiveEdit = () => {
                     try {
                         if (action.type === 'collection_here_add') {
                             if (collections.some((one) => one.title.toLowerCase() === String(action.name).trim().toLowerCase())) return { ok: false, error: `You already have a collection called ${action.name}.` };
-                            await newAGroupCollection(String(action.name).trim(), { chat: true });
+                            await newAGroupCollection(String(action.name).trim(), { chat: true, place: String(action.place ?? '') });
                         } else if (action.type === 'collection_rename') {
                             const collection = named(action.collection_key);
                             if (!collection) return { ok: false, error: 'That collection is not on this page any more.' };
@@ -14996,6 +15003,8 @@ const bootLiveEdit = () => {
         if (!detailMode && !directPanelOpen && document.body.classList.contains('editing')) startWalkthrough();
     }
 
+    // choices drawn from another page (a package's extras, from the menu page), read once it is quiet (choice.js)
+    window.setTimeout(() => { pagesForChoices(document).catch(() => {}); }, 600);
 };
 
 /**

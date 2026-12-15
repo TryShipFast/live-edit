@@ -100,6 +100,7 @@ class EmbedController
         'collection-search.js' => 'collection-search.js',
         'collections.js' => 'collections.js',
         'collections-panel.js' => 'collections-panel.js',
+        'collections-here.js' => 'collections-here.js',
         // The built bundle, resolved to resources/dist rather than to a
         // sibling of the modules.
         'bundle.js' => 'bundle.js',

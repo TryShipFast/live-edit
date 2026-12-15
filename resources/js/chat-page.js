@@ -8,6 +8,7 @@
  */
 
 import { cardOf, cardSettingsOf } from './card-parts.js';
+import { collectionItemOf, collectionPlaceOf } from './collections-here.js';
 import { choiceKey, choicesOf, chosen as chosenOf, optionsFor } from './choice.js';
 import { declaredStyleProps, displayedValue, ownTextOf, shownWords, stylePropsFor } from './support.js';
 import { KINDS as CHART_KINDS, chartData, columnsOf, kindOf as chartKindOf, mostFor as chartMost, rowsOf, tableOf } from './data-kit.js';
@@ -602,7 +603,7 @@ const kindCollectionsOf = (node) => {
             return card ? { id: cut(card.getAttribute('data-kit-product'), 200), name: cut(wordsOf(card.querySelector('[data-kit-name]')), 200) } : null;
         }).filter(Boolean).slice(0, 60);
 
-        return { key: cut(`${list.dataset.editList}#${chip.dataset.editItem}`, 200), name: cut(name, 120), products, can_delete: true };
+        return { key: cut(`${list.dataset.editList}#${chip.dataset.editItem}`, 200), name: cut(name, 120), place: collectionPlaceOf(node), products, can_delete: true };
     });
 };
 export const pageCollectionsOf = (root) => [...root.querySelectorAll('[data-kit-collection]')].flatMap((node) => {
@@ -610,7 +611,6 @@ export const pageCollectionsOf = (root) => [...root.querySelectorAll('[data-kit-
     const list = [...node.querySelectorAll('[data-edit-list]')].find((one) => one.dataset.editListKind !== 'sections');
     if (!list) return null;
     const heading = [...node.querySelectorAll('h1, h2, h3')].find((h) => !list.contains(h)) ?? null;
-    const item = node.closest('[data-edit-item]');
     const products = [...list.children].filter((child) => child.dataset?.editItem).map((child) => {
         const card = child.matches('[data-kit-product]') ? child : child.querySelector('[data-kit-product]');
 
@@ -621,8 +621,8 @@ export const pageCollectionsOf = (root) => [...root.querySelectorAll('[data-kit-
         key: cut(list.dataset.editList, 200),
         name: cut((heading?.textContent ?? list.dataset.editListLabel ?? '').replace(/\s+/g, ' ').trim() || 'Collection', 120),
         products,
-        can_delete: node.dataset.kitCollection === 'course' && item?.parentElement?.dataset.editListKind === 'sections'
-            && [...item.querySelectorAll('[data-kit-collection]')].every((one) => one === node),
+        place: collectionPlaceOf(node),
+        can_delete: Boolean(collectionItemOf(node)),
     };
 }).filter(Boolean).slice(0, 30);
 

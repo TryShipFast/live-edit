@@ -616,12 +616,15 @@ export const renderShopPanel = ({
     if (onThePage.length) {
         groups = section('Collections', 'How your products are grouped for customers, like the courses of a menu. Add products to a collection, rename it, or make a new one.', 'categories');
         const rows = el('ul', 'le-shop-list le-shop-categories le-shop-collections-here');
+        // where each shows, said where a page has more than one place for them (the menu, the extras on Build your plate)
+        const manyPlaces = new Set(onThePage.map((one) => one.place)).size > 1;
         for (const collection of onThePage) {
             const li = el('li', 'le-shop-row le-shop-category le-category-card');
             li.dataset.collection = collection.key;
             const head = el('div', 'le-category-head');
             const titled = el('div', 'le-category-title');
             const count = collection.products.length;
+            if (manyPlaces && collection.place) titled.append(el('span', 'le-shop-place', collection.place));
             titled.append(el('span', 'le-shop-name', collection.title),
                 el('span', 'le-hint le-shop-count', count ? `${count} ${count === 1 ? 'product' : 'products'}: ${collection.products.map((one) => one.name).filter(Boolean).slice(0, 4).join(', ')}${count > 4 ? ', …' : ''}` : 'No products yet'));
             const icons = el('span', 'le-category-icons');
@@ -692,7 +695,31 @@ export const renderShopPanel = ({
             label.htmlFor = name.id;
             const go = el('button', 'le-btn le-shop-new-collection-go', 'Add collection');
             go.type = 'submit';
-            form.append(label, name, go);
+            form.append(label, name);
+            /*
+             * Where it shows, asked when it is made where the page has more than one place for collections (Ann's
+             * Kitchen's menu: the menu itself, and the extras on Build your plate; owner, 15 Dec 2026: "Ask when it is
+             * made"). One place: nothing to ask.
+             */
+            const places = [...new Set(onThePage.filter((one) => one.removable).map((one) => one.place).filter(Boolean))];
+            const where = { value: places[0] ?? '' };
+            if (places.length > 1) {
+                const field = el('fieldset', 'le-field le-shop-new-collection-place');
+                field.append(el('legend', 'le-label', 'Show it on'));
+                for (const [n, place] of places.entries()) {
+                    const row = el('label', 'le-check');
+                    const radio = el('input');
+                    radio.type = 'radio';
+                    radio.name = 'le-shop-new-collection-place';
+                    radio.value = place;
+                    radio.checked = n === 0;
+                    radio.addEventListener('change', () => { if (radio.checked) where.value = place; });
+                    row.append(radio, document.createTextNode(` ${place}`));
+                    field.append(row);
+                }
+                form.append(field);
+            }
+            form.append(go);
             add.setAttribute('aria-expanded', 'false');
             add.addEventListener('click', () => {
                 form.hidden = !form.hidden;
@@ -707,7 +734,7 @@ export const renderShopPanel = ({
                 go.disabled = true;
                 go.textContent = 'Adding…';
                 try {
-                    await groupCollectionActions.create(title);
+                    await groupCollectionActions.create(title, places.length > 1 ? where.value : '');
                 } catch (error) {
                     notify(error?.message || 'The collection could not be added.');
                     go.disabled = false;

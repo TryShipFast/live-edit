@@ -1,5 +1,14 @@
 # ShipFast Live Edit for WordPress
 
+## 0.24.3 (15 Dec 2026)
+
+- A group of extras is a collection the owner adds and deletes, like a course: + New collection asks "Show it on" when
+  a page has more than one place for collections (a menu: the menu itself, or the extras on Build your plate), and
+  each collection says where it shows. The pencil renames a group, the bin deletes it, + Add a product fills it.
+- A dish's or a package's "Paid extras offered with it" lists the groups as they are, the owner's own included, read
+  from the menu page when the package is on another page.
+- Ask AI makes a group of extras by chat and voice, and asks where it should show when the page has two places.
+
 ## 0.24.2 (15 Dec 2026)
 
 - Every delivery choice can be removed in the Shop tab, the design's first one too, while another is left; the next

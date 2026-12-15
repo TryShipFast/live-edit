@@ -1201,6 +1201,9 @@ fieldset.le-post-status > legend { padding: 0; margin-bottom: 8px; font-weight: 
 .le-category-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .le-category-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-top: 4px; }
 .le-category-title .le-shop-count { font-size: 13px; }
+.le-category-title .le-shop-place { display: block; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--le-muted, #6b7280); }
+.le-shop-new-collection-place { border: 0; padding: 0; margin: 10px 0; }
+.le-shop-new-collection-place .le-check { display: flex; gap: 8px; align-items: center; padding: 4px 0; }
 .le-category-icons { display: inline-flex; gap: 2px; flex: none; }
 .le-category-head .le-category-name { flex: 1 1 0; min-width: 0; width: 0; padding: 8px 12px; }
 .le-category-head .le-shop-actions { flex: none; flex-basis: auto; flex-wrap: nowrap; align-items: center; gap: 4px 12px; }

@@ -58,6 +58,10 @@ export const choicesOf = (list) => {
             label: String(choice.label ?? '').trim() || 'Category',
             from: typeof choice.from === 'string' ? choice.from : '',
             value: choice.value || 'value',
+            // the part of each control that says its name (a group of extras: its heading), when the control says more
+            ...(typeof choice.named === 'string' && choice.named ? { named: choice.named } : {}),
+            // the page the controls are on, when not this one (a package's extras, from the menu page): a link from the site
+            ...(typeof choice.page === 'string' && choice.page ? { page: choice.page } : {}),
             many: Boolean(choice.many),
             // a line under the setting, in the template's words ("Each is priced on your menu page")
             ...(typeof choice.hint === 'string' && choice.hint.trim() ? { hint: choice.hint.trim().slice(0, 160) } : {}),
@@ -71,23 +75,56 @@ export const choicesOf = (list) => {
 
 /** The choices on offer for one setting, in the filter's order: [{ value, label }]. */
 export const optionsFor = (choice, root = document) => {
-    if (choice.options) return choice.options;
+    if (!choice.from) return choice.options ?? [];
     let controls = [];
     try {
         controls = [...root.querySelectorAll(choice.from)];
+        // on another page (pagesForChoices): the owner's own there, the ones they added and renamed included
+        if (!controls.length && choice.page && fetched.has(pageKey(choice.page))) controls = [...fetched.get(pageKey(choice.page)).querySelectorAll(choice.from)];
     } catch {
-        return [];
+        return choice.options ?? [];
     }
+    if (!controls.length) return choice.options ?? [];
     const seen = new Set();
     const out = [];
     for (const control of controls) {
         const value = (choice.value === 'value' && 'value' in control ? control.value : control.getAttribute(choice.value)) ?? '';
         if (ALL.test(value.trim()) || seen.has(value)) continue;
         seen.add(value);
-        out.push({ value, label: choiceLabel(control) || value });
+        const named = choice.named ? control.querySelector(choice.named) : null;
+        out.push({ value, label: (named ? named.textContent.replace(/\s+/g, ' ').trim() : choiceLabel(control)) || value });
     }
 
     return out;
+};
+
+/*
+ * Pages whose controls a setting takes its choices from (choice.page: Ann's Kitchen's packages offer the groups of extras
+ * on its menu page, the owner's own groups among them, owner 15 Dec 2026: "how do i add more?"), each read once as the
+ * editor shows it, so a group added or renamed there is offered here. Without it, the template's own options.
+ */
+const fetched = new Map();
+const pageKey = (page) => String(page).replace(/^\.?\/+/, '').replace(/index\.html$/, '').replace(/\/+$/, '');
+export const pagesForChoices = async (doc = document) => {
+    const wanted = new Set();
+    for (const list of doc.querySelectorAll('[data-edit-choices]')) {
+        for (const choice of choicesOf(list)) {
+            if (choice.page && choice.from && !doc.querySelector(choice.from)) wanted.add(choice.page);
+        }
+    }
+    await Promise.all([...wanted].map(async (page) => {
+        const key = pageKey(page);
+        if (fetched.has(key)) return;
+        // the page's own link on this page carries the editor's address (data-editor-href) where the host adds one
+        const target = new URL(page, doc.baseURI).pathname.replace(/index\.html$/, '');
+        const link = [...doc.querySelectorAll('a[href]')].find((a) => new URL(a.href, doc.baseURI).pathname.replace(/index\.html$/, '') === target);
+        const address = link?.dataset?.editorHref || link?.href || new URL(page, doc.baseURI).href;
+        try {
+            const answer = await fetch(address, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
+            if (!answer.ok) return;
+            fetched.set(key, new DOMParser().parseFromString(await answer.text(), 'text/html'));
+        } catch { /* the template's own options are offered */ }
+    }));
 };
 
 /** What the item holds now for one setting, as a list of values. */
