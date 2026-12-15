@@ -5,7 +5,10 @@ import { ADD_CARD_THERE, renderShopPanel } from '../../resources/js/shop.js';
  * A shop is a shop on every page (owner, 15 Dec 2026: "shop shouldn't concern itself with whatever page they are on";
  * "shop is shop no matter what page you're on"). Rice added on the Packages page was made a package, as Add a product
  * offered only that page's collections. Now the form is the same on every page and offers every collection, each under
- * the page it is on; one on another page is added there.
+ * the page it is on; one on another page is added there. Then (owner, 15 Dec 2026: "anns kitchen is still asking for
+ * collection when you're creating a product"; chose "Don't ask, put it on the menu") the form asks no collection: a new
+ * product goes in the first collection with room on the page that shows most of the shop, or in the collection whose
+ * + Add a product opened the form.
  */
 const here = () => window.location.pathname;
 const products = [{ id: 'jollof-rice', name: 'Jollof Rice', shown: '/edit/menu/', inAList: true }, { id: 'combo', name: 'Lunch Combo', shown: here(), inAList: true }];
@@ -28,23 +31,22 @@ const draw = (extra = {}) => {
 describe('a shop is a shop on every page', () => {
     afterEach(() => { sessionStorage.clear(); document.body.replaceChildren(); });
 
-    it('offers every collection of the shop, each under its page', async () => {
+    it('asks no collection: says it goes in the menu’s first course', async () => {
         const { form } = draw();
-        await vi.waitFor(() => expect(form.querySelectorAll('optgroup')).toHaveLength(2));
-        expect([...form.querySelectorAll('optgroup')].map((g) => [g.label, [...g.querySelectorAll('option')].map((o) => o.textContent)]))
-            .toEqual([['Packages', ['Promos']], ['The menu', ['Rice meals', 'Grills']]]);
+        await vi.waitFor(() => expect(form.querySelector('.le-shop-card-goes-in').textContent).toBe('It goes in “Rice meals” on The menu.'));
+        expect(form.querySelector('select')).toBeNull();
+        expect(form.textContent).not.toContain('Collection');
     });
 
     it('adds rice to the menu from the Packages page: it goes there, never made a package', async () => {
         const { form, addCard } = draw();
-        await vi.waitFor(() => expect(form.querySelectorAll('option')).toHaveLength(3));
+        await vi.waitFor(() => expect(form.querySelector('.le-shop-card-goes-in').textContent).toContain('Rice meals'));
         const assign = vi.fn();
         const location = window.location;
         Object.defineProperty(window, 'location', { configurable: true, value: { ...location, href: location.href, pathname: location.pathname, assign } });
         try {
             form.querySelector('#le-shop-card-name').value = 'Ofada rice';
             form.querySelector('#le-shop-card-price').value = 'CA$15.00';
-            form.querySelector('#le-shop-card-group').value = 'dishes';
             form.dispatchEvent(new Event('submit', { cancelable: true }));
             await vi.waitFor(() => expect(assign).toHaveBeenCalledWith('/edit/menu/'));
         } finally {
@@ -62,12 +64,13 @@ describe('a shop is a shop on every page', () => {
         expect(sessionStorage.getItem(ADD_CARD_THERE)).toBeNull();
     });
 
-    it('adds one in a collection on this page here', async () => {
+    it('adds one in the collection whose + Add a product opened the form, here', async () => {
         const { form, addCard, done } = draw();
-        await vi.waitFor(() => expect(form.querySelectorAll('option')).toHaveLength(3));
+        await vi.waitFor(() => expect(form.querySelector('.le-shop-card-goes-in').textContent).toContain('Rice meals'));
+        form.chooseGroup('packs#t2');
+        expect(form.querySelector('.le-shop-card-goes-in').textContent).toBe('It goes in “Promos” on Packages.');
         form.querySelector('#le-shop-card-name').value = 'Rice party pack';
         form.querySelector('#le-shop-card-price').value = 'CA$40.00';
-        form.querySelector('#le-shop-card-group').value = 'packs#t2';
         form.dispatchEvent(new Event('submit', { cancelable: true }));
         await vi.waitFor(() => expect(done).toHaveBeenCalledWith('Rice party pack is added to Promos.'));
         expect(addCard).toHaveBeenCalledWith({ name: 'Rice party pack', price: 'CA$40.00', line: '', group: 'packs#t2' });

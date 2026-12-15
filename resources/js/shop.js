@@ -155,6 +155,28 @@ export const ADD_CARD_OPEN = 'le-shop-add-card-open';
 export const ADD_CARD_THERE = 'le-shop-add-card-there';
 const example = (naira) => `₦${naira.toLocaleString('en-NG')}`;
 
+/**
+ * A price typed as a bare figure ("10") written the way the shop's own prices are ("CA$14.00" makes it "CA$10.00"),
+ * so a new product never shows a number with no currency (owner, 15 Dec 2026: "the price says 10 like a number no
+ * currency added like CAD 10"). A price already written with a sign or words is the owner's and kept as typed.
+ */
+export const priceLike = (typed, sample) => {
+    const said = String(typed ?? '').trim();
+    if (!/^\d[\d,]*(\.\d+)?$/.test(said)) return said;
+    const shape = String(sample ?? '').trim().match(/^(.*?)(\d[\d,]*)(?:\.(\d+))?(.*)$/);
+    if (!shape) return said;
+    const sign = shape[1].trim().split(/\s+/).pop() ?? '';
+    const after = /^\s*([A-Z]{3}|[^\w\s]{1,3})$/.test(shape[4]) ? shape[4] : '';
+    if (!sign && !after) return said;
+    const amount = Number(said.replace(/,/g, ''));
+    if (!Number.isFinite(amount)) return said;
+    const decimals = shape[3]?.length ?? 0;
+    const figure = amount.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: Math.max(decimals, 2) });
+    const spaced = /\s$/.test(shape[1]) ? ' ' : '';
+
+    return `${sign}${sign ? spaced : ''}${figure}${after}`;
+};
+
 /** Free delivery, the code and its discount are terms; any other priced term is a delivery choice. */
 const kindOf = (field) => {
     if (field.kind === 'whatsapp' || field.kind === 'rate') return field.kind;
@@ -456,15 +478,15 @@ export const renderShopPanel = ({
                     add.setAttribute('aria-expanded', 'true');
                     form.querySelector('input')?.focus();
                 };
+                form.chooseGroup(null);
                 add.addEventListener('click', () => {
-                    if (form.hidden) open();
+                    if (form.hidden) { form.chooseGroup(null); open(); }
                     else { form.hidden = true; add.setAttribute('aria-expanded', 'false'); }
                 });
                 part.append(add, form);
                 openAddCard = (key) => {
                     open();
-                    const choice = form.querySelector('select.le-shop-card-group');
-                    if (choice && key && [...choice.options].some((option) => option.value === key && !option.disabled)) choice.value = key;
+                    form.chooseGroup(key);
                     form.scrollIntoView?.({ block: 'center' });
                 };
                 void form.groupsLoaded(cardGroupsEverywhere);
@@ -1447,7 +1469,10 @@ export const renderShopPanel = ({
         name.type = price.type = 'text';
         // an example from this shop (it read "Ceramic coating kit" on a clothes shop)
         name.placeholder = designed[0]?.name ? `For example: ${designed[0].name}` : 'Product name';
-        price.placeholder = example(15000);
+        // the shop's own price as the example, in its own currency (Ann's Kitchen's CA$, not a naira figure)
+        const sample = [...doc.querySelectorAll('main [data-kit-price]')].map((node) => node.textContent.trim()).find((words) => /\d/.test(words))
+            ?? designed.find((one) => /\d/.test(one?.price ?? ''))?.price?.trim() ?? '';
+        price.placeholder = sample || example(15000);
         const labelled = (box, words, hint) => {
             const wrap = el('div', 'le-field');
             const tag = el('label', 'le-label', words);
@@ -1461,7 +1486,7 @@ export const renderShopPanel = ({
         sku.type = 'text';
         sku.placeholder = 'OYK-1020';
         sku.autocapitalize = 'characters';
-        form.append(labelled(name, 'Product name'), labelled(price, 'Price', `With its figure, as customers read it: ${example(15000)}.`),
+        form.append(labelled(name, 'Product name'), labelled(price, 'Price', sample ? `Type the amount: it is shown like your other prices, ${sample}.` : `With its figure, as customers read it: ${example(15000)}.`),
             labelled(sku, 'SKU (optional)', 'Your own code for it. Each product’s must be different.'));
 
         // The editor's one upload box (upload.js), as for every picture.
@@ -1543,7 +1568,9 @@ export const renderShopPanel = ({
         line.id = 'le-shop-card-line';
         name.type = price.type = line.type = 'text';
         name.placeholder = designed[0]?.name ? `For example: ${designed[0].name}` : 'Product name';
-        price.placeholder = example(15000);
+        // the shop's own price as the example, in its own currency (Ann's Kitchen's CA$, not a naira figure)
+        const sample = [...doc.querySelectorAll('main [data-kit-price]')].map((node) => node.textContent.trim()).find((words) => /\d/.test(words)) ?? '';
+        price.placeholder = sample || example(15000);
         line.maxLength = 200;
         const group = el('select', 'le-input le-shop-card-group');
         group.id = 'le-shop-card-group';
@@ -1565,9 +1592,33 @@ export const renderShopPanel = ({
             kind.append(option);
         }
         if (kinds.length) form.append(labelled(kind, 'What are you adding?', 'It is listed with the others of its kind, with a page of its own like theirs.'));
-        form.append(labelled(name, 'Product name'), labelled(price, 'Price', `With its figure, as customers read it: ${example(15000)}.`),
+        form.append(labelled(name, 'Product name'), labelled(price, 'Price', sample ? `Type the amount: it is shown like your other prices, ${sample}.` : `With its figure, as customers read it: ${example(15000)}.`),
             labelled(line, 'A line about it (optional)', 'What customers read under its name.'));
-        if (everywhere) form.append(labelled(group, 'Collection', 'Where it is listed: the collection decides the page it shows on, whatever page you are on now.'));
+        /*
+         * Not asked (owner, 15 Dec 2026: "anns kitchen is still asking for collection when you're creating a product";
+         * chose "Don't ask, put it on the menu"): a new product goes in the first collection with room on the page that
+         * shows most of the shop (Ann's Kitchen's menu), or in the collection whose + Add a product opened the form.
+         */
+        const goesIn = el('p', 'le-hint le-shop-card-goes-in');
+        let picked = null;
+        const win = doc.defaultView ?? window;
+        const pathOf = (address) => { try { return new URL(address, win.location.href).pathname.replace(/\/+$/, ''); } catch { return null; } };
+        const mainPath = (() => {
+            const counted = new Map();
+            for (const one of designed) if (one?.shown && one.inAList !== false) counted.set(pathOf(one.shown), (counted.get(pathOf(one.shown)) ?? 0) + 1);
+            return [...counted.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+        })();
+        const firstOnTheMenu = () => groups.find((one) => !one.full && pathOf(one.where ?? win.location.href) === mainPath) ?? groups.find((one) => !one.full);
+        const sayWhere = () => {
+            const one = groups.find((g) => g.key === group.value);
+            goesIn.textContent = one ? `It goes in \u201c${one.label}\u201d${one.page ? ` on ${one.page}` : ''}.` : '';
+        };
+        form.chooseGroup = (key) => {
+            picked = key && groups.some((one) => one.key === key && !one.full) ? key : null;
+            group.value = picked ?? firstOnTheMenu()?.key ?? '';
+            sayWhere();
+        };
+        if (everywhere) form.append(goesIn);
         else if (groups.length > 1) form.append(labelled(group, 'Collection', 'The collection it is listed in. Change it later in the product\u2019s form.'));
         const go = el('button', 'le-btn le-shop-new-go', 'Add this product');
         go.type = 'submit';
@@ -1592,6 +1643,7 @@ export const renderShopPanel = ({
             }
             roomy = every.find((one) => !one.full);
             group.value = every.some((one) => one.key === chosenBefore && !one.full) ? chosenBefore : (roomy?.key ?? '');
+            if (everywhere) form.chooseGroup(picked);
             form.querySelector('.le-shop-groups-full')?.remove();
             form.querySelector('.le-shop-no-groups')?.remove();
             go.disabled = !roomy;
