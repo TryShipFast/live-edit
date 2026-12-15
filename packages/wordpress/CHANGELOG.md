@@ -1,5 +1,12 @@
 # ShipFast Live Edit for WordPress
 
+## 0.24.4 (15 Dec 2026)
+
+- A new collection is a new one: it has only the name typed. Its other words start empty, shown as "Click to add
+  words" while editing, it holds no products, and its rule starts fresh (Optional, the most portions at its highest),
+  whatever the owner set on the group it is drawn from. The same by chat and voice.
+- A group of extras' settings are headed "How customers choose from this group" with the design's own explanation.
+
 ## 0.24.3 (15 Dec 2026)
 
 - A group of extras is a collection the owner adds and deletes, like a course: + New collection asks "Show it on" when
