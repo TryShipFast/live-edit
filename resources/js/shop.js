@@ -428,7 +428,10 @@ export const renderShopPanel = ({
             // a shop emptied of its cards: the page its groups are on (TheShopTheyRun `lists`), where the first is added
             if (!counted.size) for (const one of Object.values(config?.lists ?? {})) if (one?.shown) counted.set(one.shown, (counted.get(one.shown) ?? 0) + 1);
             const where = [...counted.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
-            const here = (() => { try { return !where || new URL(where, win.location.href).pathname === win.location.pathname; } catch { return true; } })();
+            // this page, or any page whose groups take products (a kitchen's packages page as well as its menu)
+            const samePage = (at) => { try { return new URL(at, win.location.href).pathname === win.location.pathname; } catch { return true; } };
+            const here = !where || samePage(where) || [...counted.keys()].some(samePage)
+                || Object.values(config?.lists ?? {}).some((one) => one?.shown && samePage(one.shown));
             const groups = here ? cardGroups() : [];
             const form = groups.length ? addCardForm(groups) : null;
             /*

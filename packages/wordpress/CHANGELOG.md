@@ -1,5 +1,15 @@
 # ShipFast Live Edit for WordPress
 
+## 0.24.0 (15 Dec 2026)
+
+- A row of chips that filters products by what each says (a kitchen's Meal packages, Promos, Family packages) is a set
+  of collections in the Shop tab: add a product into one, rename one (its chip and every product in it), add one, or
+  delete one (its products stay).
+- Buttons and tiles drawn from collections (a menu's course buttons, the home page's course tiles) open the Shop tab's
+  Collections at the one pressed, instead of a text box. A product's collection word opens its form.
+- Add a product works on every page whose groups take products, not only the one with the most.
+- Ask AI and voice do the same for these collections.
+
 ## 0.23.99 (15 Dec 2026)
 
 - A shop's collections drawn on one page (a menu's courses and groups of extras) are collections in the Shop tab: each

@@ -5821,9 +5821,16 @@ const bootLiveEdit = () => {
                     const collection = list.closest('[data-kit-collection]');
                     const said = collection ? (headingOfCollection(collection, list)?.textContent ?? '').replace(/\s+/g, ' ').trim() : '';
 
-                    return { key: list.dataset.editList, label: (said || list.dataset.editListLabel || list.closest('[data-edit-section-label]')?.dataset.editSectionLabel || 'Products').trim(),
-                        ...(Number.isFinite(most) && most > 0 && has >= most ? { full: most } : {}) };
+                    const full = Number.isFinite(most) && most > 0 && has >= most ? { full: most } : {};
+                    // a shop whose collections are kinds (a kitchen's packages): one choice per kind, the product saying it
+                    if (collection?.dataset.kitCollection === 'kinds') {
+                        const kinds = kindCollectionsIn(collection);
+                        if (kinds.length) return kinds.map((one) => ({ key: one.key, label: one.title, ...full }));
+                    }
+
+                    return [{ key: list.dataset.editList, label: (said || list.dataset.editListLabel || list.closest('[data-edit-section-label]')?.dataset.editSectionLabel || 'Products').trim(), ...full }];
                 })
+                .flat()
                 .filter((one) => !seen.has(one.key) && seen.add(one.key));
         };
         /*
@@ -5844,7 +5851,35 @@ const bootLiveEdit = () => {
         const productListIn = (node) => [...node.querySelectorAll('[data-edit-list]')].find((list) => list.dataset.editListKind !== 'sections'
             && ([...list.children].some((child) => child.matches?.('[data-kit-product]') || child.querySelector?.('[data-kit-product]')) || Boolean(designedCardOf(list))))
             ?? null;
-        const shopCollectionsOnThePage = (root = document) => [...root.querySelectorAll('main [data-kit-collection]')].map((node) => {
+        const wordsIn = (node) => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
+        /*
+         * A shop whose collections are kinds its products say (a kitchen's packages: Meal packages, Promos, Family
+         * packages; data-kit-collection="kinds"): each chip of its row of kinds (data-kit-collection-chips; the one for
+         * every product, data-kit-all, is not one) is a collection, and its products are the cards whose
+         * data-kit-collection-name says its name. Renamed, added and deleted as the others are.
+         */
+        const kindCollectionsIn = (node) => {
+            const chips = node.querySelector('[data-kit-collection-chips]');
+            const list = productListIn(node);
+            if (!chips || !list) return [];
+            const cards = [...list.children].filter((child) => child.dataset?.editItem);
+
+            return [...chips.children].filter((chip) => chip.dataset?.editItem && !chip.querySelector('[data-kit-all]') && !chip.matches('[data-kit-all]')).map((chip) => {
+                const title = wordsIn(chip) || 'Collection';
+                const words = chip.matches(EDITED) ? chip : chip.querySelector(EDITED);
+                const products = cards.map((child) => {
+                    const card = child.matches('[data-kit-product]') ? child : child.querySelector('[data-kit-product]');
+                    const says = wordsIn(child.querySelector('[data-kit-collection-name]'));
+
+                    return card && says.toLowerCase() === title.toLowerCase() ? { id: card.getAttribute('data-kit-product'), name: wordsIn(card.querySelector('[data-kit-name]')), item: child.dataset.editItem } : null;
+                }).filter(Boolean);
+
+                return { node, list, chips, chip, section: null, heading: words, products, kind: 'kind', key: `${list.dataset.editList}#${chip.dataset.editItem}`,
+                    title, headingKey: keyIn(words), removable: true };
+            });
+        };
+        const shopCollectionsOnThePage = (root = document) => [...root.querySelectorAll('main [data-kit-collection]')].flatMap((node) => {
+            if (node.dataset.kitCollection === 'kinds') return kindCollectionsIn(node);
             const list = productListIn(node);
             const heading = headingOfCollection(node, list);
             const words = heading?.matches('[data-edit], [data-kit-record-edit]') ? heading : heading?.querySelector('[data-edit]');
@@ -5865,7 +5900,33 @@ const bootLiveEdit = () => {
                 headingKey: keyIn(words),
                 removable: Boolean(section),
             };
-        }).filter((one) => one.list);
+        }).filter((one) => one?.list);
+        // the Shop tab's Collections, at the one named (pressed on a course button or tile)
+        const showTheCollection = (name) => {
+            const rows = [...(drawer.querySelectorAll('.le-shop-collections-here > li') ?? [])];
+            const row = rows.find((one) => (one.querySelector('.le-shop-name')?.textContent ?? '').trim().toLowerCase() === String(name ?? '').trim().toLowerCase())
+                ?? drawer.querySelector('[data-shop-part="categories"]');
+            row?.scrollIntoView?.({ block: 'center' });
+            row?.classList.add('le-flash');
+            setTimeout(() => row?.classList.remove('le-flash'), 1600);
+        };
+        const openCollections = (name, elsewhere = null) => {
+            if (!shopCollectionsOnThePage().length && elsewhere) {
+                // drawn on another page (the home's tiles): that page, with Collections open
+                try {
+                    sessionStorage.setItem('tb_editing', '1');
+                    sessionStorage.setItem('le-open-tab', 'Shop');
+                    sessionStorage.setItem('le-show-collection', name ?? '');
+                } catch { /* a convenience */ }
+                window.location.href = elsewhere.split('#')[0];
+
+                return;
+            }
+            if (!drawerTabs.Shop) return;
+            showTab('Shop');
+            openDrawer();
+            setTimeout(() => showTheCollection(name), 80);
+        };
         const backToTheShop = (message) => {
             sessionStorage.setItem('tb_editing', '1');
             try { sessionStorage.setItem('le-open-tab', 'Shop'); } catch { /* a convenience */ }
@@ -5875,11 +5936,27 @@ const bootLiveEdit = () => {
         const renameAGroupCollection = async (collection, title, { chat = false } = {}) => {
             if (!collection.headingKey) throw new Error('This collection is renamed on the page: click its heading and type its new name.');
             await saveSetting(collection.headingKey, title, `Collection renamed: “${collection.title}” is now “${title}”`);
+            // a kind: every product in it says its new name
+            if (collection.kind === 'kind') {
+                for (const product of collection.products) {
+                    const item = collection.list.querySelector(`:scope > [data-edit-item="${CSS.escape(product.item)}"]`);
+                    const key = keyIn(item?.querySelector('[data-kit-collection-name]'));
+                    if (key) await saveSetting(key, title, `“${product.name}”: in “${title}”`);
+                }
+            }
             if (!chat) backToTheShop(`“${title}” saved ✓`);
         };
         const deleteAGroupCollection = async (collection, { chat = false } = {}) => {
             if (!collection.removable) throw new Error(`“${collection.title}” is part of this design: rename it or fill it instead.`);
             const many = collection.products.length;
+            if (collection.kind === 'kind') {
+                if (!await askTo({ title: `Delete the “${collection.title}” collection?`, subtitle: many ? `Its ${many} ${many === 1 ? 'product stays' : 'products stay'} in your shop, under All. Undo brings it back.` : 'Undo brings it back.', yes: 'Delete collection', no: 'Keep it' })) return false;
+                const ids = [...collection.chips.children].filter((child) => child.dataset.editItem).map((child) => child.dataset.editItem).filter((id) => id !== collection.chip.dataset.editItem);
+                await saveListOrder(collection.chips, ids, `Collection deleted: “${collection.title}”`);
+                if (!chat) backToTheShop(`“${collection.title}” is deleted.`);
+
+                return true;
+            }
             if (!await askTo({ title: `Delete the “${collection.title}” collection?`, subtitle: many ? `Its ${many} ${many === 1 ? 'product goes' : 'products go'} from the page too. Undo brings it back.` : 'Undo brings it back.', yes: 'Delete collection', no: 'Keep it' })) return false;
             const sections = collection.section.parentElement;
             const ids = [...sections.children].filter((child) => child.dataset.editItem).map((child) => child.dataset.editItem).filter((id) => id !== collection.section.dataset.editItem);
@@ -5893,6 +5970,21 @@ const bootLiveEdit = () => {
             const from = shopCollectionsOnThePage().filter((one) => one.removable).pop();
             if (!from) throw new Error('This design keeps its collections as they are: rename them and fill them instead.');
             const { copyOfItem } = await import('./content.js');
+            // a kind: a chip like the last, saying its name
+            if (from.kind === 'kind') {
+                const most = parseInt(from.chips.dataset.editListMax ?? '', 10);
+                const ids = [...from.chips.children].filter((child) => child.dataset.editItem).map((child) => child.dataset.editItem);
+                if (Number.isFinite(most) && most > 0 && ids.length >= most) throw new Error(`This design shows ${most - 1} collections at most. Delete one first, or rename one.`);
+                const id = copyId(from.chip.dataset.editItem);
+                const copy = copyOfItem(from.chip, id);
+                await storeTheCopysContent(from.chip, id);
+                const key = keyIn(copy.matches(EDITED) ? copy : copy.querySelector(EDITED));
+                if (key) await saveSetting(key, title, `Collection “${title}”: its name`);
+                await saveListOrder(from.chips, [...ids, id], `Collection added: “${title}”`);
+                if (!chat) backToTheShop(`“${title}” added ✓ Add its products from + Add a product.`);
+
+                return;
+            }
             const id = copyId(from.section.dataset.editItem, true);
             const copy = copyOfItem(from.section, id);
             const theCopy = shopCollectionsOnThePage(Object.assign(document.createElement('div'), { innerHTML: `<main>${copy.outerHTML}</main>` }))[0];
@@ -5913,9 +6005,27 @@ const bootLiveEdit = () => {
             const collections = shopCollectionsOnThePage();
             const to = collections.find((one) => one.key === toKey);
             const from = collections.find((one) => one.products.some((product) => product.id === productId));
+            // a product in no kind (its collection deleted): it says the one chosen
+            const loose = !from && to?.kind === 'kind' ? [...to.list.children].find((child) => child.dataset?.editItem && (child.matches(`[data-kit-product="${CSS.escape(productId)}"]`) || child.querySelector(`[data-kit-product="${CSS.escape(productId)}"]`))) : null;
+            if (loose) {
+                const key = keyIn(loose.querySelector('[data-kit-collection-name]'));
+                if (!key) throw new Error('This product cannot be moved from here.');
+                await saveSetting(key, to.title, `“${wordsIn(loose.querySelector('[data-kit-name]'))}” is in “${to.title}”`);
+
+                return { to: to.title };
+            }
             if (!to || !from) throw new Error('That collection is not on this page any more. Reload the page and try again.');
             if (to === from) return;
             const card = from.products.find((product) => product.id === productId);
+            // between kinds: the product says its new collection, where it is
+            if (to.kind === 'kind' && from.kind === 'kind' && to.list === from.list) {
+                const item = from.list.querySelector(`:scope > [data-edit-item="${CSS.escape(card.item)}"]`);
+                const key = keyIn(item?.querySelector('[data-kit-collection-name]'));
+                if (!key) throw new Error('This product cannot be moved from here.');
+                await saveSetting(key, to.title, `“${card.name}” moved from “${from.title}” to “${to.title}”`);
+
+                return { to: to.title };
+            }
             const item = from.list.querySelector(`:scope > [data-edit-item="${CSS.escape(card.item)}"]`);
             const said = (selector) => (item?.querySelector(selector)?.textContent ?? '').replace(/\s+/g, ' ').trim();
             const answer = await productRecords().catch(() => null);
@@ -6034,11 +6144,18 @@ const bootLiveEdit = () => {
 
             return made;
         };
-        const addACard = async ({ name, price, line = '', group, kind }) => {
+        const addACard = async ({ name, price, line = '', group, kind, collectionName = '' }) => {
             if (kind) {
                 await addAProductWithItsPage({ name, price, line });
 
                 return;
+            }
+            // a kind of a shop whose collections are kinds (`<list>#<its chip>`): added to the list, saying the kind
+            if (String(group ?? '').includes('#')) {
+                const kindOf = shopCollectionsOnThePage().find((one) => one.key === group);
+                if (!kindOf) throw new Error('That collection is not on this page any more. Reload the page and try again.');
+                collectionName = kindOf.title;
+                group = kindOf.list.dataset.editList;
             }
             const list = [...document.querySelectorAll('main [data-edit-list]')].find((one) => one.dataset.editList === group);
             const items = list ? [...list.children].filter((child) => child.dataset.editItem) : [];
@@ -6063,6 +6180,8 @@ const bootLiveEdit = () => {
                 const keysOf = (key) => [...new Set([`${key}@${id}`, keyed(key)])];
                 for (const key of keysOf(designedCard.name)) await patiently(() => saveSetting(key, name, `Product “${name}”: Added to “${groupLabel}” at ${price}`));
                 if (designedCard.price) for (const key of keysOf(designedCard.price)) await patiently(() => saveSetting(key, price, `Price of “${name}”: ${price}`));
+                // the collection it is in, where a shop's collections are its kinds (data-kit-collection-name)
+                if (collectionName && designedCard.inCollection) for (const key of keysOf(designedCard.inCollection)) await patiently(() => saveSetting(key, collectionName, `“${name}”: in “${collectionName}”`));
                 await saveListOrder(list, [...items.map((child) => child.dataset.editItem), id], `${groupLabel}: Added “${name}”`);
 
                 return { id, product: designedCard.product ? `${designedCard.product}--${id}` : null };
@@ -6091,6 +6210,8 @@ const bootLiveEdit = () => {
             await patiently(() => saveSetting(nameKey, name, `Product “${name}”: Added to “${groupLabel}” at ${price}`));
             await patiently(() => saveSetting(priceKey, price, `Price of “${name}”: ${price}`));
             if (lineKey && line) await patiently(() => saveSetting(lineKey, line, `About “${name}”: ${line}`));
+            const inKey = collectionName ? fieldOf('[data-kit-collection-name]') : null;
+            if (inKey) await patiently(() => saveSetting(inKey, collectionName, `“${name}”: in “${collectionName}”`));
             await saveListOrder(list, [...items.map((child) => child.dataset.editItem), id], `${groupLabel}: Added “${name}”`);
             // the copy's product, as the host names it: the design's product it was copied from, then the copy's id
             const sourceProduct = (source.matches('[data-kit-product]') ? source : source.querySelector('[data-kit-product]'))?.getAttribute('data-kit-product')?.split('--')[0] ?? null;
@@ -10991,6 +11112,24 @@ const bootLiveEdit = () => {
              * A video from YouTube or Vimeo, or a map to an address (embeds.js): pressed anywhere, it opens its own
              * panel (Video link and Caption; Address and Button words), as Wix's and Squarespace's blocks do.
              */
+            /*
+             * Buttons and tiles drawn from a shop's collections (a menu's course buttons, the home's course tiles, a
+             * row of package kinds; data-kit-opens-collections): pressed, they open Collections in the Shop tab at the
+             * one pressed, where it is renamed, filled or deleted (owner, 15 Dec 2026: "still seen as text and not
+             * existing collectons"), never a text box that would say one thing while the collection says another.
+             */
+            // the words on a product that say its collection (a package's "Promos"): pressed, its card opens as its
+            // name does, where its form's Collection changes it
+            const saysItsCollection = node.closest('[data-kit-collection-name]');
+            const itsName = saysItsCollection?.closest('[data-edit-item]')?.querySelector('[data-kit-name]');
+            if (itsName && itsName !== node) return resolveTarget(itsName);
+            const opensCollections = node.closest('[data-kit-opens-collections]');
+            if (opensCollections) {
+                const pressed = node.closest('a, button, li') ?? node;
+                const name = ((pressed.querySelector?.('[data-kit-collection-label]') ?? pressed).textContent ?? '').replace(/\s+/g, ' ').trim();
+
+                return { element: opensCollections, kind: 'collections', focus: name, page: pressed.closest('a[href]')?.href ?? null, box: opensCollections, label: 'Collections: press to change them' };
+            }
             const embed = embedOf(node);
             if (embed) return { element: embed.element, kind: embed.kind, box: embed.element, label: embed.kind === 'video' ? 'Video: press to change it' : 'Map: press to change it' };
             /*
@@ -11374,6 +11513,7 @@ const bootLiveEdit = () => {
                 return;
             }
             if (kind === 'post-date') { void postSettingsForm({ page: element.getAttribute('data-kit-post-date'), focus: 'date' }); return; }
+            if (kind === 'collections') { openCollections(focus, page); return; }
             if (kind === 'post-details') { void postSettingsForm({ page: page ?? window.liveEditPages?.postSettings?.page, focus: focus ?? 'category' }); return; }
             if (kind === 'search') editSearch(element);
             else if (kind === 'video') editVideo(element);
@@ -14733,7 +14873,14 @@ const bootLiveEdit = () => {
             // back at the Shop tab, or Your products, after a product was added, saved or deleted: the panel already
             // open, as it was, rather than sliding in again
             if (back === 'Shop' || back === 'Your products') drawer.classList.add('le-still');
-            if (back === 'Shop' && drawerTabs.Shop) { if (!document.body.classList.contains('editing')) setEditing(true); showTab('Shop'); openDrawer(); }
+            if (back === 'Shop' && drawerTabs.Shop) {
+                if (!document.body.classList.contains('editing')) setEditing(true);
+                showTab('Shop');
+                openDrawer();
+                let collection = null;
+                try { collection = sessionStorage.getItem('le-show-collection'); sessionStorage.removeItem('le-show-collection'); } catch { /* a convenience */ }
+                if (collection !== null) setTimeout(() => showTheCollection(collection), 200);
+            }
             if (back === 'Your products' && productFormsHere()) { if (!document.body.classList.contains('editing')) setEditing(true); void openProductsList(); }
             if (back === 'Shop' || back === 'Your products') setTimeout(() => drawer.classList.remove('le-still'), 600);
             // back from saving a grid: the grid again, where the owner was (owner, 5 Dec 2026: no reload should lose

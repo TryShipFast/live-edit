@@ -585,7 +585,28 @@ export function pageForTheChat(root = document) {
  * shopCollectionsOnThePage): its name, its products, and whether the owner can delete it (a course they can add and
  * delete, alone in its section; a group of extras is kept as drawn).
  */
-export const pageCollectionsOf = (root) => [...root.querySelectorAll('[data-kit-collection]')].map((node) => {
+const wordsOf = (node) => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
+// a shop whose collections are kinds its products say (data-kit-collection="kinds": a kitchen's packages), one per chip
+const kindCollectionsOf = (node) => {
+    const chips = node.querySelector('[data-kit-collection-chips]');
+    // its products' list: the one beside the chips, not inside a card (empty too, in a shop started empty)
+    const list = [...node.querySelectorAll('[data-edit-list]')].find((one) => one !== chips && !chips?.contains(one) && ((holder) => !holder || holder === node || !node.contains(holder))(one.parentElement?.closest('[data-edit-item]')));
+    if (!chips || !list) return [];
+    const cards = [...list.children].filter((child) => child.dataset?.editItem);
+
+    return [...chips.children].filter((chip) => chip.dataset?.editItem && !chip.matches('[data-kit-all]') && !chip.querySelector('[data-kit-all]')).map((chip) => {
+        const name = wordsOf(chip) || 'Collection';
+        const products = cards.filter((child) => wordsOf(child.querySelector('[data-kit-collection-name]')).toLowerCase() === name.toLowerCase()).map((child) => {
+            const card = child.matches('[data-kit-product]') ? child : child.querySelector('[data-kit-product]');
+
+            return card ? { id: cut(card.getAttribute('data-kit-product'), 200), name: cut(wordsOf(card.querySelector('[data-kit-name]')), 200) } : null;
+        }).filter(Boolean).slice(0, 60);
+
+        return { key: cut(`${list.dataset.editList}#${chip.dataset.editItem}`, 200), name: cut(name, 120), products, can_delete: true };
+    });
+};
+export const pageCollectionsOf = (root) => [...root.querySelectorAll('[data-kit-collection]')].flatMap((node) => {
+    if (node.dataset.kitCollection === 'kinds') return kindCollectionsOf(node);
     const list = [...node.querySelectorAll('[data-edit-list]')].find((one) => one.dataset.editListKind !== 'sections');
     if (!list) return null;
     const heading = [...node.querySelectorAll('h1, h2, h3')].find((h) => !list.contains(h)) ?? null;
