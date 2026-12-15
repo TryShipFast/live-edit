@@ -15,6 +15,7 @@
  */
 
 import { uploadWidget } from './upload.js';
+import { exampleMoney } from './shop.js';
 
 const el = (tag, className, text) => {
     const node = document.createElement(tag);
@@ -192,7 +193,7 @@ export function renderImport({ ui, config, products = [], save, done, notify, st
     const columns = el('ul', 'le-import-columns');
     for (const [column, what] of [
         ['name', 'The product’s name. Needed.'],
-        ['price', 'As customers read it, with its figure: ₦15,000. Needed.'],
+        ['price', `As customers read it, with its figure: ${exampleMoney(15000)}. Needed.`],
         ['sku', 'Your own code for it, like OXH-1020. Optional; each product’s must be different.'],
         ['photo', 'A web address of its photo, starting https://. You can change it later in the editor.'],
         ['categories', `Which categories it is in, by name, separated by |. This shop has: ${categories.map((c) => c.title).join(', ') || 'none'}.`],

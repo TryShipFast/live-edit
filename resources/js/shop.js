@@ -151,7 +151,23 @@ export const mainShopCollection = (categories) => {
  */
 /** Set when Add a product goes to the page of the shop's cards: the form opens there. */
 export const ADD_CARD_OPEN = 'le-shop-add-card-open';
-const example = (naira) => `₦${naira.toLocaleString('en-NG')}`;
+/*
+ * The example in the shop's own currency, at an amount that reads right in it (owner, 15 Dec 2026, on a CAD shop's
+ * "With its figure, as customers read it: ₦15,000": "for a shop in CAD"). Naira while the shop has chosen none.
+ */
+const EXAMPLE_IN = {
+    NGN: ['₦', 1], GHS: ['GH₵', 0.01], KES: ['KSh', 0.1], ZAR: ['R', 0.01],
+    CAD: ['CA$', 0.001], USD: ['$', 0.001], GBP: ['£', 0.001], EUR: ['€', 0.001],
+};
+let exampleCurrency = 'NGN';
+/** The currency the examples are written in: set as the Shop tab opens, and when the owner changes it. */
+export const examplesIn = (code) => { exampleCurrency = EXAMPLE_IN[String(code ?? '').toUpperCase()] ? String(code).toUpperCase() : 'NGN'; };
+/** An amount, given in naira, as an example in the shop's currency: ₦15,000, or CA$15 in a Canadian shop. */
+export const exampleMoney = (naira) => {
+    const [sign, scale] = EXAMPLE_IN[exampleCurrency];
+    return `${sign}${Math.round(naira * scale).toLocaleString('en')}`;
+};
+const example = exampleMoney;
 
 /** Free delivery, the code and its discount are terms; any other priced term is a delivery choice. */
 const kindOf = (field) => {
@@ -174,6 +190,7 @@ export const renderShopPanel = ({
     attachFile = null, productAdded = null, openProduct = null, addCard = null, cardGroups = () => [],
     groupCollections = () => [], groupCollectionActions = null, keptCollections = () => [],
 }) => {
+    examplesIn(config?.currency?.value);
     // the Add a product form, opened from a collection with that collection chosen (set where the form is drawn)
     let openAddCard = null;
     const el = (tag, className, text) => {

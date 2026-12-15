@@ -1,5 +1,11 @@
 # ShipFast Live Edit for WordPress
 
+## 0.24.9 (15 Dec 2026)
+
+- The Shop tab's examples (a product's price, delivery, a discount, the import columns) are in the shop's own currency
+  at an amount that reads right in it: CA$15 in a Canadian shop, ₦15,000 in a Nigerian one (`exampleMoney`, set from
+  the Shop tab's currency).
+
 ## 0.24.8 (15 Dec 2026)
 
 - The Shop tab's New collection form is spaced like its other fields: the name's label over its box (a `.le-field`), and

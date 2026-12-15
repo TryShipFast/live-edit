@@ -19,6 +19,7 @@
  * LIVE-EDIT-STRUCTURE.md, "The Products grid".
  */
 import { amountOf, priceStyleOf, sizeKey, stockFor, writePrice } from './sale.js';
+import { exampleMoney } from './shop.js';
 
 const wordsOf = (node) => String(node?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const keyOf = (node) => (String(node?.dataset?.edit ?? node?.getAttribute?.('data-edit') ?? '').startsWith('setting:') ? (node.dataset?.edit ?? node.getAttribute('data-edit')) : null);
@@ -311,7 +312,7 @@ export const productsPlan = (products, rows, cells, { collections = [], featured
             const price = String(typed[COL.price] ?? '').trim();
             if (price !== size.price.words) {
                 const written = priceAsWritten(price, size.price.words || read.price.words);
-                if (written === null) refused.push(`The price of ${label} needs its figure, like ${read.price.words || '₦15,000'}.`);
+                if (written === null) refused.push(`The price of ${label} needs its figure, like ${read.price.words || exampleMoney(15000)}.`);
                 else put(size.price, written, product.name, `the price of ${size.label}`);
             }
             put(size.sku, String(typed[COL.sku] ?? '').trim(), product.name, `the SKU of ${size.label}`);
@@ -326,7 +327,7 @@ export const productsPlan = (products, rows, cells, { collections = [], featured
         const price = String(typed[COL.price] ?? '').trim();
         if (price !== read.price.words) {
             const written = priceAsWritten(price, read.price.words);
-            if (written === null) refused.push(`The price of ${product.name} needs its figure, like ${read.price.words || '₦15,000'}.`);
+            if (written === null) refused.push(`The price of ${product.name} needs its figure, like ${read.price.words || exampleMoney(15000)}.`);
             else put(read.price, written, product.name, 'the price');
         }
         put(read.sku, String(typed[COL.sku] ?? '').trim(), product.name, 'the SKU');
