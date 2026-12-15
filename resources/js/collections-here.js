@@ -35,6 +35,21 @@ export const collectionPlaceOf = (node) => {
 };
 
 /*
+ * The design's collection a page keeps once the owner has deleted every one of its kind (MarkupScanner
+ * keepTheDesignsCollection: <template data-le-kept-collection>), so + New collection still makes the first: where it
+ * shows, the item to draw the new one from, and the list it goes in, at the place it stood.
+ */
+export const keptCollectionsIn = (root = document) => [...root.querySelectorAll('main template[data-le-kept-collection]')].map((template) => {
+    const item = template.content?.firstElementChild ?? null;
+    const node = item?.matches?.('[data-kit-collection]') ? item : item?.querySelector?.('[data-kit-collection]');
+    if (!item || !node || !template.parentElement?.dataset?.editList) return null;
+    const own = (node.closest('[data-kit-collection-place]')?.getAttribute('data-kit-collection-place') ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    const place = own || collectionPlaceOf(template) || collectionPlaceOf(node);
+
+    return { template, item, list: template.parentElement, place: place === 'Collections' && node.dataset.kitCollection === 'group' ? 'Groups of extras' : place, kind: node.dataset.kitCollection === 'course' ? 'course' : 'group' };
+}).filter(Boolean);
+
+/*
  * What a new collection starts with (owner, 15 Dec 2026: "a new group has no business with copying any old group, a new
  * group is a new group"): drawn like the one it is copied from, with nothing the owner put on that one. Its name is the
  * one typed; its other words start empty (ready to type on the page; a button or link keeps its label); it holds no products; its settings start fresh,

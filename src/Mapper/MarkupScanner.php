@@ -523,6 +523,7 @@ class MarkupScanner
             if (! $drawnHere && $first instanceof DOMElement && $first->ownerDocument !== null) {
                 $container->setAttribute('data-le-kept-item', (string) $first->ownerDocument->saveHTML($first));
             }
+            $this->keepTheDesignsCollection($container, $items);
             /*
              * A shop's product list drawn from a collection's ticks (data-kit-ticked): the ticks decide which products
              * it shows, the saved order only their order. A product added after the order was saved (its card "p-<id>",
@@ -1197,6 +1198,78 @@ class MarkupScanner
      * @param  array<string, DOMElement>  $items
      * @param  array<int, mixed>  $order
      */
+    /**
+     * A list whose collections were all deleted (a kitchen's courses, its groups of extras) keeps the design's first one,
+     * out of sight in a <template data-le-kept-collection> where it stood, so + New collection still has one to draw the
+     * owner's first from (owner, 15 Dec 2026: "on live, i have deleted all existing collection"; "you need to have a
+     * clean shop"). A shop starts from nothing, and nothing is never a dead end.
+     *
+     * @param  array<string, DOMElement>  $items  the list's items as the design wrote them, in its order
+     */
+    private function keepTheDesignsCollection(DOMElement $container, array $items): void
+    {
+        $doc = $container->ownerDocument;
+        if ($doc === null) {
+            return;
+        }
+        // walked, not queried: an item the order left out is already off the page, where XPath no longer reaches
+        $isACollection = static function (DOMElement $item): bool {
+            $marks = static fn (DOMElement $one): bool => $one->hasAttribute('data-kit-collection') && $one->getAttribute('data-kit-collection') !== 'kinds';
+            if ($marks($item)) {
+                return true;
+            }
+            // one inside counts only as this item's own (a course's section), not an item of a list within it (the
+            // extras section's groups are that list's)
+            foreach ($item->getElementsByTagName('*') as $inside) {
+                if (! $inside instanceof DOMElement || ! $marks($inside)) {
+                    continue;
+                }
+                $own = true;
+                for ($up = $inside; $up !== null && $up !== $item; $up = $up->parentNode) {
+                    if ($up instanceof DOMElement && $up->hasAttribute('data-edit-item')) {
+                        $own = false;
+                        break;
+                    }
+                }
+                if ($own) {
+                    return true;
+                }
+            }
+
+            return false;
+        };
+        $design = null;
+        foreach ($items as $item) {
+            if ($isACollection($item)) {
+                $design = $item;
+                break;
+            }
+        }
+        if ($design === null) {
+            return;
+        }
+        foreach ($container->childNodes as $child) {
+            if ($child instanceof DOMElement && $child->hasAttribute('data-edit-item') && $isACollection($child)) {
+                return;
+            }
+        }
+        // where it stood: before the first of the design's items after it that is still drawn
+        $before = null;
+        $after = false;
+        foreach ($items as $item) {
+            if ($item === $design) {
+                $after = true;
+            } elseif ($after && $item->parentNode === $container) {
+                $before = $item;
+                break;
+            }
+        }
+        $kept = $doc->createElement('template');
+        $kept->setAttribute('data-le-kept-collection', '');
+        $kept->appendChild($design->parentNode === null ? $design : $design->cloneNode(true));
+        $container->insertBefore($kept, $before);
+    }
+
     /** The card a list emptied by its order was drawn with (data-le-kept-item), as an element of this document. */
     private function keptItem(DOMElement $container): ?DOMElement
     {

@@ -172,7 +172,7 @@ export const renderShopPanel = ({
     categories = [], newCategory = null, renameCategory = null, deleteCategory = null, startEmpty = null, deleteListed = null, categoryProducts = null, importProducts = null, undoImport = null,
     catalogue = null, upload = null, taken = [], flashSale = null, ask = null, products = null, knownSkus = async () => [],
     attachFile = null, productAdded = null, openProduct = null, addCard = null, cardGroups = () => [],
-    groupCollections = () => [], groupCollectionActions = null,
+    groupCollections = () => [], groupCollectionActions = null, keptCollections = () => [],
 }) => {
     // the Add a product form, opened from a collection with that collection chosen (set where the form is drawn)
     let openAddCard = null;
@@ -623,19 +623,18 @@ export const renderShopPanel = ({
      * renames it (its heading); a bin deletes one the owner can add to (a course); + Add a product fills it.
      */
     const onThePage = groupCollectionActions && !groups ? groupCollections() : [];
+    // places where every collection was deleted: still a place to make one (MarkupScanner keepTheDesignsCollection)
+    const keptPlaces = groupCollectionActions && !groups ? keptCollections() : [];
     /*
      * None on this page, but the shop's collections are on another (a kitchen's home page: its courses are on the menu;
      * owner, 15 Dec 2026: "you see add a product no add a collection"): said here, with the way to them.
      */
-    const collectionsAt = !onThePage.length && !groups && groupCollectionActions ? (() => {
+    const collectionsAt = !onThePage.length && !keptPlaces.length && !groups && groupCollectionActions ? (() => {
         const win = doc.defaultView ?? window;
         const same = (at) => { try { return new URL(at, win.location.href).pathname === win.location.pathname; } catch { return true; } };
-        const counted = new Map();
-        for (const one of Object.values(config?.lists ?? {})) if (one?.shown && !same(one.shown)) counted.set(one.shown, (counted.get(one.shown) ?? 0) + 1);
 
-        const [at, lists] = [...counted.entries()].sort((a, b) => b[1] - a[1])[0] ?? [null, 0];
-
-        return lists > 1 ? at : null; // several lists of cards on one page are its collections
+        // only a page the host says draws collections (TheShopTheyRun `collectionsOn`): never one with nothing to create
+        return (Array.isArray(config?.collectionsOn) ? config.collectionsOn : []).find((at) => at && !same(at)) ?? null;
     })() : null;
     if (collectionsAt) {
         const away = section('Collections', 'Your collections, like the courses of a menu, are on another page of your website. Open it to add, rename or fill them.', 'categories');
@@ -648,7 +647,7 @@ export const renderShopPanel = ({
         away.append(go);
         parts.push(away);
     }
-    if (onThePage.length) {
+    if (onThePage.length || keptPlaces.length) {
         groups = section('Collections', 'How your products are grouped for customers, like the courses of a menu. Add products to a collection, rename it, or make a new one.', 'categories');
         const rows = el('ul', 'le-shop-list le-shop-categories le-shop-collections-here');
         // where each shows, said where a page has more than one place for them (the menu, the extras on Build your plate)
@@ -716,8 +715,9 @@ export const renderShopPanel = ({
             li.append(actions);
             rows.append(li);
         }
+        if (!onThePage.length) rows.append(el('li', 'le-hint le-shop-no-collections', 'No collections yet. Make your first with + New collection.'));
         groups.append(rows);
-        if (onThePage.some((one) => one.removable)) {
+        if (onThePage.some((one) => one.removable) || keptPlaces.length) {
             const add = button('le-btn-outline le-wide le-new-category-btn', '+ New collection');
             const form = el('form', 'le-shop-new-collection');
             form.hidden = true;
@@ -736,7 +736,7 @@ export const renderShopPanel = ({
              * Kitchen's menu: the menu itself, and the extras on Build your plate; owner, 15 Dec 2026: "Ask when it is
              * made"). One place: nothing to ask.
              */
-            const places = [...new Set(onThePage.filter((one) => one.removable).map((one) => one.place).filter(Boolean))];
+            const places = [...new Set([...onThePage.filter((one) => one.removable).map((one) => one.place), ...keptPlaces].filter(Boolean))];
             const where = { value: places[0] ?? '' };
             if (places.length > 1) {
                 const field = el('fieldset', 'le-field le-shop-new-collection-place');

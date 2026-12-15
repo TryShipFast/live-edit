@@ -43,7 +43,7 @@ import { LEAVE_QUESTION, guardLeaving } from './unsaved.js';
 import { insertionNear, sectionName, sectionUnder, shownSectionLists, shownSections } from './section-inserter.js';
 import { DETAIL_MODE, addressBeside, copiedItemSettings, copiedStyles, copyPageForCard, deletablePage, deletePage, detailAddress, detailFactTargets, keyMap, linksTo, linksWarning, showOnlyTheDetail } from './card-page.js';
 import { renderChoice, choiceKey as choiceKeyOf, choicesOf as choicesOfList, optionsFor as optionsForChoice, pagesForChoices } from './choice.js';
-import { collectionItemOf, collectionPlaceOf, freshCollection } from './collections-here.js';
+import { collectionItemOf, collectionPlaceOf, freshCollection, keptCollectionsIn } from './collections-here.js';
 import { COL, COLUMNS, SKU_TAKEN, choosableCollections, collectionsCell, collectionsOfCell, collectionsSaid, gridRows, keepSizesInStep, keptRead, priceAsWritten, productsPlan, readProduct, readShownProduct, rowCells, sharedSkus, shownColumns, stockOfSize, watchedBy, stillHolds } from './products.js';
 import { SALE_HEADS, SALE_KINDS, STOCK_HEAD, amountOf, dayOf, endSaid, flashSalePlan, priceStyleOf, saleFor, writePrice, keepRowInStep, keptProduct, ownPriceOf, ownPricesAmong, readSale, saleLabel, saleLineOf, saleAsked, saleRow, sizeKey, sizesSummary, stockFor, stockPlan, todayIs, withWrites } from './sale.js';
 import { TYPES as FORM_TYPES, changeForm, definitionOf as formDefinitionOf, seedForm } from './forms.js';
@@ -1822,6 +1822,8 @@ const bootLiveEdit = () => {
             cardGroups: () => groupsOfCards(),
             // a shop's collections drawn on its page (data-kit-collection): listed, renamed, deleted, made and filled
             groupCollections: () => shopCollectionsOnThePage(),
+            // the places a page makes collections in once every one there is deleted (keptCollectionsIn)
+            keptCollections: () => keptCollectionsIn().map((one) => one.place),
             groupCollectionActions: {
                 rename: (collection, title) => renameAGroupCollection(collection, title),
                 remove: (collection) => deleteAGroupCollection(collection).catch((error) => notify(error.message)),
@@ -5972,8 +5974,12 @@ const bootLiveEdit = () => {
             // where it shows, as the owner chose it ("Show it on"): the last one there is copied
             const addable = shopCollectionsOnThePage().filter((one) => one.removable);
             const there = place ? addable.filter((one) => one.place.toLowerCase() === String(place).trim().toLowerCase()) : addable;
-            if (place && !there.length && addable.length) throw new Error(`New collections show on ${[...new Set(addable.map((one) => one.place))].join(' or ')}.`);
-            const from = there.pop();
+            const keptPlaces = keptCollectionsIn().map((one) => one.place.toLowerCase());
+            if (place && !there.length && addable.length && !keptPlaces.includes(String(place).trim().toLowerCase())) throw new Error(`New collections show on ${[...new Set(addable.map((one) => one.place))].join(' or ')}.`);
+            let from = there.pop();
+            // every one deleted: the design's own, kept out of sight where it stood (keptCollectionsIn)
+            const kept = from ? null : keptCollectionsIn().find((one) => !place || one.place.toLowerCase() === String(place).trim().toLowerCase()) ?? null;
+            if (kept) from = { kind: kept.kind, section: kept.item, kept };
             if (!from) throw new Error('This design keeps its collections as they are: rename them and fill them instead.');
             const { copyOfItem } = await import('./content.js');
             // a kind: a chip like the last, saying its name
@@ -6000,9 +6006,13 @@ const bootLiveEdit = () => {
             for (const [key, value] of freshCollection(copy, { title, headingKey: theCopy?.headingKey ?? '', listKey: theCopy?.key ?? '' })) {
                 await patiently(() => saveSetting(key, value, `Collection “${title}”: ${said[key] ?? (value === '' ? 'its words, to type' : 'how customers choose from it')}`));
             }
-            const sections = from.section.parentElement;
+            const sections = from.kept ? from.kept.list : from.section.parentElement;
             const ids = [...sections.children].filter((child) => child.dataset.editItem).map((child) => child.dataset.editItem);
-            ids.splice(ids.indexOf(from.section.dataset.editItem) + 1, 0, id);
+            // after the one it is drawn from, or where the design's kept one stands
+            const at = from.kept
+                ? [...sections.children].filter((child) => child.dataset.editItem || child === from.kept.template).indexOf(from.kept.template)
+                : ids.indexOf(from.section.dataset.editItem) + 1;
+            ids.splice(at, 0, id);
             await saveListOrder(sections, ids, `Collection added: “${title}”`);
             if (!chat) backToTheShop(`“${title}” added ✓ Add its products from + Add a product.`);
         };

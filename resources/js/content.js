@@ -706,6 +706,11 @@ export const applyOrder = (root, settings) => {
         }
 
         const items = new Map();
+        // the design's collection kept where it stood (keepTheDesignsCollection): it stays before the same item
+        const keptHere = container.querySelector(':scope > template[data-le-kept-collection]');
+        let keptBefore = keptHere?.nextElementSibling ?? null;
+        while (keptBefore && !keptBefore.hasAttribute('data-edit-item')) keptBefore = keptBefore.nextElementSibling;
+        const keptBeforeId = keptBefore?.getAttribute('data-edit-item') ?? null;
 
         for (const child of [...container.children]) {
             if (child.hasAttribute('data-edit-item')) {
@@ -750,6 +755,8 @@ export const applyOrder = (root, settings) => {
             rekeyRepeatedItem(clone, String(id), partnerIds(root, container), from);
             container.appendChild(clone);
         }
+        if (keptHere) container.insertBefore(keptHere, (keptBeforeId && [...container.children].find((child) => child.getAttribute('data-edit-item') === keptBeforeId)) || null);
+        keepTheDesignsCollection(container, items);
         /*
          * A shop's product list the server draws from a collection's ticks (data-kit-ticked): the ticks decide which
          * products it shows, the saved order only their order. A product added after the order was saved (a card the
@@ -788,6 +795,28 @@ export const applyOrder = (root, settings) => {
     }
 
     return moved;
+};
+
+/*
+ * A list whose collections were all deleted (a kitchen's menu courses, page sections ordered here) keeps the design's
+ * first one out of sight, where it stood, as the server does (MarkupScanner keepTheDesignsCollection), so + New collection
+ * still has one to draw the owner's first from (owner, 15 Dec 2026: "on live, i have deleted all existing collection").
+ */
+const A_COLLECTION = '[data-kit-collection]:not([data-kit-collection="kinds"])';
+// one inside counts only as the item's own (a course's section), not an item of a list within it (the extras' groups)
+const isACollection = (item) => item.matches(A_COLLECTION)
+    || [...item.querySelectorAll(A_COLLECTION)].some((one) => one.closest('[data-edit-item]') === item);
+const keepTheDesignsCollection = (container, items) => {
+    if (container.querySelector(':scope > template[data-le-kept-collection]')) return;
+    const designed = [...items.values()];
+    const design = designed.find(isACollection);
+    if (!design) return;
+    if ([...container.children].some((child) => child.hasAttribute('data-edit-item') && isACollection(child))) return;
+    const after = designed.slice(designed.indexOf(design) + 1).find((item) => item.parentElement === container) ?? null;
+    const kept = container.ownerDocument.createElement('template');
+    kept.setAttribute('data-le-kept-collection', '');
+    kept.content.append(design.parentElement ? design.cloneNode(true) : design);
+    container.insertBefore(kept, after);
 };
 
 /** Find the selected Kit block's inert prototype for a generated list id. */

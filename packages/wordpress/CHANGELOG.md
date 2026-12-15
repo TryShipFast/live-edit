@@ -1,5 +1,13 @@
 # ShipFast Live Edit for WordPress
 
+## 0.24.7 (15 Dec 2026)
+
+- Every collection deleted is never a dead end: the page keeps the design's first collection of each place out of
+  sight, where it stood (`<template data-le-kept-collection>`, drawn by the server and kept by the browser's ordering),
+  so the Shop tab says "No collections yet" with + New collection and Show it on, and the new one is made in that place.
+- Open your collections goes only to a page the host says draws collections (`collectionsOn`), never one with nothing
+  to create.
+
 ## 0.24.6 (15 Dec 2026)
 
 - + Add a product never ends in "no list to add another to" when the shop has a list on another page: on a page whose
