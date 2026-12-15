@@ -151,6 +151,8 @@ export const mainShopCollection = (categories) => {
  */
 /** Set when Add a product goes to the page of the shop's cards: the form opens there. */
 export const ADD_CARD_OPEN = 'le-shop-add-card-open';
+/** Set when Add a product adds to a collection on another page: { name, price, line, group, where }, added there. */
+export const ADD_CARD_THERE = 'le-shop-add-card-there';
 const example = (naira) => `₦${naira.toLocaleString('en-NG')}`;
 
 /** Free delivery, the code and its discount are terms; any other priced term is a delivery choice. */
@@ -171,7 +173,7 @@ export const renderShopPanel = ({
     container, config, save, done, notify = () => {}, doc = document,
     categories = [], newCategory = null, renameCategory = null, deleteCategory = null, startEmpty = null, deleteListed = null, categoryProducts = null, importProducts = null, undoImport = null,
     catalogue = null, upload = null, taken = [], flashSale = null, ask = null, products = null, knownSkus = async () => [],
-    attachFile = null, productAdded = null, openProduct = null, addCard = null, cardGroups = () => [],
+    attachFile = null, productAdded = null, openProduct = null, addCard = null, cardGroups = () => [], cardGroupsEverywhere = null,
     groupCollections = () => [], groupCollectionActions = null, keptCollections = () => [],
 }) => {
     // the Add a product form, opened from a collection with that collection chosen (set where the form is drawn)
@@ -434,6 +436,54 @@ export const renderShopPanel = ({
                             notify?.(`Adding ${asked.name}…`);
                             await addCard({ name: asked.name, price: asked.price, line: asked.line ?? '', kind: asked.where });
                             done?.(`${asked.name} is added to ${kind?.label ?? 'your shop'}. It has a page of its own: open it from the list to add its details.`);
+                        } catch (error) {
+                            notify(error.message);
+                        }
+                    })();
+                }
+            } else if (cardGroupsEverywhere) {
+                /*
+                 * A shop is a shop on every page (owner, 15 Dec 2026: "shop shouldn't concern itself with whatever page
+                 * they are on"; "shop is shop no matter what page you're on"): rice added on the Packages page was made a
+                 * package, as only that page's collections were offered. The form is the same on every page and offers
+                 * every collection of the shop, each under the page it is on; one on another page is added there.
+                 */
+                const form = addCardForm(cardGroups().map((one) => ({ ...one, where: null })), [], { everywhere: true });
+                form.hidden = true;
+                add.setAttribute('aria-expanded', 'false');
+                const open = () => {
+                    form.hidden = false;
+                    add.setAttribute('aria-expanded', 'true');
+                    form.querySelector('input')?.focus();
+                };
+                add.addEventListener('click', () => {
+                    if (form.hidden) open();
+                    else { form.hidden = true; add.setAttribute('aria-expanded', 'false'); }
+                });
+                part.append(add, form);
+                openAddCard = (key) => {
+                    open();
+                    const choice = form.querySelector('select.le-shop-card-group');
+                    if (choice && key && [...choice.options].some((option) => option.value === key && !option.disabled)) choice.value = key;
+                    form.scrollIntoView?.({ block: 'center' });
+                };
+                void form.groupsLoaded(cardGroupsEverywhere);
+                // sent here by Add a product on another page: added to its collection on this page, once
+                let asked = null;
+                try {
+                    asked = JSON.parse(win.sessionStorage.getItem(ADD_CARD_THERE) ?? 'null');
+                    win.sessionStorage.removeItem(ADD_CARD_THERE);
+                    if (win.sessionStorage.getItem(ADD_CARD_OPEN) === '1') {
+                        win.sessionStorage.removeItem(ADD_CARD_OPEN);
+                        open();
+                    }
+                } catch { asked = null; }
+                if (asked?.name && asked?.group && (!asked.where || isHere(asked.where))) {
+                    void (async () => {
+                        try {
+                            notify?.(`Adding ${asked.name}…`);
+                            await addCard({ name: asked.name, price: asked.price, line: asked.line ?? '', group: asked.group });
+                            done?.(`${asked.name} is added to ${asked.label || 'your shop'}.`);
                         } catch (error) {
                             notify(error.message);
                         }
@@ -1474,7 +1524,7 @@ export const renderShopPanel = ({
     }
 
     /* Add a product to a shop of cards: its name, price and a line about it, in one of the page's groups of cards. */
-    function addCardForm(groups, kinds = []) {
+    function addCardForm(groups, kinds = [], { everywhere = false } = {}) {
         const form = el('form', 'le-shop-new-product le-shop-new-card');
         form.noValidate = true;
         const labelled = (box, words, hint) => {
@@ -1498,13 +1548,14 @@ export const renderShopPanel = ({
         const group = el('select', 'le-input le-shop-card-group');
         group.id = 'le-shop-card-group';
         // a full group is shown, not chosen: the first with room is (phone walk, 11 Dec 2026: Stillwater's "An hour")
-        for (const one of groups) {
+        const optionFor = (one) => {
             const option = el('option', null, one.full ? `${one.label} (full: ${one.full} at most)` : one.label);
             option.value = one.key;
             option.disabled = Boolean(one.full);
-            group.append(option);
-        }
-        const roomy = groups.find((one) => !one.full);
+            return option;
+        };
+        for (const one of groups) group.append(optionFor(one));
+        let roomy = groups.find((one) => !one.full);
         if (roomy) group.value = roomy.key;
         const kind = el('select', 'le-input le-shop-card-kind');
         kind.id = 'le-shop-card-kind';
@@ -1516,9 +1567,37 @@ export const renderShopPanel = ({
         if (kinds.length) form.append(labelled(kind, 'What are you adding?', 'It is listed with the others of its kind, with a page of its own like theirs.'));
         form.append(labelled(name, 'Product name'), labelled(price, 'Price', `With its figure, as customers read it: ${example(15000)}.`),
             labelled(line, 'A line about it (optional)', 'What customers read under its name.'));
-        if (groups.length > 1) form.append(labelled(group, 'Collection', 'The collection it is listed in. Change it later in the product\u2019s form.'));
+        if (everywhere) form.append(labelled(group, 'Collection', 'Where it is listed: the collection decides the page it shows on, whatever page you are on now.'));
+        else if (groups.length > 1) form.append(labelled(group, 'Collection', 'The collection it is listed in. Change it later in the product\u2019s form.'));
         const go = el('button', 'le-btn le-shop-new-go', 'Add this product');
         go.type = 'submit';
+        /*
+         * Every collection of the shop, each under the page it is on (`load()` answers [{ key, label, full?, where?,
+         * page }]; `where` is another page's address). Asked once the form is drawn: other pages are read for theirs.
+         */
+        form.groupsLoaded = async (load) => {
+            let every = [];
+            try { every = await load(); } catch { every = []; }
+            if (!Array.isArray(every) || !every.length) every = groups;
+            groups.splice(0, groups.length, ...every);
+            const chosenBefore = group.value;
+            group.replaceChildren();
+            const pages = [];
+            for (const one of every) if (!pages.includes(one.page ?? '')) pages.push(one.page ?? '');
+            for (const page of pages) {
+                const holder = page ? el('optgroup') : group;
+                if (page) holder.label = page;
+                for (const one of every.filter((g) => (g.page ?? '') === page)) holder.append(optionFor(one));
+                if (page) group.append(holder);
+            }
+            roomy = every.find((one) => !one.full);
+            group.value = every.some((one) => one.key === chosenBefore && !one.full) ? chosenBefore : (roomy?.key ?? '');
+            form.querySelector('.le-shop-groups-full')?.remove();
+            form.querySelector('.le-shop-no-groups')?.remove();
+            go.disabled = !roomy;
+            if (!every.length) form.insertBefore(el('p', 'le-hint le-hint--warn le-shop-no-groups', 'Your shop has no collection to add a product to. Make one under Collections first.'), go);
+            else if (!roomy) form.insertBefore(el('p', 'le-hint le-hint--warn le-shop-groups-full', 'Every collection is full. Delete a product from one first, then add yours.'), go);
+        };
         // every group full: said before the owner types, not after they press Add
         const allFull = groups.length > 0 && !roomy;
         if (allFull) {
@@ -1564,8 +1643,20 @@ export const renderShopPanel = ({
                 return;
             }
             const chosen = groups.find((one) => one.key === group.value) ?? roomy ?? groups[0];
+            if (!chosen) return notify('Choose the collection it goes in.');
             go.disabled = true;
             go.textContent = 'Adding…';
+            if (chosen.where) {
+                // on another page: added there, where it shows the moment it is made
+                const win = doc.defaultView ?? window;
+                try {
+                    win.sessionStorage.setItem('le-open-tab', 'Shop');
+                    win.sessionStorage.setItem(ADD_CARD_THERE, JSON.stringify({ name: name.value.trim(), price: price.value.trim(), line: line.value.trim(), group: chosen.key, where: chosen.where, label: chosen.label }));
+                } catch { /* asked again there */ }
+                win.location.assign(chosen.where);
+
+                return;
+            }
             try {
                 await addCard({ name: name.value.trim(), price: price.value.trim(), line: line.value.trim(), group: chosen.key });
                 done?.(`${name.value.trim()} is added to ${chosen.label}.`);
