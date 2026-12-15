@@ -1,5 +1,12 @@
 # ShipFast Live Edit for WordPress
 
+## 0.24.2 (15 Dec 2026)
+
+- Every delivery choice can be removed in the Shop tab, the design's first one too, while another is left; the next
+  becomes the standard delivery.
+- The code a template's pages offer has Remove this code in Offers: its line, code and discount come off every page.
+- Start afresh takes that code with the samples, and says the delivery choices stay.
+
 ## 0.24.1 (15 Dec 2026)
 
 - Start afresh: while a template's sample products and collections are there, the Shop tab opens on Start afresh.
