@@ -42,7 +42,7 @@ import { legalPageStart, menuOrder, renderPagesList, startsOffered, whenSaid } f
 import { LEAVE_QUESTION, guardLeaving } from './unsaved.js';
 import { insertionNear, sectionName, sectionUnder, shownSectionLists, shownSections } from './section-inserter.js';
 import { DETAIL_MODE, addressBeside, copiedItemSettings, copiedStyles, copyPageForCard, deletablePage, deletePage, detailAddress, detailFactTargets, keyMap, linksTo, linksWarning, showOnlyTheDetail } from './card-page.js';
-import { renderChoice } from './choice.js';
+import { renderChoice, choiceKey as choiceKeyOf, choicesOf as choicesOfList, optionsFor as optionsForChoice } from './choice.js';
 import { COL, COLUMNS, SKU_TAKEN, choosableCollections, collectionsCell, collectionsOfCell, collectionsSaid, gridRows, keepSizesInStep, keptRead, priceAsWritten, productsPlan, readProduct, readShownProduct, rowCells, sharedSkus, shownColumns, stockOfSize, watchedBy, stillHolds } from './products.js';
 import { SALE_HEADS, SALE_KINDS, STOCK_HEAD, amountOf, dayOf, endSaid, flashSalePlan, priceStyleOf, saleFor, writePrice, keepRowInStep, keptProduct, ownPriceOf, ownPricesAmong, readSale, saleLabel, saleLineOf, saleAsked, saleRow, sizeKey, sizesSummary, stockFor, stockPlan, todayIs, withWrites } from './sale.js';
 import { TYPES as FORM_TYPES, changeForm, definitionOf as formDefinitionOf, seedForm } from './forms.js';
@@ -4897,6 +4897,19 @@ const bootLiveEdit = () => {
                 // Offered under the words it would rewrite, and only for
                 // words: there is nothing to say about an icon.
                 if (!asIcon) appendAssist(element, drawerFields.querySelector('textarea'));
+                /*
+                 * The part these words belong to has settings of its own (a kitchen's group of extras: must a customer
+                 * choose from it, and how many may they take, as food ordering sites ask; owner, 15 Dec 2026): set here,
+                 * under its heading's words, where the owner pressed. Not a card's (its panel has them) nor a chart's.
+                 */
+                const part = element.closest('[data-edit-choices][data-edit-choice]:not([data-edit-item]):not([data-chart]):not([data-search])');
+                const partSettings = part ? renderChoice({ item: part, list: part, save: saveSetting, notify, hint: part.getAttribute('data-kit-part-hint') || 'Customers see the result when they order. Nothing else on the page changes.' }) : null;
+                if (partSettings) {
+                    const heading = document.createElement('div');
+                    heading.className = 'le-section-heading';
+                    heading.textContent = part.getAttribute('data-kit-part-title') || 'Settings';
+                    drawerFields.append(heading, partSettings);
+                }
 
             } else {
                 const [type, id] = rest;
@@ -7316,10 +7329,9 @@ const bootLiveEdit = () => {
                 return;
             }
 
-            // A row of social links is four things; cutting the list at
-            // twelve dropped YouTube and said nothing, which reads as "we
-            // could not find it" rather than "we did not show it".
-            const shown = inside.slice(0, 24);
+            // Every part is listed: a cut ("the first 24 of 26") hid the last
+            // ones, and the owner could not reach them from here.
+            const shown = inside;
 
             const heading = document.createElement('div');
             heading.className = 'le-section-heading';
@@ -13046,6 +13058,33 @@ const bootLiveEdit = () => {
                     if (notSaved?.length) return { ok: false, error: String(notSaved[0]) };
 
                     return { ok: true, reload: true, said: saidDone };
+                }
+                if (action.type === 'part_setting') {
+                    /*
+                     * A part's own setting as the owner asked (a group of extras made Required, "up to 2"): the panel
+                     * under its heading sets the same attribute and saves the same key (clicks, chat and voice, one way).
+                     */
+                    const part = [...document.querySelectorAll('[data-edit-choices][data-edit-choice]')].find((node) => choiceKeyOf(node) === action.key);
+                    if (!part) return { ok: false, error: 'That part is not on this page any more.' };
+                    const refused = refusedFor(part);
+                    if (refused) return refused;
+                    const plain = (text) => String(text ?? '').trim().toLowerCase();
+                    const choices = choicesOfList(part);
+                    const choice = choices.find((one) => plain(one.label) === plain(action.setting)) ?? (choices.length === 1 ? choices[0] : null);
+                    if (!choice) return { ok: false, error: `It has no setting called ${action.setting}. Its settings are ${choices.map((one) => one.label).join(', ')}.` };
+                    const options = optionsForChoice(choice, document);
+                    const option = options.find((one) => plain(one.label) === plain(action.choice) || plain(one.value) === plain(action.choice));
+                    if (!option) return { ok: false, error: `${choice.label} has no choice called ${action.choice}. Its choices are ${options.map((one) => one.label).join(', ')}.` };
+                    const was = part.getAttribute(choice.attr) ?? '';
+                    part.setAttribute(choice.attr, option.value);
+                    try {
+                        await saveSetting(action.key, JSON.stringify(Object.fromEntries(choices.map((one) => [one.attr, part.getAttribute(one.attr) ?? '']))), action.label || choice.label);
+                    } catch (error) {
+                        part.setAttribute(choice.attr, was);
+                        return { ok: false, error: error.message };
+                    }
+
+                    return { ok: true, reload: true };
                 }
                 if (action.type === 'chart') {
                     /*

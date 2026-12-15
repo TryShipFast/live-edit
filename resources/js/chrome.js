@@ -1991,6 +1991,9 @@ textarea.le-input { border-radius: var(--le-r-control); }
 .le-subject.le-hidden + .le-fields { padding-top: 24px; }
 .le-shop-list { display: grid; gap: 8px; }
 .le-shop-row { padding: 8px 12px; border-radius: var(--le-r-card); background: var(--le-tint); }
+.le-shop-group { list-style: none; margin: 10px 0 2px; font-size: 12px; font-weight: 600; color: var(--le-body); }
+.le-shop-group--section { margin-top: 14px; font-size: 13px; color: var(--le-ink, inherit); }
+.le-shop-group--inner { padding-left: 10px; }
 .le-shop-section { padding: 0; margin: 0 0 24px; }
 .le-help-faq details { padding: 0; }
 .le-help-faq summary { padding: 12px 0; }

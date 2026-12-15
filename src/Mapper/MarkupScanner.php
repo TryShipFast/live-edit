@@ -589,7 +589,7 @@ class MarkupScanner
                 continue;
             }
             $saved = json_decode((string) $overrides[$key], true);
-            $list = $xpath->query('ancestor::*[@data-edit-choices][1]', $item)->item(0);
+            $list = $xpath->query('ancestor-or-self::*[@data-edit-choices][1]', $item)->item(0);
             $declared = $list instanceof DOMElement ? json_decode($list->getAttribute('data-edit-choices'), true) : null;
             if (! is_array($saved) || array_is_list($saved) || ! is_array($declared)) {
                 continue;

@@ -290,7 +290,35 @@ export const renderShopPanel = ({
             bin.addEventListener('click', () => deleteListed(product));
             return [bin];
         };
-        for (const product of designed) row(product.name, product.href ?? product.shown, [...(product.download ? [downloadFile(product)] : []), ...binFor(product)], product.id);
+        /*
+         * A menu listed as food ordering sites list it (owner, 15 Dec 2026: "check food ordering sites"): each group of
+         * cards under its own heading, in the page's order (Ann's Kitchen: Rice meals, Soups and swallow..., then
+         * "Extras, by the portion" with Sides, Swallow, Proteins and Drinks), so an extra is never lost among the dishes.
+         * A shop whose products are in no named group lists them as before.
+         */
+        const grouped = designed.some((product) => product.group);
+        let lastSection = null;
+        let lastGroup = null;
+        // a section, then its groups, then their dishes, each where it first stands on the page (place), or
+        // where it first comes in the list when the page did not say
+        const placeOf = (product, i) => (Number.isFinite(product.place) ? product.place : 1e9 + i);
+        const firstAt = (same) => Math.min(...designed.map((one, i) => (same(one) ? placeOf(one, i) : Infinity)));
+        const order = grouped ? [...designed].map((product, i) => ({ product, i })).sort((a, b) => {
+            const section = (p) => firstAt((one) => (one.section ?? '') === (p.section ?? ''));
+            const group = (p) => firstAt((one) => (one.section ?? '') === (p.section ?? '') && (one.group ?? '') === (p.group ?? ''));
+            return section(a.product) - section(b.product) || group(a.product) - group(b.product)
+                || placeOf(a.product, a.i) - placeOf(b.product, b.i) || a.i - b.i;
+        }).map((one) => one.product) : designed;
+        for (const product of order) {
+            if (grouped) {
+                const sectionName = product.section && product.section !== product.group ? product.section : '';
+                if (sectionName && sectionName !== lastSection) ul.append(el('li', 'le-shop-group le-shop-group--section', sectionName));
+                if ((product.group ?? '') !== lastGroup) ul.append(el('li', `le-shop-group${sectionName ? ' le-shop-group--inner' : ''}`, product.group || 'Other products'));
+                lastSection = sectionName;
+                lastGroup = product.group ?? '';
+            }
+            row(product.name, product.href ?? product.shown, [...(product.download ? [downloadFile(product)] : []), ...binFor(product)], product.id);
+        }
         /*
          * A product of the owner's own in no collection is on no shop page: counted here, shown nowhere (a car wash's
          * "Your products (11)" beside a shop page of 7; products added before 0.23.39 went into no collection). Said on

@@ -8,6 +8,7 @@
  */
 
 import { cardOf, cardSettingsOf } from './card-parts.js';
+import { choiceKey, choicesOf, chosen as chosenOf, optionsFor } from './choice.js';
 import { declaredStyleProps, displayedValue, ownTextOf, shownWords, stylePropsFor } from './support.js';
 import { KINDS as CHART_KINDS, chartData, columnsOf, kindOf as chartKindOf, mostFor as chartMost, rowsOf, tableOf } from './data-kit.js';
 import { seedForm, staysBecause, TYPE_NAMES } from './forms.js';
@@ -522,6 +523,8 @@ export function pageForTheChat(root = document) {
         business: businessOf(doc, root),
         tables: tablesOf(root),
         charts: chartsOf(root),
+        // a part's own settings (a kitchen's group of extras: required or optional, how many on a plate), as its panel sets them
+        part_settings: partSettingsOf(doc, root),
         // the videos from YouTube or Vimeo and the maps to an address, each as its panel shows it (embeds.js)
         videos: videosOf(root),
         maps: mapsOf(root),
@@ -570,6 +573,27 @@ export function pageForTheChat(root = document) {
  * The page's charts, each with its kind and its rows as its grid shows them, so the chat can change a chart the way its
  * grid does (the comprehensive walk, 14 Nov 2026: 261 of Halvermoor University's 342 gaps were its charts).
  */
+/**
+ * The settings parts of the page keep on themselves (a kitchen's group of extras: must a customer choose from it, the
+ * most portions on one plate), as the panel under their heading sets them: the part's key, its name (its heading's
+ * words), and each setting with its options and the one chosen, in the owner's words.
+ */
+export const partSettingsOf = (doc, root) => [...root.querySelectorAll('[data-edit-choices][data-edit-choice]:not([data-edit-item]):not([data-chart]):not([data-search])')]
+    .filter((part) => !part.closest('#live-edit-ui') && choiceKey(part))
+    .slice(0, 20)
+    .map((part) => ({
+        id: cut(choiceKey(part), 120),
+        name: cut(clean(part.querySelector('h1, h2, h3, h4')?.textContent ?? '') || part.getAttribute('data-label') || 'Part', 80),
+        ...(part.getAttribute('data-kit-part-title') ? { about: cut(part.getAttribute('data-kit-part-title'), 80) } : {}),
+        settings: choicesOf(part).map((choice) => {
+            const options = optionsFor(choice, doc);
+            const now = chosenOf(part, choice);
+
+            return { setting: cut(choice.label, 80), options: options.map((o) => cut(o.label, 60)), chosen: options.filter((o) => now.includes(o.value)).map((o) => cut(o.label, 60))[0] ?? '' };
+        }).filter((one) => one.options.length),
+    }))
+    .filter((part) => part.settings.length);
+
 const chartsOf = (root) => {
     const charts = [];
     // only the layout shown (a dashboard home carries three, eleven charts each: Tallyline), and room for every one

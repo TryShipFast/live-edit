@@ -54,4 +54,17 @@ class ACardFilesItselfWhenPublishedTest extends TestCase
         );
         $this->assertStringContainsString('data-cat="ext"', $bare);
     }
+
+    public function test_a_part_keeps_its_own_settings_on_itself(): void
+    {
+        // A kitchen's group of extras (Ann's Kitchen): declared and keyed on the group itself, not on a list around it.
+        $group = '<section data-extras="swallow" data-extras-need="optional" data-extras-most="10" data-edit-choice="setting:tpl:swallow"'
+            .' data-edit-choices="[{&quot;attr&quot;:&quot;data-extras-need&quot;,&quot;options&quot;:[{&quot;value&quot;:&quot;required&quot;}]},{&quot;attr&quot;:&quot;data-extras-most&quot;,&quot;options&quot;:[{&quot;value&quot;:&quot;1&quot;}]}]">'
+            .'<h3 data-edit="setting:tpl:h">Swallow</h3></section>';
+
+        $html = (new MarkupScanner)->applyOverrides($group, ['tpl:swallow' => '{"data-extras-need":"required","data-extras-most":"1","onclick":"x"}']);
+
+        $this->assertStringContainsString('data-extras-need="required" data-extras-most="1"', $html);
+        $this->assertStringNotContainsString('onclick', $html);
+    }
 }

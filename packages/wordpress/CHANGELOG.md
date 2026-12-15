@@ -1,5 +1,17 @@
 # ShipFast Live Edit for WordPress
 
+## 0.23.98 (15 Dec 2026)
+
+- A part can keep settings of its own (a menu's group of extras: Optional or Required, the most portions on one plate):
+  the template declares them with data-kit-part-choices, and pressing any words in the part shows them under its Text
+  box. They are saved together and written onto the part, in the editor and when publishing.
+- Ask AI and voice change them too: "make swallow optional", "let customers pick up to 3 proteins".
+- A shop of cards can start empty (Start with an empty shop), and Add a product puts a new one into the emptied groups.
+- The Shop tab lists a menu in its groups, in the site's order (Rice meals, Soups and swallow, then Extras with Sides,
+  Swallow, Proteins and Drinks), so an extra is never lost among the dishes.
+- A section's panel is called by its heading as it reads now, so renaming the heading renames the panel.
+- "Inside this" lists every part of a section, not "the first 24 of 26".
+
 ## 0.23.97 (15 Dec 2026)
 
 - A product card the owner copied (a dish added from the Shop tab, or a card's + Add) is its own product while editing:

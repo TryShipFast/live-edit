@@ -56,9 +56,32 @@ const fieldName = (field) => {
     return '';
 };
 
+/**
+ * The words of a section's own heading as they read now: the one its aria-labelledby names, else, for a section or
+ * a declared instance, its first h1 to h3 that is not inside a card of a list within it.
+ */
+const headingNow = (element) => {
+    const doc = element.ownerDocument;
+    const by = element.getAttribute('aria-labelledby');
+    let heading = by ? doc?.getElementById(by.split(/\s+/)[0]) : null;
+    if (!heading && (element.tagName === 'SECTION' || element.hasAttribute('data-instance'))) {
+        heading = [...element.querySelectorAll('h1, h2, h3')].find((h) => {
+            const item = h.closest('[data-edit-item], [data-item]');
+            return !item || item === element || !element.contains(item);
+        }) ?? null;
+    }
+    if (!heading || !element.contains(heading) || !/^H[1-6]$/.test(heading.tagName)) return '';
+
+    return (heading.textContent || '').replace(/\s+/g, ' ').trim();
+};
+
 export const partName = (element) => {
     if (!element?.getAttribute) return '';
     // a part that is a whole piece of the design on its own (a closure notice, data-instance) is called by its name
+    // a section is called by its heading as it reads now, so renaming the heading renames the panel (the Kit's
+    // data-label was written from the heading the template shipped with)
+    const own = element.hasAttribute('data-edit-label') ? '' : headingNow(element);
+    if (own) return own.length > 80 ? own.slice(0, 80) : own;
     const given = element.getAttribute('data-edit-label') || (element.hasAttribute('data-instance') ? element.getAttribute('data-label') : null);
     if (given) return given.length > 80 ? given.slice(0, 80) : given;
 
