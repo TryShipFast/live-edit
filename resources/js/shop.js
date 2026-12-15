@@ -446,13 +446,23 @@ export const renderShopPanel = ({
             for (const one of designed) if (one.shown && one.inAList !== false) counted.set(one.shown, (counted.get(one.shown) ?? 0) + 1);
             // a shop emptied of its cards: the page its groups are on (TheShopTheyRun `lists`), where the first is added
             if (!counted.size) for (const one of Object.values(config?.lists ?? {})) if (one?.shown) counted.set(one.shown, (counted.get(one.shown) ?? 0) + 1);
-            const where = [...counted.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+            let where = [...counted.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
             // this page, or any page whose groups take products (a kitchen's packages page as well as its menu)
             const samePage = (at) => { try { return new URL(at, win.location.href).pathname === win.location.pathname; } catch { return true; } };
-            const here = !where || samePage(where) || [...counted.keys()].some(samePage)
+            let here = !where || samePage(where) || [...counted.keys()].some(samePage)
                 || Object.values(config?.lists ?? {}).some((one) => one?.shown && samePage(one.shown));
             const groups = here ? cardGroups() : [];
             const form = groups.length ? addCardForm(groups) : null;
+            /*
+             * No list here to add to, but another page has one (a kitchen's home page, its menu emptied: the owner saw
+             * "This design sells only the products above" on an empty shop, owner 15 Dec 2026: "no form, nothing"):
+             * the button takes them there, with the form open, as it does from a page that shows no products.
+             */
+            let sentHere = false; // sent here by Add a product on another page: never sent back again
+            try { sentHere = (doc.defaultView ?? window).sessionStorage.getItem(ADD_CARD_OPEN) === '1'; } catch { /* not sent */ }
+            const elsewhere = !form && here && !sentHere ? [...counted.entries(), ...Object.values(config?.lists ?? {}).map((one) => [one?.shown, 0])]
+                .filter(([at]) => at && !samePage(at)).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null : null;
+            if (elsewhere) { where = elsewhere; here = false; }
             /*
              * Nowhere to add one: no page shows the shop's cards, or this is that page and it has no list of them (a
              * clinic's one gift voucher, a blog's e-book on a page of its own). The button went to a page that offered
@@ -613,6 +623,31 @@ export const renderShopPanel = ({
      * renames it (its heading); a bin deletes one the owner can add to (a course); + Add a product fills it.
      */
     const onThePage = groupCollectionActions && !groups ? groupCollections() : [];
+    /*
+     * None on this page, but the shop's collections are on another (a kitchen's home page: its courses are on the menu;
+     * owner, 15 Dec 2026: "you see add a product no add a collection"): said here, with the way to them.
+     */
+    const collectionsAt = !onThePage.length && !groups && groupCollectionActions ? (() => {
+        const win = doc.defaultView ?? window;
+        const same = (at) => { try { return new URL(at, win.location.href).pathname === win.location.pathname; } catch { return true; } };
+        const counted = new Map();
+        for (const one of Object.values(config?.lists ?? {})) if (one?.shown && !same(one.shown)) counted.set(one.shown, (counted.get(one.shown) ?? 0) + 1);
+
+        const [at, lists] = [...counted.entries()].sort((a, b) => b[1] - a[1])[0] ?? [null, 0];
+
+        return lists > 1 ? at : null; // several lists of cards on one page are its collections
+    })() : null;
+    if (collectionsAt) {
+        const away = section('Collections', 'Your collections, like the courses of a menu, are on another page of your website. Open it to add, rename or fill them.', 'categories');
+        const go = button('le-btn-outline le-wide le-open-collections', 'Open your collections');
+        go.addEventListener('click', () => {
+            const win = doc.defaultView ?? window;
+            try { win.sessionStorage.setItem('le-open-tab', 'Shop'); } catch { /* one more press */ }
+            win.location.assign(collectionsAt);
+        });
+        away.append(go);
+        parts.push(away);
+    }
     if (onThePage.length) {
         groups = section('Collections', 'How your products are grouped for customers, like the courses of a menu. Add products to a collection, rename it, or make a new one.', 'categories');
         const rows = el('ul', 'le-shop-list le-shop-categories le-shop-collections-here');

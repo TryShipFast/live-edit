@@ -1,5 +1,12 @@
 # ShipFast Live Edit for WordPress
 
+## 0.24.6 (15 Dec 2026)
+
+- + Add a product never ends in "no list to add another to" when the shop has a list on another page: on a page whose
+  list is not there (an emptied shop's home page) it opens that page with the form open, and a page sent there is never
+  sent back. A page with no collections, in a shop whose collections are on another page, says so in the Shop tab with
+  Open your collections.
+
 ## 0.24.5 (15 Dec 2026)
 
 - The Shop tab's How customers pay says, in the host's own words where it gives them (`setUpSays`, `setUpOpen`,
