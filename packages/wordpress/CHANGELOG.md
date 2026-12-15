@@ -1,5 +1,19 @@
 # ShipFast Live Edit for WordPress
 
+## 0.24.9 (15 Dec 2026)
+
+- A shop is a shop on every page: the Shop tab's + Add a product is the same form wherever the owner is, and offers
+  every collection of the shop, each under the page it is on (read from those pages as the editor draws them). One on
+  another page is added there, the editor taking the owner to it. A copy of products set up on another page (a home
+  page's packages) and a list of groups are never offered.
+- A new product is a new product: it is drawn from a card's markup, as every list item is, but nothing of that card is
+  kept. Its photo, description, each part the design names (Serves, Allergens, Price before the promo; never a label),
+  each list inside it (down to one empty line) and its settings (the extras it offers) are saved empty under its own
+  keys, from a card on the page or, in an emptied list, from the design card the host hands over (`lists[].html`). Its
+  line is saved where the page marks its products' records too.
+- A list inside a card with every line taken out in the product form keeps its first line, empty, so + Add a line works
+  again.
+
 ## 0.24.8 (15 Dec 2026)
 
 - The Shop tab's New collection form is spaced like its other fields: the name's label over its box (a `.le-field`), and

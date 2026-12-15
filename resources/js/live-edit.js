@@ -34,7 +34,7 @@ import { renderSeoPanel } from './seo.js';
 import { productCardsSaid } from './product-cards-said.js';
 import { attachADownload, downloadAttachedWords, mainShopCollection, renderShopPanel, withWhatsappNumber } from './shop.js';
 import { productChanged, renderProductForm, renderProductsList } from './product-form.js';
-import { cardOf as productCardOf, cardSettingsChanged, renderCardParts } from './card-parts.js';
+import { cardOf as productCardOf, cardSettingsChanged, listsOf as listsInCard, renderCardParts } from './card-parts.js';
 import { renderCsvImport, renderNewCollection, renderSearchPanel, renderTableEditor } from './collections-panel.js';
 import { renderImport, undoTheLastImport, UNDO_KEY } from './catalogue.js';
 import { AT_THE_TOP, aChartOrTable, addedWith, besidePlace, describeStructure, factTargets, hrefTo, legalPageCopy, namesItsPage, newAddedId, pageSharedByCards, nounFor, orderWith, pageBase, pageOfLink, firstLike, makeCategory, renderCategoryProducts, renderNewCategory, renderNewPage, renderSectionBrowser, renamedPageAddress } from './pages.js';
@@ -1820,6 +1820,7 @@ const bootLiveEdit = () => {
             // a shop of cards with no page each (Ann's Kitchen's dishes): Add a product adds a card (shop.js addCardForm)
             addCard: (spec) => addACard(spec),
             cardGroups: () => groupsOfCards(),
+            cardGroupsEverywhere: () => groupsOnEveryPage(),
             // a shop's collections drawn on its page (data-kit-collection): listed, renamed, deleted, made and filled
             groupCollections: () => shopCollectionsOnThePage(),
             // the places a page makes collections in once every one there is deleted (keptCollectionsIn)
@@ -5807,11 +5808,13 @@ const bootLiveEdit = () => {
             && item.querySelector('[data-kit-name]') && item.querySelector('[data-kit-price]')
             && (item.matches('[data-kit-action~="commerce.add-to-bag"]') || item.querySelector('[data-kit-action~="commerce.add-to-bag"]'))
             && !item.querySelector('[data-kit-action~="commerce.product"]'));
-        const groupsOfCards = () => {
+        const groupsOfCards = (root = document) => {
             const seen = new Set();
 
-            return [...document.querySelectorAll('main [data-edit-list]')]
+            return [...root.querySelectorAll('main [data-edit-list]')]
                 .filter((list) => list.dataset.editListKind !== 'sections' && !list.closest('[data-kit-computed]')
+                    // never a list of groups (a kitchen's "Groups of extras"): its products are in the lists inside it
+                    && ![...list.children].some((child) => child.dataset?.editItem && child.querySelector(':scope [data-edit-list] [data-kit-product]'))
                     // or a group of cards emptied (Start with an empty shop, every card deleted): the host knows its design card
                     && ([...list.children].some(soldWhereItStands) || Boolean(designedCardOf(list))))
                 .map((list) => {
@@ -5831,10 +5834,50 @@ const bootLiveEdit = () => {
                         if (kinds.length) return kinds.map((one) => ({ key: one.key, label: one.title, ...full }));
                     }
 
-                    return [{ key: list.dataset.editList, label: (said || list.dataset.editListLabel || list.closest('[data-edit-section-label]')?.dataset.editSectionLabel || 'Products').trim(), ...full }];
+                    // a copy of products set up on another page (a kitchen's home page packages, drawn from Packages)
+                    // (an emptied one is told by the design card the host keeps for it)
+                    const mirrors = Boolean(list.querySelector('[data-kit-computed="from-page"]'))
+                        || /data-kit-computed="from-page"/.test(designedCardOf(list)?.html ?? '');
+
+                    return [{ key: list.dataset.editList, label: (said || list.dataset.editListLabel || list.closest('[data-edit-section-label]')?.dataset.editSectionLabel || 'Products').trim(), ...full, ...(mirrors ? { mirrors } : {}) }];
                 })
                 .flat()
                 .filter((one) => !seen.has(one.key) && seen.add(one.key));
+        };
+        /*
+         * Every collection a product can be added to, on every page of the shop (owner, 15 Dec 2026: "shop is shop no
+         * matter what page you're on"; rice added on the Packages page had been made a package, as only that page's
+         * collections were offered). This page's, then each other page's that lists the shop's cards (the host's
+         * `lists` and products sold by their card), read from that page as the editor draws it. Each says its page.
+         */
+        let groupsElsewhere = null;
+        const pageNameOf = (doc) => (doc?.querySelector('title')?.textContent ?? '').split(/\s+[|\u2013\u2014-]\s+/)[0].trim();
+        const groupsOnEveryPage = async () => {
+            const samePage = (address) => { try { return new URL(address, window.location.href).pathname.replace(/\/+$/, '') === window.location.pathname.replace(/\/+$/, ''); } catch { return false; } };
+            // never a copy of products set up on another page: they are added where they are set up
+            const own = (one) => !one.mirrors;
+            const mine = groupsOfCards().filter(own).map((one) => ({ ...one, where: null, page: pageNameOf(document) || 'This page' }));
+            const shop = window.liveEditShop ?? {};
+            const pages = [...new Set([
+                ...Object.values(shop.lists ?? {}).map((one) => one?.shown),
+                ...(shop.products ?? []).filter((one) => one?.inAList && !one.href).map((one) => one.shown),
+            ].filter((at) => typeof at === 'string' && at && !samePage(at)))];
+            groupsElsewhere ??= Promise.all(pages.map(async (at) => {
+                try {
+                    const response = await fetch(at, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
+                    if (!response.ok) return [];
+                    const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+                    const page = pageNameOf(doc) || at;
+
+                    return groupsOfCards(doc).filter(own).map((one) => ({ ...one, where: at, page }));
+                } catch {
+                    return [];
+                }
+            })).then((all) => all.flat());
+            const theirs = await groupsElsewhere;
+            const seen = new Set(mine.map((one) => one.key));
+
+            return [...mine, ...theirs.filter((one) => !seen.has(one.key) && seen.add(one.key))];
         };
         /*
          * A shop's collections drawn on a page (owner, 15 Dec 2026: "Both we have said this times without numbers.
@@ -6163,6 +6206,46 @@ const bootLiveEdit = () => {
 
             return made;
         };
+        /*
+         * A new product is a new product (owner, 15 Dec 2026: "no copying of any product"; "a new product is a new
+         * product"; rice added on Packages came with the Egusi deal's "What's in it", its photo and its extras). A card
+         * is drawn from another card's markup, as every list item is, so every part that is the product's own is saved
+         * empty under the new card's keys: its photo, its description, each part the design names (Serves, Allergens,
+         * Price before the promo; never a label such as "Goes with:"), each list inside it down to one empty line (an
+         * emptied list could take no line again), and its settings (the extras it offers) unticked. Its name, price,
+         * line and collection are then saved by the caller. `copy` is the card as it will be drawn (copyOfItem).
+         */
+        const blankTheNewCard = async (copy, list, name, keysFor = (key) => [key]) => {
+            const said = `“${name}”: a new product, with nothing of another`;
+            const blank = async (key, value = '') => { for (const one of keysFor(key)) await patiently(() => saveSetting(one, value, said)); };
+            const inside = listsInCard(copy);
+            const inALine = (node) => inside.some((one) => one.list.contains(node));
+            const isLabel = (node) => node.matches('b, strong, dt, label') || /^before\b/i.test(node.getAttribute('data-edit-label') ?? '');
+            const own = [...copy.querySelectorAll('[data-edit-label], [data-kit-about], [data-field*="desc"]')]
+                .filter((node) => (node.matches('[data-edit^="setting:"], [data-kit-record-edit]'))
+                    && !node.matches('[data-kit-name], [data-kit-price], [data-kit-collection-name], img')
+                    && !node.closest('button, a, [data-kit-action], [data-kit-computed]')
+                    && !isLabel(node) && !inALine(node));
+            for (const node of own) {
+                const key = keyIn(node);
+                if (key) await blank(key);
+            }
+            for (const picture of copy.querySelectorAll('img[data-edit-img]')) {
+                const key = (picture.getAttribute('data-edit-img') ?? '').replace(/^setting:/, '');
+                if (!key) continue;
+                await blank(key);
+                await blank(`${key}Alt`);
+            }
+            for (const one of inside) {
+                const first = one.items[0];
+                if (!first) continue;
+                await blank(first.key);
+                await blank(one.key, JSON.stringify([first.id]));
+            }
+            const choiceKey = choiceKeyOf(copy);
+            const settings = choicesOfList(list.closest('[data-edit-choices]') ?? list);
+            if (choiceKey && settings.length) await blank(choiceKey, JSON.stringify(Object.fromEntries(settings.map((one) => [one.attr, '']))));
+        };
         const addACard = async ({ name, price, line = '', group, kind, collectionName = '' }) => {
             if (kind) {
                 await addAProductWithItsPage({ name, price, line });
@@ -6197,6 +6280,17 @@ const bootLiveEdit = () => {
                 // under the card's own copy key (how the editor draws a product's words, data-kit-record-edit) and, in a
                 // copied section, the key publishing reads too (its data-edit, with the section's copy in it)
                 const keysOf = (key) => [...new Set([`${key}@${id}`, keyed(key)])];
+                // nothing of the design's sample card but its look (the host hands its markup: TheShopTheyRun `lists`)
+                if (designedCard.html) {
+                    const holder = document.createElement('template');
+                    holder.innerHTML = designedCard.html;
+                    const card = holder.content.firstElementChild;
+                    if (card) {
+                        await blankTheNewCard(card, list, name, keysOf);
+                        const about = card.querySelector('[data-kit-about][data-edit], [data-field*="desc"][data-edit]');
+                        if (line && keyIn(about)) for (const key of keysOf(keyIn(about))) await patiently(() => saveSetting(key, line, `About “${name}”: ${line}`));
+                    }
+                }
                 for (const key of keysOf(designedCard.name)) await patiently(() => saveSetting(key, name, `Product “${name}”: Added to “${groupLabel}” at ${price}`));
                 if (designedCard.price) for (const key of keysOf(designedCard.price)) await patiently(() => saveSetting(key, price, `Price of “${name}”: ${price}`));
                 // the collection it is in, where a shop's collections are its kinds (data-kit-collection-name)
@@ -6216,7 +6310,8 @@ const bootLiveEdit = () => {
              * The card's own line: the field the design calls its description, else the first paragraph of words after
              * its name (never a label above it: a package's "Promos" took the line on the first try).
              */
-            const words = [...copy.querySelectorAll('p[data-edit], [data-edit][data-field*="desc"]')].filter((node) => !node.closest('[data-kit-name], [data-kit-price], button, a, [data-kit-variant]')
+            // its words under the product's record too (data-kit-record-edit, where the page marks its products' records)
+            const words = [...copy.querySelectorAll('p[data-edit], [data-edit][data-field*="desc"], p[data-kit-record-edit], [data-kit-about][data-kit-record-edit]')].filter((node) => !node.closest('[data-kit-name], [data-kit-price], button, a, [data-kit-variant]')
                 && !node.querySelector('[data-kit-name], [data-kit-price]'));
             const named = copy.querySelector('[data-kit-name]');
             const described = words.find((node) => /desc|short|summary|blurb/i.test(`${node.dataset.field ?? ''} ${node.className ?? ''}`));
@@ -6225,7 +6320,8 @@ const bootLiveEdit = () => {
              * Said in words in Changes and the Publish review, which read "Text Walk test item", "Text ₦5,000" and
              * "Text A list of 8 items" from any other page (novice walk, 10 Dec 2026): the product and where it went.
              */
-            await storeTheCopysContent(source, id);
+            // a new product is a new product: nothing of the card it is drawn from (never storeTheCopysContent)
+            await blankTheNewCard(copy, list, name);
             await patiently(() => saveSetting(nameKey, name, `Product “${name}”: Added to “${groupLabel}” at ${price}`));
             await patiently(() => saveSetting(priceKey, price, `Price of “${name}”: ${price}`));
             if (lineKey && line) await patiently(() => saveSetting(lineKey, line, `About “${name}”: ${line}`));

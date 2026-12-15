@@ -210,6 +210,14 @@ export const renderCardParts = ({ card, record = {}, save, copyOf, newId, doc = 
                 await save(keyOf(words), row.now.trim(), state.label);
                 ids.push(id);
             }
+            /*
+             * Every line taken out: the list keeps its first line, empty and out of sight, as a list with no line left
+             * has nothing to draw a new one from, and + Add a line was dead from then on (owner, 15 Dec 2026).
+             */
+            if (!ids.length && state.items[0]) {
+                if (state.items[0].was !== '') await save(state.items[0].key, '', state.label);
+                ids.push(state.items[0].id);
+            }
             await save(state.key, JSON.stringify(ids), state.label);
         }
         if (choices.length && choices.some(({ choice }) => settingsNow()[choice.attr] !== settingsBefore[choice.attr])) {
