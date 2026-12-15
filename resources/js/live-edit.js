@@ -9068,7 +9068,11 @@ const bootLiveEdit = () => {
             const collections = categories.filter((category) => !category.made && category !== main && !String(main?.id ?? '').startsWith(`${category.id}/`));
             const sampleIds = new Set(designed.map((product) => String(product.id)));
 
-            return { builder, main, own: [], going, cards, staying, collections, sampleIds };
+            // the code the design offers on its pages (FIRSTPLATE) goes with the samples, its line saved empty
+            const dealFields = (window.liveEditShop?.fields ?? []).filter((field) => field.lineKeys?.length && (field.label === 'Promo code' || field.label === 'Promo discount'));
+            const deal = dealFields.length ? { name: dealFields.find((field) => field.label === 'Promo code')?.value || 'the code on your pages', lines: [...new Set(dealFields.flatMap((field) => [...field.lineKeys, ...(field.keys ?? [])]))] } : null;
+
+            return { builder, main, own: [], going, cards, staying, collections, sampleIds, deal };
         };
         const startWithAnEmptyShop = async (plan, { chat = false } = {}) => {
             const { builder, main, own, going, cards = [], collections } = plan;
@@ -9127,6 +9131,7 @@ const bootLiveEdit = () => {
                 await saveOnce(builder.pageSlugsKey, Object.keys(slugs).length ? JSON.stringify(slugs) : '', 'collection addresses');
                 builder.pageSlugs = slugs;
             }
+            for (const line of plan.deal?.lines ?? []) await saveOnce(line, '', 'the sample code taken off your pages');
             savedTogether([...new Set(keys)], 'Start afresh');
             // by chat, the chat draws the page again once its answer is shown
             if (chat) return;
@@ -9140,16 +9145,18 @@ const bootLiveEdit = () => {
             const count = plan.going.length + plan.own.length + plan.cards.length;
             // nothing it could delete: every product a card on a page shared with others (Ann's Kitchen's dishes on
             // its menu, novice walk, 10 Dec 2026), said instead of a dialog that changed nothing
-            if (!count && !plan.collections.length) {
+            if (!count && !plan.collections.length && !plan.deal) {
                 notify(plan.staying.length ? 'Your products are cards on your pages, not pages of their own. Press a product’s pencil to open its page, then delete its card there.' : 'There are no samples left: everything in your shop is yours.');
 
                 return false;
             }
             const shows = el('div', 'le-collection-delete');
             const many = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
-            shows.append(el('p', null, [count ? many(count, 'sample product') : '', plan.collections.length ? many(plan.collections.length, 'sample collection') : ''].filter(Boolean).join(' and ') + (plan.going.length || plan.collections.length ? ' go, with their pages.' : ' go from your pages.') + ' Anything you added stays.'));
+            if (count || plan.collections.length) shows.append(el('p', null, [count ? many(count, 'sample product') : '', plan.collections.length ? many(plan.collections.length, 'sample collection') : ''].filter(Boolean).join(' and ') + (plan.going.length || plan.collections.length ? ' go, with their pages.' : ' go from your pages.') + ' Anything you added stays.'));
             // a shop of cards keeps its groups (Ann's Kitchen's Rice meals, Soups and swallow), each empty, ready for its own
             if (plan.cards.length && !plan.going.length) shows.append(el('p', 'le-hint', 'Your pages and their groups stay, empty, ready for your own. Add a product puts one in the group you choose.'));
+            if (plan.deal) shows.append(el('p', null, `The sample code ${plan.deal.name} comes off your pages.`));
+            if (window.liveEditShop?.delivery?.choices?.length) shows.append(el('p', 'le-hint', 'Your delivery choices stay, so customers can still check out: change or remove them in Delivery.'));
             if (plan.main) shows.append(el('p', 'le-hint', `Your shop page (“${plan.main.title}”) stays, empty, ready for your own.`));
             if (plan.staying.length) {
                 shows.append(el('p', 'le-hint', `${plan.staying.map((product) => product.name).join(', ')} ${plan.staying.length === 1 ? 'stays: it is' : 'stay: they are'} sold on a page shared with other things. Delete ${plan.staying.length === 1 ? 'it' : 'them'} there if you do not sell ${plan.staying.length === 1 ? 'it' : 'them'}.`));

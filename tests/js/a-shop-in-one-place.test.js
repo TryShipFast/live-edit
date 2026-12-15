@@ -261,7 +261,9 @@ describe('the shop in one place', () => {
 
         const part = container.querySelector('[data-shop-part="delivery"]');
         expect([...part.querySelectorAll('legend')].map((l) => l.textContent)).toEqual(['Standard delivery', 'Delivery choice 2']);
-        expect(part.querySelectorAll('.le-shop-remove-choice')).toHaveLength(1);
+        // every choice, the design's first too, while another is left (owner, 15 Dec 2026: "a sample delivery ... no
+        // one can delete")
+        expect(part.querySelectorAll('.le-shop-remove-choice')).toHaveLength(2);
 
         part.querySelector('.le-shop-add-choice').click();
         part.querySelector('#le-shop-new-choice-name').value = 'Lagos express, next day';
@@ -274,7 +276,7 @@ describe('the shop in one place', () => {
         expect(finished).toContain('is added');
 
         saved.length = 0;
-        part.querySelector('.le-shop-remove-choice').click();
+        part.querySelectorAll('.le-shop-remove-choice')[1].click();
         await new Promise((r) => setTimeout(r, 0));
         expect(saved).toEqual([['list', JSON.stringify(['t1'])]]);
 

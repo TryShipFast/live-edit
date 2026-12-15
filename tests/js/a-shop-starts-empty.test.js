@@ -38,6 +38,30 @@ describe('starting with an empty shop', () => {
         expect(panel({ startEmpty: () => {}, config: { products: [] } }).querySelector('.le-shop-start-empty')).toBeNull();
     });
 
+    it('takes the design\'s own code off the page with its line, its code and its discount', async () => {
+        // owner, 15 Dec 2026: "you added a sample delivery and discount no one can delete"
+        const container = document.createElement('div');
+        const saved = [];
+        renderShopPanel({
+            container,
+            config: {
+                products: [],
+                fields: [
+                    { label: 'Promo code', kind: 'text', value: 'FIRSTPLATE', keys: ['code'], lineKeys: ['line'] },
+                    { label: 'Promo discount', kind: 'text', value: '10%', keys: ['percent'], lineKeys: ['line'] },
+                ],
+                offers: { key: 'shop.offers', list: [], used: {} },
+            },
+            save: async (key, value) => { saved.push([key, value]); },
+            done: () => {},
+            ask: async () => true,
+        });
+        container.querySelector('.le-shop-remove-page-code').click();
+        await new Promise((r) => setTimeout(r, 0));
+
+        expect(saved).toEqual([['line', ''], ['code', ''], ['percent', '']]);
+    });
+
     it('names the pages it deletes in the Publish review', () => {
         const said = describeStructure('structure:removed', null, '["car-wax","interior"]', { pages: [{ id: 'car-wax', title: 'Car wax' }, { id: 'interior', title: 'Interior' }] });
 

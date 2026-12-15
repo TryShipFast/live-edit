@@ -253,7 +253,8 @@ export const renderShopPanel = ({
      * button under the products. A shop of cards in lists (Ann's Kitchen's dishes) has every card taken out too.
      */
     const samples = (config?.products ?? []).filter((product) => !product.copy && (product.href || product.places?.length));
-    if (startEmpty && (samples.length || categories.some((category) => !category.made))) {
+    const sampleCode = (config?.fields ?? []).some((field) => field.label === 'Promo code' && field.lineKeys?.length);
+    if (startEmpty && (samples.length || categories.some((category) => !category.made) || sampleCode)) {
         const fresh = el('section', 'le-shop-section le-shop-afresh');
         fresh.dataset.shopPart = 'afresh';
         fresh.append(el('p', 'le-shop-afresh-say', 'The products and collections you see are the template\u2019s samples. They show the design; they are not yours to edit.'));
@@ -826,7 +827,9 @@ export const renderShopPanel = ({
                 line.append(tick, doc.createTextNode(' Customers can pay when it arrives'));
                 box.append(line);
             }
-            if (!choice.standard) {
+            // any choice, the design's first one too, while another is left to deliver with (owner, 15 Dec 2026: "you
+            // added a sample delivery and discount no one can delete"); the next one becomes the standard
+            if (list.choices.length > 1) {
                 const remove = button('le-btn-danger le-shop-remove le-shop-remove-choice', 'Remove this choice', `Remove ${choice.name || 'this delivery choice'}`);
                 remove.addEventListener('click', async () => {
                     const win = doc.defaultView ?? window;
@@ -1064,6 +1067,26 @@ export const renderShopPanel = ({
             if (pageCode) box.append(input(pageCode, { label: 'Code', value: pageCode.value, keys: pageCode.keys, placeholder: 'WELCOME10' }));
             if (pageDeal) box.append(input(pageDeal, { label: 'How much', value: pageDeal.value, keys: pageDeal.keys, placeholder: '10%' }));
             box.append(el('p', 'le-hint', 'Shown on your pages, so customers already know it. Always on.'));
+            // the design's code comes off the page with its line (owner, 15 Dec 2026: "you added a sample delivery and
+            // discount no one can delete"): the line saved empty, so no page shows it and no checkout takes it
+            const lines = [...new Set([...(pageCode?.lineKeys ?? []), ...(pageDeal?.lineKeys ?? [])])];
+            // the line's own words and the code and its discount inside it, each a field of its own
+            const cleared = [...new Set([...lines, ...(pageCode?.keys ?? []), ...(pageDeal?.keys ?? [])])];
+            if (lines.length) {
+                const name = pageCode?.value || 'this code';
+                const off = button('le-btn-danger le-shop-remove le-shop-remove-code le-shop-remove-page-code', 'Remove this code', `Remove ${name}`);
+                off.addEventListener('click', async () => {
+                    const win = doc.defaultView ?? window;
+                    if (!(ask ? await ask({ title: `Remove ${name}?`, subtitle: 'It comes off your pages and customers can no longer use it. Nothing changes on your live website until you publish.', yes: 'Remove', no: 'Keep it' }) : win.confirm(`Remove ${name}?`))) return;
+                    try {
+                        for (const key of cleared) await save(key, '');
+                        done?.(`${name} is removed from your pages.`);
+                    } catch (error) {
+                        notify(error.message);
+                    }
+                });
+                box.append(off);
+            }
             list.append(box);
         }
         const rows = [];
