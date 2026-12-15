@@ -1347,16 +1347,6 @@ class MarkupScanner
     protected function rekeyItem(DOMElement $item, string $newId, array $partner = [], string $from = ''): void
     {
         $item->setAttribute('data-edit-item', $newId);
-        /*
-         * An attribute that names the item to the design's own script (data-kit-copy-own: a kitchen's group of extras,
-         * data-extras="sides", which dishes tick and the order check reads) takes the copy's id, so a group the owner
-         * adds is a group of its own (owner, 15 Dec 2026: "give them an easy way to define what their shop powers").
-         */
-        foreach (preg_split('/\s+/', trim($item->getAttribute('data-kit-copy-own'))) ?: [] as $own) {
-            if (preg_match('/^data-[a-z0-9-]+$/', $own) === 1 && ! str_starts_with($own, 'data-edit') && $item->hasAttribute($own)) {
-                $item->setAttribute($own, $newId);
-            }
-        }
 
         // A dropdown's added choice sends its own words, never the value of the choice it was copied from.
         if (strtolower($item->tagName) === 'option') {
