@@ -6310,8 +6310,9 @@ const bootLiveEdit = () => {
             if (choiceKey && settings.length) await patiently(() => saveSetting(choiceKey, JSON.stringify(Object.fromEntries(settings.map((one) => [one.attr, '']))), said));
         };
         const addACard = async ({ name, price, line = '', group, kind, collectionName = '' }) => {
-            // a bare figure written like the shop's own prices ("10" in a CA$14.00 shop is CA$10.00)
-            const priced = [...document.querySelectorAll('main [data-kit-price]')].map((node) => node.textContent.trim()).find((words) => /\d/.test(words))
+            // a bare figure written like the shop's own prices ("10" in a CA$14.00 shop is CA$10.00), or, in a shop
+            // emptied of its products, like its delivery prices and free-delivery figure
+            const priced = [...document.querySelectorAll('main [data-kit-price], [data-kit-rate], [data-kit-free-over]')].map((node) => node.textContent.trim()).find((words) => /\d/.test(words))
                 ?? (window.liveEditShop?.products ?? []).map((one) => String(one?.price ?? '').trim()).find((words) => /\d/.test(words)) ?? '';
             price = priceLike(price, priced);
             if (kind) {

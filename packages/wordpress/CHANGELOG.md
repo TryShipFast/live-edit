@@ -1,5 +1,13 @@
 # ShipFast Live Edit for WordPress
 
+## 0.25.2 (15 Dec 2026)
+
+- In a shop emptied of its products (Start with an empty shop), Add a product went in the first collection of the page
+  it was on (owner, on Ann's Kitchen: "addd product still goes to meal package"): the page that shows most of the shop
+  was told only by its products, and there were none. It is now told by the collections the host keeps for an emptied
+  shop, so a new product goes on the menu again. A bare price there follows the shop's delivery and free-delivery
+  prices (CA$10.00), and the price box's example is one of them.
+
 ## 0.25.1 (15 Dec 2026)
 
 - Add a product asks no collection (owner, on Ann's Kitchen: "still asking for collection when you're creating a

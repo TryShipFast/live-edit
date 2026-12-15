@@ -1470,7 +1470,7 @@ export const renderShopPanel = ({
         // an example from this shop (it read "Ceramic coating kit" on a clothes shop)
         name.placeholder = designed[0]?.name ? `For example: ${designed[0].name}` : 'Product name';
         // the shop's own price as the example, in its own currency (Ann's Kitchen's CA$, not a naira figure)
-        const sample = [...doc.querySelectorAll('main [data-kit-price]')].map((node) => node.textContent.trim()).find((words) => /\d/.test(words))
+        const sample = [...doc.querySelectorAll('main [data-kit-price], [data-kit-rate], [data-kit-free-over]')].map((node) => node.textContent.trim()).find((words) => /\d/.test(words))
             ?? designed.find((one) => /\d/.test(one?.price ?? ''))?.price?.trim() ?? '';
         price.placeholder = sample || example(15000);
         const labelled = (box, words, hint) => {
@@ -1569,7 +1569,7 @@ export const renderShopPanel = ({
         name.type = price.type = line.type = 'text';
         name.placeholder = designed[0]?.name ? `For example: ${designed[0].name}` : 'Product name';
         // the shop's own price as the example, in its own currency (Ann's Kitchen's CA$, not a naira figure)
-        const sample = [...doc.querySelectorAll('main [data-kit-price]')].map((node) => node.textContent.trim()).find((words) => /\d/.test(words)) ?? '';
+        const sample = [...doc.querySelectorAll('main [data-kit-price], [data-kit-rate], [data-kit-free-over]')].map((node) => node.textContent.trim()).find((words) => /\d/.test(words)) ?? '';
         price.placeholder = sample || example(15000);
         line.maxLength = 200;
         const group = el('select', 'le-input le-shop-card-group');
@@ -1605,7 +1605,11 @@ export const renderShopPanel = ({
         const pathOf = (address) => { try { return new URL(address, win.location.href).pathname.replace(/\/+$/, ''); } catch { return null; } };
         const mainPath = (() => {
             const counted = new Map();
-            for (const one of designed) if (one?.shown && one.inAList !== false) counted.set(pathOf(one.shown), (counted.get(pathOf(one.shown)) ?? 0) + 1);
+            const count = (at) => { if (at) counted.set(pathOf(at), (counted.get(pathOf(at)) ?? 0) + 1); };
+            for (const one of designed) if (one?.inAList !== false) count(one?.shown);
+            // a shop emptied of its products (Start with an empty shop): the page that holds most of its collections,
+            // from the design cards the host keeps for them (Ann's Kitchen's menu, not the Packages page it is on)
+            if (!counted.size) for (const one of Object.values(config?.lists ?? {})) count(one?.shown);
             return [...counted.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
         })();
         const firstOnTheMenu = () => groups.find((one) => !one.full && pathOf(one.where ?? win.location.href) === mainPath) ?? groups.find((one) => !one.full);
