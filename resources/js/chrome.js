@@ -2218,8 +2218,16 @@ body.editing [data-edit-bg]:hover,
 body.editing [data-edit]:focus-visible { outline-color: rgba(17, 24, 39, .4); }
 /* A collection's words left empty (a new collection starts with only its name) are still there to press and type,
    while editing only: a visitor sees nothing. */
-body.editing [data-kit-collection] [data-edit]:empty:not(img)::before {
+body.editing [data-kit-collection] [data-edit]:empty:not(img)::before,
+body.editing [data-edit-item] [data-edit]:empty:not(img)::before,
+body.editing [data-edit-item][data-edit]:empty:not(img)::before {
   content: 'Click to add words'; opacity: .45; font-style: italic;
+}
+/* An item added empty (+ Add starts one empty; Duplicate copies) has no photo yet: a plain tile to press, never the
+   browser's broken picture. While editing only. */
+body.editing img[data-edit-img][src=""] {
+  content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 90'%3E%3Crect width='120' height='90' fill='%23ebe9e4'/%3E%3Cpath d='M48 38h6l3-4h6l3 4h6v18H48z' fill='none' stroke='%23a8a49b' stroke-width='2'/%3E%3Ccircle cx='60' cy='47' r='5' fill='none' stroke='%23a8a49b' stroke-width='2'/%3E%3C/svg%3E");
+  object-fit: cover;
 }
 /* A sentence whose original has changed since it was translated.
  *
