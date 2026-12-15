@@ -1,5 +1,11 @@
 # ShipFast Live Edit for WordPress
 
+## 0.24.1 (15 Dec 2026)
+
+- Start afresh: while a template's sample products and collections are there, the Shop tab opens on Start afresh.
+  One press, one question, and every sample goes; products and collections the owner added stay. The same opens from
+  a link (the editor's address with ?start-afresh) and from Ask AI ("remove the sample products").
+
 ## 0.24.0 (15 Dec 2026)
 
 - A row of chips that filters products by what each says (a kitchen's Meal packages, Promos, Family packages) is a set
