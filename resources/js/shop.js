@@ -328,7 +328,12 @@ export const renderShopPanel = ({
                 }
             }
             // Save shop details only where there is a field it saves
-            saveRow.hidden = !chip.parts.some((part) => inputs.some(({ input: box }) => part.contains(box)));
+            // (a field drawn as a group, the layouts or the discount codes, says where it is with `at`)
+            saveRow.hidden = !chip.parts.some((part) => inputs.some(({ input: box, at }) => {
+                const node = at ?? box;
+
+                return Boolean(node?.nodeType) && part.contains(node);
+            }));
             try { win.sessionStorage.setItem(SHOWN_KEY, chip.name); } catch { /* a convenience */ }
         };
         for (const chip of chips) {
@@ -1084,7 +1089,7 @@ export const renderShopPanel = ({
             group.append(card);
         }
         // Saved with the rest: its "input" is the chosen layout.
-        inputs.push({ spec, input: { get value() { return holder.value; }, focus() {} }, start: holder.value });
+        inputs.push({ spec, input: { get value() { return holder.value; }, focus() {} }, at: group, start: holder.value });
         part.append(group);
         if (config?.pageSize?.key) part.append(pageSizeField());
         parts.push(part);
@@ -1145,7 +1150,7 @@ export const renderShopPanel = ({
         const waysInOrder = list.choices.map((choice) => choice.way).filter(Boolean);
         if (onDelivery) {
             const said = () => JSON.stringify(waysInOrder.filter((way) => onDelivery.has(way)));
-            inputs.push({ spec: { keys: [config.payOnDelivery.key], kind: 'pay-on-delivery' }, input: { get value() { return said(); }, focus() {} }, start: said() });
+            inputs.push({ spec: { keys: [config.payOnDelivery.key], kind: 'pay-on-delivery' }, input: { get value() { return said(); }, focus() {} }, at: part, start: said() });
         }
         list.choices.forEach((choice, i) => {
             const box = el('fieldset', 'le-shop-choice');
@@ -1533,7 +1538,7 @@ export const renderShopPanel = ({
         more.addEventListener('click', () => add().code.focus());
         wrap.append(list, more);
         const said = () => JSON.stringify(listNow().map(tidy));
-        inputs.push({ spec: { keys: [codes.key], kind: 'offers' }, input: { get value() { return said(); }, focus() { rows[0]?.code.focus(); } }, start: JSON.stringify((codes.list ?? []).map(tidy)), check: () => {
+        inputs.push({ spec: { keys: [codes.key], kind: 'offers' }, input: { get value() { return said(); }, focus() { rows[0]?.code.focus(); } }, at: wrap, start: JSON.stringify((codes.list ?? []).map(tidy)), check: () => {
             const seen = new Set();
             for (const [i, item] of listNow().entries()) {
                 const name = item.code || `Code ${i + 1}`;
