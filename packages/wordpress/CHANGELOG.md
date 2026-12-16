@@ -1,5 +1,14 @@
 # ShipFast Live Edit for WordPress
 
+## 0.26.2 (16 Dec 2026)
+
+- The sectioned Shop tab's parts are a tab bar (owner, of the chips Menu, Extras, Promos and Shop settings: "i prefer
+  segments or proper tab"): one row with the chosen part underlined, kept in view as the part scrolls, moved through
+  with the arrow keys, Home and End.
+- A new collection's name box says what one is (owner, of "+ New course / Course name": "nothing tells them what it
+  means"): the template's words where it gives them (`data-kit-shop-new-hint`), or else a line made from its own
+  two words ("A group of extras puts extras together under one name customers see").
+
 ## 0.26.1 (16 Dec 2026)
 
 - The Shop tab opens on a shop with sections and discount codes or layouts (owner's console on Ann's Kitchen 1.7.0:

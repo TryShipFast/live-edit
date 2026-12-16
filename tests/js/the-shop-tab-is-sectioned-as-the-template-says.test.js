@@ -146,4 +146,29 @@ describe('a sectioned Shop tab with fields drawn as groups', () => {
         container.querySelector('[data-shop-chip="Shop settings"]').click();
         expect(save.hidden).toBe(false);
     });
+
+    // owner, 16 Dec 2026, of the chips: "i prefer segments or proper tab"
+    it('is a tab bar: arrow keys move between the parts, and only the chosen tab is in the Tab order', () => {
+        const { container } = panel();
+        const tab = (name) => container.querySelector(`[data-shop-chip="${name}"]`);
+        tab('Menu').click();
+        expect([...container.querySelectorAll('.le-shop-chip')].map((one) => one.tabIndex)).toEqual([0, -1, -1, -1, -1]);
+        tab('Menu').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+        expect(shown(container)).toEqual(['Packages']);
+        expect(tab('Packages').getAttribute('aria-selected')).toBe('true');
+        tab('Packages').dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+        expect(tab('Shop settings').tabIndex).toBe(0);
+        tab('Shop settings').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+        expect(shown(container)).toEqual(['Menu']);
+    });
+
+    // owner, 16 Dec 2026, of "+ New course / Course name": "nothing tells them what it means"
+    it("says under a new one's name box what it is, in the template's words or from its own two words", () => {
+        const { container } = panel({ groupCollections: () => [menu({ newHint: 'A heading on your menu that groups dishes, like Rice meals or Soups.' }), extras(), packs()] });
+        const means = (section) => container.querySelector(`[data-shop-section="${section}"] .le-shop-new-collection .le-hint`);
+        expect(means('Menu').textContent).toBe('A heading on your menu that groups dishes, like Rice meals or Soups.');
+        expect(means('Extras').textContent).toBe('A group of extras puts extras together under one name customers see, like a heading in your shop.');
+        const box = container.querySelector('[data-shop-section="Menu"] .le-shop-new-collection input');
+        expect(box.getAttribute('aria-describedby')).toBe(means('Menu').id);
+    });
 });

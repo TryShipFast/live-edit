@@ -44,7 +44,7 @@
  * the shop can hold them. Adding and removing one is the same write Import products makes (catalogue.js).
  */
 import { readRows } from './catalogue.js';
-import { withArticle } from './collections-here.js';
+import { whatANewOneIs, withArticle } from './collections-here.js';
 import { amountOf } from './sale.js';
 import { uploadWidget } from './upload.js';
 
@@ -322,6 +322,7 @@ export const renderShopPanel = ({
                 const on = one === chip;
                 one.button.classList.toggle('is-on', on);
                 one.button.setAttribute('aria-selected', String(on));
+                one.button.tabIndex = on ? 0 : -1;
                 for (const part of one.parts) {
                     part.hidden = !on;
                     part.dataset.shopIn = one.name;
@@ -341,6 +342,16 @@ export const renderShopPanel = ({
             chip.button.setAttribute('role', 'tab');
             chip.button.dataset.shopChip = chip.name;
             chip.button.addEventListener('click', () => show(chip));
+            // as tabs are moved through everywhere: the arrow keys, Home and End, the chosen one alone in the Tab order
+            chip.button.addEventListener('keydown', (event) => {
+                const at = chips.indexOf(chip);
+                const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: chips.length - 1 }[event.key];
+                if (to === undefined) return;
+                event.preventDefault();
+                const next = chips[(to + chips.length) % chips.length];
+                show(next);
+                next.button.focus();
+            });
             row.append(chip.button);
         }
         const afresh = all.find((part) => part.dataset.shopPart === 'afresh');
@@ -949,7 +960,7 @@ export const renderShopPanel = ({
      * Kitchen's menu: the menu itself, and the extras on Build your plate; owner, 15 Dec 2026: "Ask when it is made").
      * In a section it is named as the template names one there (+ New course, + New group of extras).
      */
-    const newCollectionForm = (places, { word = 'collection', placeholder = 'For example: Desserts' } = {}) => {
+    const newCollectionForm = (places, { word = 'collection', placeholder = 'For example: Desserts', thing = 'product', said = '' } = {}) => {
         const Word = word.charAt(0).toUpperCase() + word.slice(1);
         const add = button('le-btn-outline le-wide le-new-category-btn', `+ New ${word}`);
         const form = el('form', 'le-shop-new-collection');
@@ -966,7 +977,10 @@ export const renderShopPanel = ({
         // label over its box, spaced as every field of the Shop tab is (owner, 15 Dec 2026: "the label very close to
         // the textfield")
         const field = el('div', 'le-field');
-        field.append(label, name);
+        const means = el('p', 'le-hint', whatANewOneIs({ group: word, thing, said }));
+        means.id = `${name.id}-means`;
+        name.setAttribute('aria-describedby', means.id);
+        field.append(label, name, means);
         form.append(field);
         const where = { value: places[0] ?? '' };
         if (places.length > 1) {
@@ -1020,7 +1034,7 @@ export const renderShopPanel = ({
         const buckets = new Map();
         const bucketFor = (one, seen) => {
             const name = one.shopSection || 'Collections';
-            if (!buckets.has(name)) buckets.set(name, { name, order: one.shopOrder ?? 99, seen, hint: one.shopHint || '', group: one.groupWord || 'collection', collections: [], places: [] });
+            if (!buckets.has(name)) buckets.set(name, { name, order: one.shopOrder ?? 99, seen, hint: one.shopHint || '', group: one.groupWord || 'collection', thing: one.thing || 'product', newHint: one.newHint || '', collections: [], places: [] });
 
             return buckets.get(name);
         };
@@ -1041,7 +1055,7 @@ export const renderShopPanel = ({
             for (const collection of bucket.collections) rows.append(collectionCard(collection, { manyPlaces, listed: true }));
             if (!bucket.collections.length) rows.append(el('li', 'le-hint le-shop-no-collections', `Nothing here yet. Make the first with + New ${bucket.group}.`));
             part.append(rows);
-            if (bucket.places.length) part.append(...newCollectionForm(bucket.places, { word: bucket.group, placeholder: bucket.group === 'collection' ? 'For example: Desserts' : `Name the new ${bucket.group}` }));
+            if (bucket.places.length) part.append(...newCollectionForm(bucket.places, { word: bucket.group, thing: bucket.thing, said: bucket.newHint, placeholder: bucket.group === 'collection' ? 'For example: Desserts' : `Name the new ${bucket.group}` }));
             parts.push(part);
         }
     } else if (onThePage.length || keptPlaces.length) {

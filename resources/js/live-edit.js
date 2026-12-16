@@ -44,7 +44,7 @@ import { LEAVE_QUESTION, guardLeaving } from './unsaved.js';
 import { insertionNear, sectionName, sectionUnder, shownSectionLists, shownSections } from './section-inserter.js';
 import { DETAIL_MODE, addressBeside, copiedItemSettings, copiedStyles, copyPageForCard, deletablePage, deletePage, detailAddress, detailFactTargets, keyMap, linksTo, linksWarning, showOnlyTheDetail } from './card-page.js';
 import { renderChoice, choiceKey as choiceKeyOf, choicesOf as choicesOfList, controlsFor, forgetChoicePages, optionsFor as optionsForChoice, pageAddressFor, pagesForChoices } from './choice.js';
-import { collectionItemOf, collectionPlaceOf, firstCollectionNameIn, freshCollection, keptCollectionsIn, offeredOnIn, shopGroupOf, shopHintOf, shopOrderOf, shopSectionOf, shopThingOf } from './collections-here.js';
+import { collectionItemOf, collectionPlaceOf, firstCollectionNameIn, freshCollection, keptCollectionsIn, offeredOnIn, shopGroupOf, shopHintOf, shopNewHintOf, shopOrderOf, shopSectionOf, shopThingOf } from './collections-here.js';
 import { COL, COLUMNS, SKU_TAKEN, choosableCollections, collectionsCell, collectionsOfCell, collectionsSaid, gridRows, keepSizesInStep, keptRead, priceAsWritten, productsPlan, readProduct, readShownProduct, rowCells, sharedSkus, shownColumns, stockOfSize, watchedBy, stillHolds } from './products.js';
 import { SALE_HEADS, SALE_KINDS, STOCK_HEAD, amountOf, dayOf, endSaid, flashSalePlan, priceStyleOf, saleFor, writePrice, keepRowInStep, keptProduct, ownPriceOf, ownPricesAmong, readSale, saleLabel, saleLineOf, saleAsked, saleRow, sizeKey, sizesSummary, stockFor, stockPlan, todayIs, withWrites } from './sale.js';
 import { TYPES as FORM_TYPES, changeForm, definitionOf as formDefinitionOf, seedForm } from './forms.js';
@@ -5942,7 +5942,7 @@ const bootLiveEdit = () => {
          * data-kit-collection-name says its name. Renamed, added and deleted as the others are.
          */
         // the Shop tab's section it is listed under and the template's words for what is in it (collections-here.js)
-        const shopWordsOf = (node) => ({ shopSection: shopSectionOf(node), thing: shopThingOf(node), groupWord: shopGroupOf(node), shopHint: shopHintOf(node), shopOrder: shopOrderOf(node) });
+        const shopWordsOf = (node) => ({ shopSection: shopSectionOf(node), thing: shopThingOf(node), groupWord: shopGroupOf(node), shopHint: shopHintOf(node), shopOrder: shopOrderOf(node), newHint: shopNewHintOf(node) });
         const kindCollectionsIn = (node) => {
             const chips = node.querySelector('[data-kit-collection-chips]');
             const list = productListIn(node);
