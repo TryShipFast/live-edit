@@ -280,6 +280,19 @@ class LiveEditController extends Controller
     }
 
     /**
+     * A product's video, beside its photos (owner, 16 Dec 2026: "add photos should also accommodate max of 5mb of
+     * video"): MP4 or WebM, up to `max_product_video_kb`, stored as it came and given back as an address. The product
+     * form keeps the address in the product's record.
+     */
+    public function uploadVideo(Request $request, \ShipFast\LiveEdit\Domain\Content\VideoStore $videos): JsonResponse
+    {
+        $request->validate(['file' => ['required', 'file']]);
+        $path = $videos->store($request->file('file'), null, (int) config('live-edit.max_product_video_kb', 5120));
+
+        return response()->json(['url' => $videos->url($path)]);
+    }
+
+    /**
      * Store an uploaded image, sized to the box it is replacing.
      *
      * A client rarely has a picture the same shape as the one in the template.

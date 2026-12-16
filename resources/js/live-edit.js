@@ -34,7 +34,7 @@ import { uploadWidget } from './upload.js';
 import { renderSeoPanel } from './seo.js';
 import { productCardsSaid } from './product-cards-said.js';
 import { attachADownload, downloadAttachedWords, jsonObjectAt, mainShopCollection, priceLike, renderShopPanel, shopPriceSample, withWhatsappNumber } from './shop.js';
-import { productChanged, renderProductForm, renderProductsList } from './product-form.js';
+import { PRODUCT_VIDEO_BYTES, productChanged, renderProductForm, renderProductsList } from './product-form.js';
 import { cardOf as productCardOf, cardSettingsChanged, listsOf as listsInCard, renderCardParts } from './card-parts.js';
 import { lineForPart, rowsFrom } from './made-from.js';
 import { renderCsvImport, renderNewCollection, renderSearchPanel, renderTableEditor } from './collections-panel.js';
@@ -1838,6 +1838,8 @@ const bootLiveEdit = () => {
             groupCollectionActions: {
                 rename: (collection, title) => renameAGroupCollection(collection, title),
                 photo: (collection, url) => photoOfAGroupCollection(collection, url),
+                about: (collection, text) => aboutOfAGroupCollection(collection, text),
+                save: (collection, changes) => saveAGroupCollection(collection, changes),
                 remove: (collection) => deleteAGroupCollection(collection).catch((error) => notify(error.message)),
                 create: (title, place = '') => newAGroupCollection(title, { place, root: rootForAPlace(place) }),
             },
@@ -5995,6 +5997,15 @@ const bootLiveEdit = () => {
 
             return key ? { key, src: picture.getAttribute('src') ?? '', alt: picture.getAttribute('alt') ?? '' } : null;
         };
+        // a category's short description, where the design gives it one (data-kit-collection-about), outside its
+        // products (owner, 16 Dec 2026: "still no way to upload cover art for category or little description")
+        const aboutOfCollection = (node, list) => {
+            const about = [...node.querySelectorAll('[data-kit-collection-about]')].find((one) => !list?.contains(one));
+            const words = about?.matches('[data-edit]') ? about : about?.querySelector('[data-edit]');
+            const key = keyIn(words);
+
+            return key ? { key, text: wordsIn(about) } : null;
+        };
         const shopCollectionsOnThePage = (root = document) => [...root.querySelectorAll('main [data-kit-collection]')].flatMap((node) => {
             if (node.dataset.kitCollection === 'kinds') return kindCollectionsIn(node);
             const list = productListIn(node);
@@ -6015,6 +6026,7 @@ const bootLiveEdit = () => {
                 title: (heading?.textContent ?? list?.dataset.editListLabel ?? '').replace(/\s+/g, ' ').trim() || 'Category',
                 headingKey: keyIn(words),
                 photo: photoOfCollection(node, list),
+                about: aboutOfCollection(node, list),
                 removable: Boolean(section),
                 place: collectionPlaceOf(node),
                 ...shopWordsOf(node),
@@ -6176,6 +6188,19 @@ const bootLiveEdit = () => {
             await saveSetting(collection.photo.key, url, `Category “${collection.title}”: its photo`);
             await saveSetting(`${collection.photo.key}Alt`, collection.title, `Category “${collection.title}”: its photo's description`);
             if (!chat) backToTheShop(`“${collection.title}” has its photo ✓`);
+        };
+        // its short description, saved as its words on the page are
+        const aboutOfAGroupCollection = async (collection, text, { chat = false } = {}) => {
+            if (!collection.about?.key) throw new Error('This design has no description for a category.');
+            await saveSetting(collection.about.key, text, `Category “${collection.title}”: its description`);
+            if (!chat) backToTheShop(`“${collection.title}” saved ✓`);
+        };
+        // the Edit category form's Save: its name, description and photo, only what changed, said once
+        const saveAGroupCollection = async (collection, { title = collection.title, about, photo } = {}) => {
+            if (title !== collection.title) await renameAGroupCollection(collection, title, { chat: true });
+            if (typeof about === 'string' && about !== (collection.about?.text ?? '')) await aboutOfAGroupCollection(collection, about, { chat: true });
+            if (photo) await photoOfAGroupCollection({ ...collection, title }, photo, { chat: true });
+            backToTheShop(`“${title}” saved ✓`);
         };
         const deleteAGroupCollection = async (collection, { chat = false } = {}) => {
             if (!collection.removable) throw new Error(`“${collection.title}” is part of this design: rename it or fill it instead.`);
@@ -10156,6 +10181,14 @@ const bootLiveEdit = () => {
 
                     return (await response.json()).url;
                 },
+                // its video, up to 5 MB, beside its photos (owner, 16 Dec 2026), where the host keeps a product's video
+                uploadVideo: answer.video === false ? null : async (file) => {
+                    const body = new FormData();
+                    body.append('file', file);
+                    const response = await request('/live-edit/upload-video', { method: 'POST', body });
+
+                    return (await response.json()).url;
+                },
                 ask: askTo,
                 notify,
                 // The page is drawn again by the design's own script (its prices, sale badges, filters, counts), so it
@@ -13637,7 +13670,21 @@ const bootLiveEdit = () => {
                         return { ok: true, reload: true };
                     }
                     let photo = null;
-                    if (action.file instanceof Blob) {
+                    let video = null;
+                    // an attached video is its one video, sent as its form's Video part sends it (MP4 or WebM, up to 5 MB)
+                    const aVideo = action.file instanceof Blob && (/^video\//.test(action.file.type || '') || /\.(mp4|webm)$/i.test(action.name || ''));
+                    if (aVideo) {
+                        if (answer.video === false || (product.card && !product.card.video)) return { ok: false, error: `${name} has no place for a video on this website.` };
+                        if (!/^video\/(mp4|webm)$/.test(action.file.type || '') && !/\.(mp4|webm)$/i.test(action.name || '')) return { ok: false, error: 'Choose an MP4 or WebM video.' };
+                        if (action.file.size > PRODUCT_VIDEO_BYTES) return { ok: false, error: `That video is ${(action.file.size / 1048576).toFixed(1)} MB. A product’s video can be up to 5 MB.` };
+                        try {
+                            const body = new FormData();
+                            body.append('file', action.file instanceof File ? action.file : new File([action.file], action.name || 'video.mp4', { type: action.file.type || 'video/mp4' }));
+                            video = (await (await request('/live-edit/upload-video', { method: 'POST', body })).json()).url;
+                        } catch (error) {
+                            return { ok: false, error: error.message || 'That video did not upload. Please add it again.' };
+                        }
+                    } else if (action.file instanceof Blob) {
                         try {
                             const body = new FormData();
                             body.append('file', action.file instanceof File ? action.file : new File([action.file], action.name || 'photo.jpg', { type: action.file.type || 'image/jpeg' }));
@@ -13648,7 +13695,7 @@ const bootLiveEdit = () => {
                     } else if (action.attachment) {
                         return { ok: false, error: 'That photo did not come through. Please add it again.' };
                     }
-                    const changed = productChanged(product.record ?? {}, { ...(action.changes ?? {}), ...(photo ? { photo } : {}) }, { join: answer.join, limits: answer.limits });
+                    const changed = productChanged(product.record ?? {}, { ...(action.changes ?? {}), ...(photo ? { photo } : {}), ...(video ? { video } : {}) }, { join: answer.join, limits: answer.limits });
                     if (changed.error) return { ok: false, error: changed.error };
                     // its card's settings, as the form's Details ticks them, checked against the card's own choices
                     const card = Array.isArray(action.changes?.card_settings) && action.changes.card_settings.length ? productCardOf(String(product.id)) : null;

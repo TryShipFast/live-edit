@@ -316,6 +316,36 @@ class MediaController
         }
     }
 
+    /**
+     * A product's video on a site we host (LiveEditController::uploadVideo is a Laravel website's own): MP4 or WebM up
+     * to `max_product_video_kb`, into the site's own folder, counted against its storage before it is written.
+     */
+    public function video(Request $request, \ShipFast\LiveEdit\Domain\Content\VideoStore $videos): JsonResponse
+    {
+        $request->validate(['file' => ['required', 'file']]);
+        $site = ApiContext::site($request);
+        $file = $request->file('file');
+        $bytes = (int) $file->getSize();
+
+        try {
+            if (! Meter::allows($site, Meter::UPLOAD, $bytes)) {
+                throw Meter::full($site, $bytes);
+            }
+            $path = $videos->store($file, (new \ShipFast\LiveEdit\Domain\Content\SiteStore($site))->mediaDirectory(), (int) config('live-edit.max_product_video_kb', 5120));
+            Meter::record($site, Meter::UPLOAD, $bytes);
+
+            return $this->fresh(['url' => $videos->url($path)]);
+        } catch (OverLimit $e) {
+            return ContentController::overLimit($e);
+        } catch (ValidationException $e) {
+            return response()->json(['error' => ['type' => 'invalid_request_error', 'message' => collect($e->errors())->flatten()->first()]], 422);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return response()->json(['error' => ['type' => 'save_failed', 'message' => 'That video could not be saved. Try again, and tell us if it keeps happening.']], 500);
+        }
+    }
+
     /** Queue fetching and decoding so a web worker only accepts the image and creates the job. */
     private function enqueueImage(Request $request, Site $site, ApiToken $token, ?string $key, array $validated): JsonResponse
     {

@@ -285,6 +285,8 @@ export const apiRequestFor = (url, options = {}, api) => {
         '/live-edit/publish': `${base}/${api?.site}/publish`,
         '/live-edit/image': `${base}/${api?.site}/media`,
         '/live-edit/upload': `${base}/${api?.site}/media`,
+        // a product's video, up to 5 MB (product-form.js)
+        '/live-edit/upload-video': `${base}/${api?.site}/media/video`,
         '/live-edit/changes': `${base}/${api?.site}/changes`,
         '/live-edit/versions': `${base}/${api?.site}/versions`,
         '/live-edit/content': `${base}/${api?.site}/content`,

@@ -360,6 +360,12 @@ return [
     'max_upload_kb' => (int) env('LIVE_EDIT_MAX_UPLOAD_KB', 8192),
 
     /*
+     * A product's own video, beside its photos (owner, 16 Dec 2026: "add photos should also accommodate max of 5mb of
+     * video"): MP4 or WebM, up to this size, one a product.
+     */
+    'max_product_video_kb' => (int) env('LIVE_EDIT_MAX_PRODUCT_VIDEO_KB', 5120),
+
+    /*
      * The longest side, in pixels, any stored picture is brought down to (ImageFitter::shrink). A phone's photograph is
      * 4000px and 5MB; a page shows it at most about 1200 CSS pixels wide, so 2400 is sharp on any screen and a tenth
      * of the weight.

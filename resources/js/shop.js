@@ -956,37 +956,103 @@ export const renderShopPanel = ({
             });
             head.prepend(pick, box);
         }
-        if (collection.headingKey) {
-            const rename = iconButton('le-category-rename', 'pencil', `Rename ${collection.title}`);
+        /*
+         * Edit category: its name, its short description and its photo in one small form under its name, as a shop's
+         * collection is edited everywhere people sell (title, description, image; owner, 16 Dec 2026: "still no way to
+         * upload cover art for category or little description"). Only the parts the design gives a category are shown;
+         * nothing is saved until Save, and Cancel puts the card back as it was.
+         */
+        const canSave = typeof groupCollectionActions?.save === 'function';
+        if (collection.headingKey || (canSave && (collection.about || (collection.photo && upload)))) {
+            const rename = iconButton('le-category-rename', 'pencil', `Edit ${collection.title}`);
             rename.addEventListener('click', () => {
+                const form = el('div', 'le-category-edit');
+                const field = (label, box, hint = '') => {
+                    const wrap = el('div', 'le-field');
+                    const id = `le-category-${label.toLowerCase().replace(/\W+/g, '-')}-${String(collection.key).replace(/\W+/g, '-')}`;
+                    box.id = id;
+                    const said = el('label', 'le-label', label);
+                    said.htmlFor = id;
+                    wrap.append(said, box);
+                    if (hint) wrap.append(el('p', 'le-hint', hint));
+                    form.append(wrap);
+                };
                 const input = el('input', 'le-input le-category-name');
                 input.value = collection.title;
                 input.maxLength = 120;
-                input.setAttribute('aria-label', `New name for ${collection.title}`);
+                if (collection.headingKey) field('Name', input);
+                let about = null;
+                if (canSave && collection.about) {
+                    about = el('textarea', 'le-input le-category-about');
+                    about.rows = 2;
+                    about.maxLength = 300;
+                    about.value = collection.about.text;
+                    about.placeholder = 'For example: Cooked fresh every morning.';
+                    field('Description', about, 'A line under its name on your menu.');
+                }
+                let photo = null;
+                if (canSave && collection.photo && upload) {
+                    const wrap = el('div', 'le-field le-category-photo-field');
+                    wrap.append(el('span', 'le-label', 'Photo'));
+                    const row = el('div', 'le-category-photo-row');
+                    const thumb = el('img', 'le-category-photo-thumb');
+                    thumb.alt = '';
+                    thumb.src = collection.photo.src || '';
+                    thumb.hidden = !collection.photo.src;
+                    const choose = button('le-btn-outline le-category-photo-choose', collection.photo.src ? 'Change photo' : '+ Add a photo');
+                    const box = el('input', '');
+                    box.type = 'file';
+                    box.accept = 'image/*';
+                    box.hidden = true;
+                    choose.addEventListener('click', () => box.click());
+                    box.addEventListener('change', async () => {
+                        const file = box.files?.[0];
+                        if (!file) return;
+                        choose.disabled = true;
+                        choose.textContent = 'Uploading the photo…';
+                        try {
+                            photo = await upload(file);
+                            thumb.src = photo;
+                            thumb.hidden = false;
+                            choose.textContent = 'Change photo';
+                        } catch (error) {
+                            notify(error?.message || 'That photo did not upload. Please try again.');
+                            choose.textContent = collection.photo.src ? 'Change photo' : '+ Add a photo';
+                        }
+                        choose.disabled = false;
+                        box.value = '';
+                    });
+                    row.append(thumb, choose, box);
+                    wrap.append(row, el('p', 'le-hint', 'Shown beside its name on your menu.'));
+                    form.append(wrap);
+                }
                 const keep = button('le-btn le-category-rename-save', 'Save');
                 const cancel = button('le-link-btn', 'Cancel');
-                const before = [...head.childNodes];
-                cancel.addEventListener('click', () => head.replaceChildren(...before));
+                const before = [...li.childNodes];
+                cancel.addEventListener('click', () => li.replaceChildren(...before));
                 keep.addEventListener('click', async () => {
                     const title = input.value.trim();
                     if (!title) { notify('Give it a name.'); input.focus(); return; }
-                    if (title === collection.title) { head.replaceChildren(...before); return; }
+                    const aboutNow = about ? about.value.replace(/\s+/g, ' ').trim() : undefined;
+                    const same = title === collection.title && (aboutNow === undefined || aboutNow === (collection.about?.text ?? '')) && !photo;
+                    if (same) { li.replaceChildren(...before); return; }
                     keep.disabled = true;
                     keep.textContent = 'Saving…';
                     try {
-                        await groupCollectionActions.rename(collection, title);
+                        if (canSave) await groupCollectionActions.save(collection, { title, about: aboutNow, photo });
+                        else await groupCollectionActions.rename(collection, title);
                     } catch (error) {
-                        notify(error?.message || 'The name could not be saved.');
+                        notify(error?.message || 'The category could not be saved.');
                         keep.disabled = false;
                         keep.textContent = 'Save';
                     }
                 });
                 input.addEventListener('keydown', (event) => { if (event.key === 'Enter') keep.click(); if (event.key === 'Escape') cancel.click(); });
-                const row = el('span', 'le-shop-actions');
-                row.append(keep, cancel);
-                head.replaceChildren(input, row);
-                input.focus();
-                input.select();
+                const actions = el('span', 'le-shop-actions');
+                actions.append(keep, cancel);
+                form.append(actions);
+                li.replaceChildren(el('p', 'le-label le-category-edit-title', `Edit ${collection.title}`), form);
+                (collection.headingKey ? input : about ?? keep).focus();
             });
             icons.append(rename);
         }

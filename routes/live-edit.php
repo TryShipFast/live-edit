@@ -26,6 +26,8 @@ Route::middleware(array_merge(
         Route::delete('/record/{type}/{id}', [LiveEditController::class, 'deleteRecord'])->name('record.delete');
         Route::post('/image', [LiveEditController::class, 'updateImage'])->name('image');
         Route::post('/upload', [LiveEditController::class, 'upload'])->name('upload');
+        // A product's video, up to 5 MB (LiveEditController::uploadVideo).
+        Route::post('/upload-video', [LiveEditController::class, 'uploadVideo'])->name('upload-video');
         Route::post('/style', [LiveEditController::class, 'updateStyle'])->name('style');
         Route::post('/undo', [LiveEditController::class, 'undo'])->name('undo');
         Route::post('/publish', [LiveEditController::class, 'publish'])->name('publish');
