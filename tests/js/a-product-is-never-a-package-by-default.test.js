@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { jsonObjectAt, renderShopPanel } from '../../resources/js/shop.js';
-import { keptCollectionsIn } from '../../resources/js/collections-here.js';
+import { firstCollectionNameIn, keptCollectionsIn } from '../../resources/js/collections-here.js';
 
 /*
  * Rice added on Ann's Kitchen's home page still became a package after 0.25.4 (owner, 16 Dec 2026: "it still find a way
@@ -105,6 +105,14 @@ describe('a product added to a shop with no collection', () => {
         const doc = new DOMParser().parseFromString(`<main><div data-edit-list="tpl:s" data-edit-list-kind="sections"><div data-edit-item="s-x"><section><div data-edit-list="tpl:g"></div></section></div>
             <template data-le-kept-collection><div data-edit-item="s-c1"><section data-kit-collection="course" data-kit-collection-place="The menu"><h2>Rice meals</h2><ul data-edit-list="tpl:d"></ul></section></div></template></div></main>`, 'text/html');
         expect(keptCollectionsIn(doc).map((one) => [one.kind, one.place, one.list.dataset.editList])).toEqual([['course', 'The menu', 'tpl:s']]);
+    });
+
+    it('names the first collection by where it shows, never by the page’s whole title', () => {
+        const kept = (place) => new DOMParser().parseFromString(`<html><head><title>Build your plate: the menu | Ann's Kitchen</title></head><body><main><div data-edit-list="tpl:s">
+            <template data-le-kept-collection><div data-edit-item="s-c1"><section data-kit-collection="course" ${place === null ? '' : `data-kit-collection-place="${place}"`}><ul data-edit-list="tpl:d"></ul></section></div></template></div></main></body></html>`, 'text/html');
+        expect(firstCollectionNameIn(kept('The menu'))).toBe('Menu');
+        expect(firstCollectionNameIn(kept('shop'))).toBe('Shop');
+        expect(firstCollectionNameIn(kept(null))).toBe('Products');
     });
 
     it('leaves no empty line under the last field when it has nothing to say', async () => {

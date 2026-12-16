@@ -50,6 +50,18 @@ export const keptCollectionsIn = (root = document) => [...root.querySelectorAll(
 }).filter(Boolean);
 
 /*
+ * The name of the first collection a product makes (live-edit.js, Add a product in a shop with none): where the design's
+ * kept course shows, as a collection is called (Ann's Kitchen's “The menu” makes “Menu”), never the page's whole
+ * title (owner's try, 16 Dec 2026: “Build your plate: the menu”). Renamed any time under Collections.
+ */
+export const firstCollectionNameIn = (root = document) => {
+    const place = (keptCollectionsIn(root).find((one) => one.kind === 'course')?.place ?? '').replace(/^the\s+/i, '').trim();
+    const plain = place && !/^(collections?|groups of extras)$/i.test(place) ? place : 'Products';
+
+    return plain.charAt(0).toUpperCase() + plain.slice(1);
+};
+
+/*
  * What a new collection starts with (owner, 15 Dec 2026: "a new group has no business with copying any old group, a new
  * group is a new group"): drawn like the one it is copied from, with nothing the owner put on that one. Its name is the
  * one typed; its other words start empty (ready to type on the page; a button or link keeps its label); it holds no products; its settings start fresh,

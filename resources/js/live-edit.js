@@ -43,7 +43,7 @@ import { LEAVE_QUESTION, guardLeaving } from './unsaved.js';
 import { insertionNear, sectionName, sectionUnder, shownSectionLists, shownSections } from './section-inserter.js';
 import { DETAIL_MODE, addressBeside, copiedItemSettings, copiedStyles, copyPageForCard, deletablePage, deletePage, detailAddress, detailFactTargets, keyMap, linksTo, linksWarning, showOnlyTheDetail } from './card-page.js';
 import { renderChoice, choiceKey as choiceKeyOf, choicesOf as choicesOfList, optionsFor as optionsForChoice, pagesForChoices } from './choice.js';
-import { collectionItemOf, collectionPlaceOf, freshCollection, keptCollectionsIn } from './collections-here.js';
+import { collectionItemOf, collectionPlaceOf, firstCollectionNameIn, freshCollection, keptCollectionsIn } from './collections-here.js';
 import { COL, COLUMNS, SKU_TAKEN, choosableCollections, collectionsCell, collectionsOfCell, collectionsSaid, gridRows, keepSizesInStep, keptRead, priceAsWritten, productsPlan, readProduct, readShownProduct, rowCells, sharedSkus, shownColumns, stockOfSize, watchedBy, stillHolds } from './products.js';
 import { SALE_HEADS, SALE_KINDS, STOCK_HEAD, amountOf, dayOf, endSaid, flashSalePlan, priceStyleOf, saleFor, writePrice, keepRowInStep, keptProduct, ownPriceOf, ownPricesAmong, readSale, saleLabel, saleLineOf, saleAsked, saleRow, sizeKey, sizesSummary, stockFor, stockPlan, todayIs, withWrites } from './sale.js';
 import { TYPES as FORM_TYPES, changeForm, definitionOf as formDefinitionOf, seedForm } from './forms.js';
@@ -5878,7 +5878,7 @@ const bootLiveEdit = () => {
                     const page = pageNameOf(doc) || at;
 
                     return [...groupsOfCards(doc).filter(own).map((one) => ({ ...one, where: at, page })),
-                        ...(makesTheFirstCollection(doc) ? [{ key: FIRST_COLLECTION, label: page, makesFirst: true, where: at, page }] : [])];
+                        ...(makesTheFirstCollection(doc) ? [{ key: FIRST_COLLECTION, label: firstCollectionName(doc), makesFirst: true, where: at, page }] : [])];
                 } catch {
                     unread = true;
                     return [];
@@ -5895,7 +5895,7 @@ const bootLiveEdit = () => {
              * 2026: "even though i don't need a collection"; "so a product won't create"). Never a package instead.
              */
             if (every.some((one) => !one.full && !one.kinds && !one.mirrors)) return every;
-            const here = makesTheFirstCollection(document) ? { key: FIRST_COLLECTION, label: pageNameOf(document) || 'Products', makesFirst: true, where: null, page: pageNameOf(document) || 'This page' } : null;
+            const here = makesTheFirstCollection(document) ? { key: FIRST_COLLECTION, label: firstCollectionName(document), makesFirst: true, where: null, page: pageNameOf(document) || 'This page' } : null;
             const first = here ?? read.find((one) => one.makesFirst) ?? null;
 
             return first ? [...every, first] : every;
@@ -5903,6 +5903,7 @@ const bootLiveEdit = () => {
         // a page that keeps the design's course out of sight once every one is deleted (keptCollectionsIn)
         const FIRST_COLLECTION = 'le:first-collection';
         const makesTheFirstCollection = (root) => keptCollectionsIn(root).some((one) => one.kind === 'course');
+        const firstCollectionName = (root) => firstCollectionNameIn(root);
         /*
          * A shop's collections drawn on a page (owner, 15 Dec 2026: "Both we have said this times without numbers.
          * Let's standardize our shops like shopify and co would"; "Every shop will definitely start from scratch"). The
