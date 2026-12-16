@@ -1224,6 +1224,8 @@ fieldset.le-post-status > legend { padding: 0; margin-bottom: 8px; font-weight: 
 .le-shop-chip:hover { color: var(--le-ink); }
 .le-shop-chip.is-on { color: var(--le-ink); border-bottom-color: var(--le-ink); }
 .le-shop-chip:focus-visible { outline: 2px solid var(--le-accent, #1b6ef3); outline-offset: -2px; }
+/* a form's button with Cancel beside it (shop.js cancelBeside) */
+.le-shop-form-actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 /* each product in a section's collection, with its price */
 .le-shop-things { list-style: none; margin: 8px 0 4px; padding: 0; display: grid; gap: 2px; }
 .le-shop-thing { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--le-line); font-size: 14px; }

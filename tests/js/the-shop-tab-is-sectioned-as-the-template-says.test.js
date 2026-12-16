@@ -171,4 +171,34 @@ describe('a sectioned Shop tab with fields drawn as groups', () => {
         const box = container.querySelector('[data-shop-section="Menu"] .le-shop-new-collection input');
         expect(box.getAttribute('aria-describedby')).toBe(means('Menu').id);
     });
+
+    // owner, 16 Dec 2026, on an emptied packages page: "no page controls the shop, the shop controls what shows on the
+    // menu and packages"; "because there's no entry to create packages"
+    it('keeps Packages when every package and kind is gone, with + Add a package', () => {
+        const node = document.createElement('section');
+        const { container } = panel({
+            groupCollections: () => [menu(), extras()],
+            keptSections: () => [{ shopSection: 'Packages', thing: 'package', groupWord: 'group of packages', shopOrder: 2, place: 'Packages',
+                whole: { key: 'packs', title: 'Packages', products: [], node, where: '/packages/' } }],
+            addCard: async () => {}, cardGroupsEverywhere: async () => [{ key: 'packs', label: 'Packages', kinds: true, kindless: true, where: '/packages/', page: 'Packages' }],
+        });
+        expect([...container.querySelectorAll('.le-shop-chip')].map((chip) => chip.textContent)).toEqual(['Menu', 'Packages', 'Extras', 'Promos', 'Shop settings']);
+        const part = container.querySelector('[data-shop-section="Packages"]');
+        expect(part.querySelector('.le-collection-add').textContent).toBe('+ Add a package');
+        expect(part.textContent).toContain('Nothing in Packages yet');
+        expect(part.querySelector('.le-new-category-btn')).toBeNull();
+    });
+
+    // owner, 16 Dec 2026: "everry form must have a way to close it"; "add product, i changed my mind, cancel should close it"
+    it('closes a form with its Cancel', () => {
+        const { container } = panel();
+        const part = container.querySelector('[data-shop-section="Menu"]');
+        const open = part.querySelector('.le-new-category-btn');
+        open.click();
+        const form = part.querySelector('.le-shop-new-collection');
+        expect(form.hidden).toBe(false);
+        form.querySelector('.le-shop-form-cancel').click();
+        expect(form.hidden).toBe(true);
+        expect(open.getAttribute('aria-expanded')).toBe('false');
+    });
 });

@@ -8,6 +8,12 @@
 - A new collection's name box says what one is (owner, of "+ New course / Course name": "nothing tells them what it
   means"): the template's words where it gives them (`data-kit-shop-new-hint`), or else a line made from its own
   two words ("A group of extras puts extras together under one name customers see").
+- Every form in the Shop tab has Cancel beside its button, closing it (owner: "everry form must have a way to close
+  it"; "add product, i changed my mind, cancel should close it").
+- Packages stays in the Shop tab when every package and kind of package is gone, with + Add a package (owner, on an
+  emptied packages page: "no page controls the shop, the shop controls what shows on the menu and packages"; "because
+  there's no entry to create packages"). A list of kinds with no kind left is offered only by that button, never as
+  where a product goes by itself.
 
 ## 0.26.1 (16 Dec 2026)
 

@@ -255,6 +255,22 @@ export const renderShopPanel = ({
     const place = inNaira ? 'Lagos' : 'In town';
     // the Add a product form, opened from a collection with that collection chosen (set where the form is drawn)
     let openAddCard = null;
+    /*
+     * Every form closes (owner, 16 Dec 2026: "everry form must have a way to close it"; "add product, i changed my mind,
+     * cancel should close it"): Cancel beside its button hides it, as pressing its + button again does; what was typed
+     * stays for next time. The button that opened it says so (form.opener).
+     */
+    const cancelBeside = (form, go) => {
+        const row = el('div', 'le-shop-form-actions');
+        const cancel = button('le-link-btn le-shop-form-cancel', 'Cancel');
+        cancel.addEventListener('click', () => {
+            form.hidden = true;
+            form.opener?.setAttribute('aria-expanded', 'false');
+            form.opener?.focus?.();
+        });
+        go.replaceWith(row);
+        row.append(go, cancel);
+    };
     const el = (tag, className, text) => {
         const node = doc.createElement(tag);
         if (className) node.className = className;
@@ -529,6 +545,7 @@ export const renderShopPanel = ({
             const add = button('le-btn-outline le-wide le-shop-add-product', '+ Add a product');
             const form = addProductForm();
             form.hidden = true;
+            form.opener = add;
             add.addEventListener('click', () => {
                 form.hidden = !form.hidden;
                 add.setAttribute('aria-expanded', String(!form.hidden));
@@ -558,6 +575,7 @@ export const renderShopPanel = ({
             if (kinds.length) {
                 const form = addCardForm([], kinds);
                 form.hidden = true;
+                form.opener = add;
                 add.setAttribute('aria-expanded', 'false');
                 add.addEventListener('click', () => {
                     form.hidden = !form.hidden;
@@ -596,6 +614,7 @@ export const renderShopPanel = ({
                 // and create it as a package")
                 const form = addCardForm(cardGroups().filter((one) => !one.mirrors).map((one) => ({ ...one, where: null })), [], { everywhere: true });
                 form.hidden = true;
+                form.opener = add;
                 add.setAttribute('aria-expanded', 'false');
                 const open = () => {
                     form.hidden = false;
@@ -671,7 +690,7 @@ export const renderShopPanel = ({
                 try { (doc.defaultView ?? window).sessionStorage.removeItem(ADD_CARD_OPEN); } catch { /* nothing asked */ }
                 part.append(el('p', 'le-hint le-shop-no-add', 'This design sells only the products above, with no list to add another to. Press a product to change its name, price or photos.'));
             } else {
-            if (form) form.hidden = true;
+            if (form) { form.hidden = true; form.opener = add; }
             add.setAttribute('aria-expanded', 'false');
             add.addEventListener('click', () => {
                 if (!form) {
@@ -1000,6 +1019,8 @@ export const renderShopPanel = ({
             form.append(choose);
         }
         form.append(go);
+        form.opener = add;
+        cancelBeside(form, go);
         add.setAttribute('aria-expanded', 'false');
         add.addEventListener('click', () => {
             form.hidden = !form.hidden;
@@ -1045,6 +1066,8 @@ export const renderShopPanel = ({
         });
         keptSections().forEach((one, n) => {
             const bucket = bucketFor(one, onThePage.length + n);
+            // a section with nothing to make a collection from, but a list to add to (an emptied packages page)
+            if (one.whole) { bucket.whole ??= one.whole; return; }
             if (one.place && !bucket.places.includes(one.place)) bucket.places.push(one.place);
         });
         for (const bucket of [...buckets.values()].sort((a, b) => a.order - b.order || a.seen - b.seen)) {
@@ -1053,7 +1076,8 @@ export const renderShopPanel = ({
             const rows = el('ul', 'le-shop-list le-shop-categories le-shop-collections-here');
             const manyPlaces = new Set(bucket.collections.map((one) => one.place)).size > 1;
             for (const collection of bucket.collections) rows.append(collectionCard(collection, { manyPlaces, listed: true }));
-            if (!bucket.collections.length) rows.append(el('li', 'le-hint le-shop-no-collections', `Nothing here yet. Make the first with + New ${bucket.group}.`));
+            if (!bucket.collections.length && bucket.whole) rows.append(collectionCard({ ...bucket.whole, thing: bucket.thing, removable: false, headingKey: '' }, { listed: true }));
+            else if (!bucket.collections.length) rows.append(el('li', 'le-hint le-shop-no-collections', `Nothing here yet. Make the first with + New ${bucket.group}.`));
             part.append(rows);
             if (bucket.places.length) part.append(...newCollectionForm(bucket.places, { word: bucket.group, thing: bucket.thing, said: bucket.newHint, placeholder: bucket.group === 'collection' ? 'For example: Desserts' : `Name the new ${bucket.group}` }));
             parts.push(part);
@@ -1220,6 +1244,8 @@ export const renderShopPanel = ({
             const go = el('button', 'le-btn le-shop-new-go', 'Add this choice');
             go.type = 'submit';
             form.append(go);
+            form.opener = add;
+            cancelBeside(form, go);
             add.setAttribute('aria-expanded', 'false');
             add.addEventListener('click', () => {
                 form.hidden = !form.hidden;
@@ -1739,6 +1765,7 @@ export const renderShopPanel = ({
         const go = el('button', 'le-btn le-shop-new-go', 'Add this product');
         go.type = 'submit';
         form.append(go);
+        cancelBeside(form, go);
         form.addEventListener('submit', async (event) => {
             event.preventDefault();
             const chosen = ticks.filter((t) => t.checked).map((t) => t.value);
@@ -1901,8 +1928,8 @@ export const renderShopPanel = ({
             form.querySelector('.le-shop-groups-full')?.remove();
             form.querySelector('.le-shop-no-groups')?.remove();
             go.disabled = !roomy || (everywhere && !group.value);
-            if (!every.length) form.insertBefore(el('p', 'le-hint le-hint--warn le-shop-no-groups', 'Your shop has no collection to add a product to. Make one under Collections first.'), go);
-            else if (!roomy) form.insertBefore(el('p', 'le-hint le-hint--warn le-shop-groups-full', 'Every collection is full. Delete a product from one first, then add yours.'), go);
+            if (!every.length) form.insertBefore(el('p', 'le-hint le-hint--warn le-shop-no-groups', 'Your shop has no collection to add a product to. Make one under Collections first.'), go.parentElement === form ? go : go.parentElement);
+            else if (!roomy) form.insertBefore(el('p', 'le-hint le-hint--warn le-shop-groups-full', 'Every collection is full. Delete a product from one first, then add yours.'), go.parentElement === form ? go : go.parentElement);
         };
         // every group full: said before the owner types, not after they press Add
         const allFull = groups.length > 0 && !roomy;
@@ -1913,6 +1940,7 @@ export const renderShopPanel = ({
                 : `This list is full: it holds ${groups[0].full} at most. Delete a product from it first, then add yours.`));
         }
         form.append(go);
+        cancelBeside(form, go);
         form.addEventListener('submit', async (event) => {
             event.preventDefault();
             if (loading) return notify('One moment: the collections on your menu are still being found.');
