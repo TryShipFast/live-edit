@@ -6302,6 +6302,12 @@ const bootLiveEdit = () => {
                 const key = keyIn(node);
                 if (key) await blank(key);
             }
+            // no sale of the card it was copied from: a sale is the owner's to set, as a new product page starts with
+            // "No sale" (the website's ThePagesTheOwnerArranged, Maison Tress, 10 Dec 2026)
+            for (const node of copy.querySelectorAll('[data-kit-sale-price]')) {
+                const key = keyIn(node);
+                if (key && /\d/.test(node.textContent ?? '') && !inALine(node)) await blank(key, 'No sale');
+            }
             for (const picture of copy.querySelectorAll('img[data-edit-img]')) {
                 const key = (picture.getAttribute('data-edit-img') ?? '').replace(/^setting:/, '');
                 if (!key) continue;
