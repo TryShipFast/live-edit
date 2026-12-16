@@ -75,6 +75,7 @@ class EmbedController
         'choice.js' => 'choice.js',
         'card-parts.js' => 'card-parts.js',
         'extras-in-form.js' => 'extras-in-form.js',
+        'made-from.js' => 'made-from.js',
         'sale.js' => 'sale.js',
         'products.js' => 'products.js',
         'history.js' => 'history.js',

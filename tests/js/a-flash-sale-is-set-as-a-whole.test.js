@@ -97,6 +97,26 @@ describe('a product page\'s sale line', () => {
         expect(saleRow({ name: 'Kemi', read })).toEqual(['1', 'Kemi', '₦74,950', '₦54,950', '27']);
     });
 
+    it('is read inside a card product, with the card\'s own price and not a price in its list of what is in it', () => {
+        // a sale on any product, even one sold by its card (owner, 16 Dec 2026: "we have discounts and we have packages";
+        // "a general shop that would work for all ecommerce")
+        document.body.innerHTML = `<main><ul data-edit-list="packs"><li data-edit-item="t1" data-kit-product="feast">
+          <h3 data-kit-name data-edit="setting:packs.t1.name">Family Feast</h3>
+          <ul data-kit-made-from data-edit-list="packs.t1.has"><li data-edit-item="t1"><span data-kit-price>CA$9.00</span> Jollof</li></ul>
+          <span data-kit-price data-edit="setting:packs.t1.price">CA$52.00</span>
+          <p data-kit-sale><span data-kit-sale-price data-edit="setting:packs.t1.sale">CA$45.00</span>
+            <span data-kit-sale-from data-edit="setting:packs.t1.from">Today</span>
+            <span data-kit-sale-until data-edit="setting:packs.t1.until">31 Dec 2026</span></p>
+        </li></ul></main>`;
+        const line = document.querySelector('[data-kit-sale]');
+        const read = readSale(line);
+        expect(read.price.key).toBe('setting:packs.t1.price');
+        expect(read.own).toBe(5200);
+        expect(read.onSale).toBe(true);
+        expect(read.sale.key).toBe('setting:packs.t1.sale');
+        expect(saleLineOf(document.querySelector('[data-edit="setting:packs.t1.price"]'))).toBe(line);
+    });
+
     it('writes only what changed, in the shop\'s own words', () => {
         const read = readSale(productPage());
         expect(saleWrites(read, { on: true, price: null, sale: 4995000, from: '2026-11-08', until: '2026-12-31' }))

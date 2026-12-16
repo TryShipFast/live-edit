@@ -648,13 +648,24 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-extras-groups { display: grid; gap: 10px; margin: 6px 0 10px; }
 .le-extras-group { border: 1px solid var(--le-border, rgba(0,0,0,.12)); border-radius: 10px; padding: 10px; display: grid; gap: 8px; }
 .le-extras-group.is-on { border-color: var(--le-accent, #2563eb); }
-.le-extras-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; }
-.le-extras-tick { width: 18px; height: 18px; margin: 0; }
+.le-extras-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.le-extras-offer { display: flex; gap: 8px; align-items: center; font-size: 13px; cursor: pointer; }
+.le-extras-tick { width: 18px; height: 18px; margin: 0; flex: none; }
+.le-extras-shared { margin: 0; font-size: 12px; }
 .le-extras-group-name { font-weight: 600; width: 100%; min-width: 0; box-sizing: border-box; }
-.le-extras-rows { display: grid; gap: 6px; padding-left: 26px; }
+.le-extras-rows { display: grid; gap: 6px; }
 .le-extras-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 7.5em) auto; gap: 6px; align-items: center; }
 .le-extras-row .le-input { width: 100%; min-width: 0; box-sizing: border-box; }
-.le-extras-add { justify-self: start; margin-left: 26px; }
+.le-extras-add { justify-self: start; }
+.le-made-from { display: grid; gap: 8px; }
+.le-made-from-rows { display: grid; gap: 6px; }
+.le-made-from-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto auto; gap: 6px; align-items: center; }
+.le-made-from-row:has(.le-made-from-words) { grid-template-columns: minmax(0, 1fr) auto; }
+.le-made-from-row .le-input, .le-made-from-pick { width: 100%; min-width: 0; box-sizing: border-box; }
+.le-made-from-many { width: 3.2em; text-align: center; }
+.le-made-from-less, .le-made-from-more { width: 28px; height: 28px; padding: 0; border-radius: 50%; }
+.le-made-from-sum { margin: 0; font-size: 13px; font-weight: 600; }
+.le-made-from-adds { display: flex; flex-wrap: wrap; gap: 12px; }
 .le-product-form .le-product-more-choices { margin-top: 10px; }
 .le-product-values--priced { flex-direction: column; flex-wrap: nowrap; }
 .le-product-value--priced { display: block; padding: 6px 4px 6px 12px; border-radius: 10px; }

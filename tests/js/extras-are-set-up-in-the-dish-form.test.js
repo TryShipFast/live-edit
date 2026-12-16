@@ -47,15 +47,19 @@ const typeIn = (box, value) => { box.value = value; box.dispatchEvent(new Event(
 const groupsIn = (form) => [...form.part.querySelectorAll('.le-extras-group')];
 
 describe('a dish’s extras are set up in its form', () => {
-    it('shows each group with a tick, and the ticked ones with their extras and prices', () => {
+    it('shows every group with its extras and prices, and a tick that says it offers the group with this dish', () => {
         const { form } = draw();
         const groups = groupsIn(form);
         expect(groups.map((one) => [one.querySelector('.le-extras-group-name').value, one.querySelector('.le-extras-tick').checked])).toEqual([['Sides', true], ['Proteins', false]]);
         expect([...groups[0].querySelectorAll('.le-extras-row')].map((row) => [row.querySelector('.le-extras-name').value, row.querySelector('.le-extras-price').value]))
             .toEqual([['Fried plantain', 'CA$4.00'], ['Moi moi', 'CA$5.00']]);
-        // an unticked group shows no rows until it is ticked
-        expect(groups[1].querySelector('.le-extras-row')).toBeNull();
-        expect(form.part.querySelector('.le-extras-new-group').textContent).toBe('+ New group');
+        // owner, 16 Dec 2026: "nothing helps novice to understand": a group this dish does not offer still shows what is
+        // in it, the tick says in words what it does, and the hint says what extras are
+        expect(groups[1].querySelectorAll('.le-extras-row').length).toBeGreaterThan(0);
+        expect(groups.map((one) => one.querySelector('.le-extras-offer').textContent)).toEqual(['Offer Sides with this dish', 'Offer Proteins with this dish']);
+        expect(form.part.querySelector('.le-extras > .le-hint').textContent).toBe('Things a customer can add to this dish for a price, like a side or a drink. They choose them when they put the dish in their cart.');
+        expect(groups[0].querySelector('.le-extras-shared').textContent).toBe('A change here shows on every dish that offers Sides.');
+        expect(form.part.querySelector('.le-extras-new-group').textContent).toBe('+ Add a group of extras, like Drinks');
         expect(form.part.querySelector('.le-card-setting-boxes')).toBeNull();
         expect(form.isChanged()).toBe(false);
     });

@@ -35,6 +35,7 @@ import { productCardsSaid } from './product-cards-said.js';
 import { attachADownload, downloadAttachedWords, jsonObjectAt, mainShopCollection, priceLike, renderShopPanel, shopPriceSample, withWhatsappNumber } from './shop.js';
 import { productChanged, renderProductForm, renderProductsList } from './product-form.js';
 import { cardOf as productCardOf, cardSettingsChanged, listsOf as listsInCard, renderCardParts } from './card-parts.js';
+import { lineForPart, rowsFrom } from './made-from.js';
 import { renderCsvImport, renderNewCollection, renderSearchPanel, renderTableEditor } from './collections-panel.js';
 import { renderImport, undoTheLastImport, UNDO_KEY } from './catalogue.js';
 import { AT_THE_TOP, aChartOrTable, addedWith, besidePlace, describeStructure, factTargets, hrefTo, legalPageCopy, namesItsPage, newAddedId, pageSharedByCards, nounFor, orderWith, pageBase, pageOfLink, firstLike, makeCategory, renderCategoryProducts, renderNewCategory, renderNewPage, renderSectionBrowser, renamedPageAddress } from './pages.js';
@@ -6510,6 +6511,34 @@ const bootLiveEdit = () => {
          * tab's Collections and + Add a product take. `root` is the page the card was read on (this one or its own);
          * `awayAt` that page's address when it is not this one.
          */
+        /*
+         * A package's card lines written from what it holds (made-from.js), as Save product writes them: each product
+         * line as "2 × Jollof Rice", the lines the owner typed kept after them. Answers the keys saved. Ask AI's
+         * change_product made_from goes this way, clicks, chat and voice as one product.
+         */
+        const cardLinesFollowParts = async (product, before, after) => {
+            const card = productCardOf(String(product.id));
+            if (!card?.querySelector('[data-kit-made-from]') || JSON.stringify(before) === JSON.stringify(after)) return [];
+            const { copyOfItem } = await import('./content.js');
+            const saved = [];
+            const more = renderCardParts({
+                card,
+                record: product.card ?? {},
+                copyOf: copyOfItem,
+                newId: (source) => copyId(source),
+                save: async (key, value, what) => {
+                    await saveSetting(key, value, `${what} of ${product.record?.name ?? 'the product'}`);
+                    saved.push(key);
+                },
+            });
+            if (!more?.madeFrom) return [];
+            const products = (window.liveEditShop?.recordsRead?.products ?? []).map((one) => ({ id: String(one.id), name: one.record?.name ?? '', price: one.record?.price ?? '' }));
+            const typed = rowsFrom(before, more.madeFrom.lines, products).filter((row) => !row.product).map((row) => row.words);
+            more.madeFrom.setLines([...after.map((part) => lineForPart(part, products)).filter(Boolean), ...typed]);
+            await more.save();
+
+            return saved;
+        };
         const extrasHost = ({ root = document, awayAt = null } = {}) => {
             const matches = (node, selector) => { try { return Boolean(node?.matches?.(selector) || node?.querySelector?.(selector)); } catch { return false; } };
             const whereFor = (choice) => {
@@ -6660,7 +6689,9 @@ const bootLiveEdit = () => {
          * A price, sale badge or count the design's own script draws as the page loads (data-kit-sale: a sale's line):
          * saved prices are words applied in place, but such a line is drawn again only by a reload.
          */
-        const saleDrawnByTheDesign = () => Boolean(document.querySelector('[data-kit-sale]'));
+        // A design whose script draws its sales again when their words change (data-kit-sale-redraws, Ann's Kitchen's
+        // cards) is redrawn in place like any other words.
+        const saleDrawnByTheDesign = () => [...document.querySelectorAll('[data-kit-sale]')].some((line) => !line.closest('[data-kit-sale-redraws]'));
         /* The same, reloading where it cannot be done in place (no content API, a React host, the page unread). */
         const backAfterTheDrawer = async (message, back = 'Shop') => {
             if (await inPlaceAfterTheDrawer(message, back)) return;
@@ -8823,7 +8854,16 @@ const bootLiveEdit = () => {
             stockAsked ??= loadStock();
             const listed = window.liveEditShop?.products ?? [];
             const here = pathOf(window.location.href);
-            const lineIn = (doc) => [...doc.querySelectorAll('main [data-kit-sale], [data-kit-sale]')].find(saleLineEditable) ?? null;
+            // a product page's own sale line, not one on a card sold by its card (those are their own products' rows)
+            const onACard = (line) => Boolean(line.closest('[data-edit-item][data-kit-product]'));
+            const lineIn = (doc) => [...doc.querySelectorAll('main [data-kit-sale], [data-kit-sale]')].find((line) => saleLineEditable(line) && !onACard(line)) ?? null;
+            // a card's own sale line (a dish or a package sold by its card): read from the card on its page
+            const cardLineIn = (doc, id) => {
+                const card = doc.querySelector(`main [data-edit-item][data-kit-product="${CSS.escape(id)}"]`);
+                const line = card?.querySelector('[data-kit-sale]');
+
+                return line && saleLineEditable(line) && line.closest('[data-kit-product]') === card ? line : null;
+            };
             const lineHere = lineIn(document);
             const kept = keptSale();
             const keptBy = new Map((kept ?? []).map((product) => [product.path, product]));
@@ -8847,7 +8887,16 @@ const bootLiveEdit = () => {
              * put on sale here" and hid them all).
              */
             for (const product of listed.filter((one) => !one.gift && !one.href && !one.copy)) {
-                saleSlots.push({ ...product, path: '', here: false, read: null, noSale: true });
+                /*
+                 * One whose card holds a sale line of its own (data-kit-sale on the card: Ann's Kitchen's dishes and
+                 * packages) goes on sale like any product, from whichever page (owner, 16 Dec 2026: "we have discounts and
+                 * we have packages"; "a general shop that would work for all ecommerce").
+                 */
+                const line = cardLineIn(document, String(product.id));
+                const path = `${pathOf(product.shown ?? window.location.href)}#${product.id}`;
+                if (line) saleSlots.push({ ...product, href: product.shown ?? window.location.href, path, here: false, read: readSale(line), card: String(product.id) });
+                else if (product.shown && pathOf(product.shown) !== here) saleSlots.push(keptBy.has(path) ? { ...keptBy.get(path), here: false } : { ...product, href: product.shown, path, here: false, read: undefined, card: String(product.id) });
+                else saleSlots.push({ ...product, path: '', here: false, read: null, noSale: true });
             }
             const slots = saleSlots;
             saleDone = (async () => {
@@ -8857,18 +8906,35 @@ const bootLiveEdit = () => {
                     try { saved = (await readSavedContent())?.settings ?? null; } catch { saved = null; }
                     const { applyContent } = await import('./content.js');
                     let next = 0;
+                    // one page read once, however many cards it holds (every dish on the menu)
+                    const pages = new Map();
+                    const pageOfSlot = (href) => {
+                        if (!pages.has(href)) {
+                            pages.set(href, fetch(href, { credentials: 'same-origin', headers: { Accept: 'text/html' } })
+                                .then(async (response) => (response.ok ? response.text() : null)));
+                        }
+
+                        return pages.get(href);
+                    };
                     // a few at a time, so what the owner presses meanwhile is not queued behind them
                     await Promise.all(Array.from({ length: Math.min(4, waiting.length) }, async () => {
                         while (next < waiting.length) {
                             const i = waiting[next];
                             next += 1;
                             try {
-                                const response = await fetch(slots[i].href, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
-                                const doc = response.ok ? new DOMParser().parseFromString(await response.text(), 'text/html') : null;
+                                const html = await pageOfSlot(slots[i].href);
+                                const doc = html ? new DOMParser().parseFromString(html, 'text/html') : null;
                                 if (doc && saved) {
                                     try { applyContent(doc, saved); } catch { /* the page's own words, then */ }
                                 }
-                                const line = doc ? lineIn(doc) : null;
+                                const line = doc ? (slots[i].card ? cardLineIn(doc, slots[i].card) : lineIn(doc)) : null;
+                                // a card with no sale line in this design: its stock alone
+                                if (slots[i].card && !line) {
+                                    slots[i].read = null;
+                                    slots[i].noSale = true;
+                                    saleHeard.forEach((heard) => heard(i));
+                                    continue;
+                                }
                                 const gift = line?.closest('[data-kit-product]')?.hasAttribute('data-gift') || doc?.querySelector('main [data-gift][data-kit-product], main [data-giftcard]');
                                 slots[i].read = line && !gift ? keptProduct({ read: readSale(line) }).read : null;
                             } catch {
@@ -9939,7 +10005,7 @@ const bootLiveEdit = () => {
                 product,
                 more,
                 // the shop's products, for what a package or bundle is made from (Made from)
-                shopProducts: (window.liveEditShop?.recordsRead?.products ?? []).map((one) => ({ id: String(one.id), name: one.record?.name ?? '' })),
+                shopProducts: (window.liveEditShop?.recordsRead?.products ?? []).map((one) => ({ id: String(one.id), name: one.record?.name ?? '', price: one.record?.price ?? '' })),
                 collections: choosableCollections(builder?.categories ?? []).map((one) => ({ id: one.id, title: one.title, productsKey: one.productsKey, has: one.has })),
                 featured: builder?.featured?.key ? builder.featured : null,
                 save: async (key, value) => {
@@ -13480,6 +13546,9 @@ const bootLiveEdit = () => {
                             for (const [attribute, value] of Object.entries(settingsChanged.values)) card.setAttribute(attribute, value);
                             keys.push(settingsChanged.key);
                         }
+                        // what it holds, said on its card too (a package's "What's in it", data-kit-made-from): its product
+                        // lines follow, its typed lines stay, as its form's list writes them (made-from.js)
+                        if (Array.isArray(action.changes?.parts)) keys.push(...await cardLinesFollowParts(product, product.record?.parts ?? [], changed.record.parts ?? []));
                     } catch (error) {
                         return { ok: false, error: error.message || `${name} could not be saved.` };
                     }

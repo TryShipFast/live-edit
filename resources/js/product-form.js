@@ -17,6 +17,7 @@
  *             href, page, priced }   // `priced`: the page shows a price for each choice (else options have none)
  */
 import { glyphIcon } from './glyphs.js';
+import { renderMadeFrom } from './made-from.js';
 import { amountOf, priceStyleOf, writePrice } from './sale.js';
 
 export const PRODUCT_FORM_JOIN = ' · ';
@@ -297,7 +298,9 @@ export const renderProductForm = ({
     const before = JSON.stringify({ draft, ticked: [...ticked].sort(), onHome });
     const now = () => JSON.stringify({ draft, ticked: [...ticked].sort(), onHome });
     // more: the rest of a card the product is sold by (card-parts.js), { part, isChanged(), save() }, saved after it
-    const isChanged = () => now() !== before || Boolean(more?.isChanged?.());
+    // what the product holds (made-from.js), drawn further down
+    let madeFrom = null;
+    const isChanged = () => now() !== before || Boolean(more?.isChanged?.()) || Boolean(madeFrom?.isChanged());
 
     const el = (tag, className, text) => {
         const node = doc.createElement(tag);
@@ -553,7 +556,7 @@ export const renderProductForm = ({
     /* ---------------- Its words ---------------- */
     const wordsPart = section('Name and price', null, 'words');
     const amountsOf = (prices) => prices.map((price) => amountOf(String(price ?? ''))).filter((amount) => amount !== null);
-    const priceBox = money(draft.price, (value) => { draft.price = value; drawPrices(); }, {
+    const priceBox = money(draft.price, (value) => { draft.price = value; drawPrices(); madeFrom?.redraw(); }, {
         label: 'Price', placeholder: '15,000', shown: true, others: () => amountsOf(Object.values(draft.prices ?? {}).map((set) => set?.price)),
     });
     priceBox.box.title = 'The price on its cards and its page, for example 15,000. The currency is added for you.';
@@ -1043,7 +1046,8 @@ export const renderProductForm = ({
             : unnamed ? { error: 'Give each size a name, like 1L.' }
             // the card's own parts (an extra with no price), said before anything is saved
             : more?.check?.() ? { error: more.check() }
-            : productToSave(draft, { join, limits });
+            : madeFrom?.check() ? { error: madeFrom.check() }
+            : productToSave(madeFrom ? { ...draft, parts: madeFrom.partsNow() } : draft, { join, limits });
         if (answer.error) {
             said.textContent = answer.error;
             said.hidden = false;
@@ -1067,6 +1071,7 @@ export const renderProductForm = ({
                 await save(featured.key, JSON.stringify(has));
                 featured.has = has;
             }
+            if (onCard && madeFrom) onCard.setLines(madeFrom.linesNow());
             if (more?.save) await more.save();
             done(card ? `${answer.record.name} is saved: its card and checkout show it.` : `${answer.record.name} is saved: its cards, its page and checkout show it.`);
 
@@ -1099,50 +1104,28 @@ export const renderProductForm = ({
         foot.append(gone);
     }
 
-    // Made from (Shopify Bundles' components; STANDARDS SH-28): the shop's other products it holds, each with how many.
-    // Its stock is then counted from them. Offered only where the shop has other products to make it from.
+    // Made from (Shopify Bundles' components; STANDARDS SH-28): the shop's other products it holds, each with how many,
+    // and what they cost bought separately (made-from.js). Where its card says what is in it (a package's "What's in
+    // it", data-kit-made-from), it is that list, in the card's Details: products and typed lines in one list.
     const others = shopProducts.filter((one) => one.id && one.id !== product.id && one.name);
-    const madePart = section('Made from', 'For a package or a bundle: the products it holds. Its stock is then counted from theirs on your Orders page. Leave it empty if it is sold on its own.', 'parts');
-    if (others.length) {
-        const rows = el('div', 'le-product-sizes');
-        const add = button('le-btn-outline le-wide le-product-part-add', '+ Add a product');
-        const drawParts = () => {
-            rows.replaceChildren();
-            (draft.parts ?? []).forEach((part, n) => {
-                const line = el('div', 'le-row le-product-size le-product-part-row');
-                const pick = el('select', 'le-input');
-                pick.setAttribute('aria-label', `Made from: product ${n + 1}`);
-                for (const one of others) {
-                    const option = el('option', null, one.name);
-                    option.value = one.id;
-                    option.selected = one.id === part.product;
-                    pick.append(option);
-                }
-                pick.addEventListener('change', () => { part.product = pick.value; });
-                const many = el('input', 'le-input le-product-part-many');
-                many.type = 'number';
-                many.min = '1';
-                many.max = '99';
-                many.step = '1';
-                many.value = String(part.quantity ?? 1);
-                many.setAttribute('aria-label', `How many ${others.find((one) => one.id === part.product)?.name ?? 'of it'} it holds`);
-                many.addEventListener('input', () => { part.quantity = Number(many.value); });
-                const gone = button('le-chip-x', '×', `Take out ${others.find((one) => one.id === part.product)?.name ?? 'this product'}`);
-                gone.addEventListener('click', () => { draft.parts.splice(n, 1); if (!draft.parts.length) delete draft.parts; drawParts(); });
-                line.append(pick, many, gone);
-                rows.append(line);
-            });
-            add.disabled = (draft.parts ?? []).length >= 20;
-        };
-        add.addEventListener('click', () => {
-            draft.parts = [...(draft.parts ?? []), { product: others.find((one) => !(draft.parts ?? []).some((part) => part.product === one.id))?.id ?? others[0].id, quantity: 1 }];
-            drawParts();
-            rows.querySelector('.le-product-part-row:last-child select')?.focus();
-        });
-        drawParts();
-        madePart.append(rows, add);
+    const madePart = section('Made from', '', 'parts');
+    madePart.querySelector('.le-hint')?.remove();
+    const onCard = more?.madeFrom ?? null;
+    madeFrom = (others.length || onCard) ? renderMadeFrom({
+        label: onCard?.label ?? 'Made from',
+        products: others,
+        parts: draft.parts ?? [],
+        lines: onCard ? onCard.lines : null,
+        most: onCard?.most ?? null,
+        priceNow: () => draft.price ?? '',
+        doc,
+    }) : null;
+    if (madeFrom && onCard) onCard.slot.replaceWith(madeFrom.field);
+    else if (madeFrom) {
+        madeFrom.field.querySelector('.le-label')?.remove();
+        madePart.append(madeFrom.field);
     }
-    madePart.hidden = !others.length;
+    madePart.hidden = !madeFrom || Boolean(onCard);
 
     // a card is shown where it is listed: no collection or home page of the shop's lists it
     wherePart.hidden = Boolean(card);
