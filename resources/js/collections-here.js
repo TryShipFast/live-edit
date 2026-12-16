@@ -93,3 +93,56 @@ export const freshCollection = (copy, { title, headingKey = '', listKey = '' }, 
 
     return writes;
 };
+
+/*
+ * The Shop tab's section a collection is listed under, and the template's words for what is in it (owner, 16 Dec 2026,
+ * choosing the drawer drawn as Menu, Packages, Extras and Promos: "this is more prefeerable"; "this is restuarant or
+ * food, so a novice should understand and very easy to setup shops"). The template says them where its collections
+ * are placed: data-kit-shop-section ("Menu", "Extras", "Packages"), data-kit-shop-thing (one product there: "dish",
+ * "extra", "package"), data-kit-shop-group (one collection there: "course", "group of extras"), and, optionally,
+ * data-kit-shop-hint (a line under the section's heading) and data-kit-shop-order (1, 2, 3: where it comes in the tab).
+ * A template that says none keeps the Shop tab as it was.
+ */
+const saidOn = (node, attr, most = 40) => (node?.closest?.(`[${attr}]`)?.getAttribute(attr) ?? '').replace(/\s+/g, ' ').trim().slice(0, most);
+export const shopSectionOf = (node) => saidOn(node, 'data-kit-shop-section');
+export const shopThingOf = (node) => saidOn(node, 'data-kit-shop-thing') || 'product';
+export const shopGroupOf = (node) => saidOn(node, 'data-kit-shop-group') || 'collection';
+/** A line under the section's heading, in the template's words (data-kit-shop-hint), and where it comes in the tab (data-kit-shop-order). */
+export const shopHintOf = (node) => saidOn(node, 'data-kit-shop-hint', 160);
+export const shopOrderOf = (node) => {
+    const n = parseInt(saidOn(node, 'data-kit-shop-order'), 10);
+
+    return Number.isFinite(n) ? n : 99;
+};
+/** "a dish", "an extra": the word with its article, for + Add a dish. */
+export const withArticle = (word) => `${/^[aeiou]/i.test(word) && !/^(one|uni|use|eu)/i.test(word) ? 'an' : 'a'} ${word}`;
+
+/*
+ * Which dishes and packages offer a group of extras: the items of every list whose data-kit-choices takes its options
+ * from the group (Ann's Kitchen's dishes: data-goes="sides drinks"), read on each page given, by name (data-kit-name).
+ * `choicesOf` is choice.js's, which reads a list's settings.
+ */
+export const offeredOnIn = (node, roots, choicesOf) => {
+    const names = [];
+    const words = (one) => (one?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    for (const root of roots) {
+        for (const holder of root.querySelectorAll('[data-edit-choices]')) {
+            for (const choice of choicesOf(holder)) {
+                let isFrom = false;
+                try { isFrom = Boolean(choice.from) && node.matches(choice.from); } catch { isFrom = false; }
+                if (!isFrom) continue;
+                const value = choice.value === 'id' ? node.id : node.getAttribute(choice.value);
+                if (!value) continue;
+                const list = holder.matches('[data-edit-list]') ? holder : holder.querySelector('[data-edit-list]');
+                for (const item of [...(list?.children ?? [])].filter((child) => child.dataset?.editItem)) {
+                    const carrier = item.hasAttribute(choice.attr) ? item : item.querySelector(`[${choice.attr}]`);
+                    if (!(carrier?.getAttribute(choice.attr) ?? '').split(/\s+/).includes(value)) continue;
+                    const name = words(item.querySelector('[data-kit-name]'));
+                    if (name && !names.includes(name)) names.push(name);
+                }
+            }
+        }
+    }
+
+    return names;
+};

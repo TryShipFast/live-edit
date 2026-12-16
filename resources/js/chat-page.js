@@ -8,7 +8,7 @@
  */
 
 import { cardOf, cardSettingsOf } from './card-parts.js';
-import { collectionItemOf, collectionPlaceOf } from './collections-here.js';
+import { collectionItemOf, collectionPlaceOf, shopGroupOf, shopSectionOf, shopThingOf } from './collections-here.js';
 import { choiceKey, choicesOf, chosen as chosenOf, optionsFor } from './choice.js';
 import { declaredStyleProps, displayedValue, ownTextOf, shownWords, stylePropsFor } from './support.js';
 import { KINDS as CHART_KINDS, chartData, columnsOf, kindOf as chartKindOf, mostFor as chartMost, rowsOf, tableOf } from './data-kit.js';
@@ -603,7 +603,7 @@ const kindCollectionsOf = (node) => {
             return card ? { id: cut(card.getAttribute('data-kit-product'), 200), name: cut(wordsOf(card.querySelector('[data-kit-name]')), 200) } : null;
         }).filter(Boolean).slice(0, 60);
 
-        return { key: cut(`${list.dataset.editList}#${chip.dataset.editItem}`, 200), name: cut(name, 120), place: collectionPlaceOf(node), products, can_delete: true };
+        return { key: cut(`${list.dataset.editList}#${chip.dataset.editItem}`, 200), name: cut(name, 120), place: collectionPlaceOf(node), products, can_delete: true, ...(shopSectionOf(node) ? { section: shopSectionOf(node), thing: shopThingOf(node), group_word: shopGroupOf(node) } : {}) };
     });
 };
 export const pageCollectionsOf = (root) => [...root.querySelectorAll('[data-kit-collection]')].flatMap((node) => {
@@ -623,6 +623,9 @@ export const pageCollectionsOf = (root) => [...root.querySelectorAll('[data-kit-
         products,
         place: collectionPlaceOf(node),
         can_delete: Boolean(collectionItemOf(node)),
+        // the Shop tab's section this collection sits in (data-kit-shop-section), with the template's words for one of
+        // its things and for a collection, so "add a dish to Rice meals" and "a new group of extras" mean what a click does
+        ...(shopSectionOf(node) ? { section: shopSectionOf(node), thing: shopThingOf(node), group_word: shopGroupOf(node) } : {}),
     };
 }).filter(Boolean).slice(0, 30);
 

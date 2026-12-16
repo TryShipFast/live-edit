@@ -16,6 +16,14 @@
   extras shows its extras and prices, offered on the dish or not; the tick reads "Offer Sides with this dish"; the
   form says extras are things a customer adds to the dish for a price; each group says a change shows on every dish
   that offers it; + New group is now + Add a group of extras, like Drinks.
+- The Shop tab in sections (owner, shown a drawer of Menu, Packages, Extras and Promos: "this is more prefeerable").
+  Where a template names the section its collections are listed under (`data-kit-shop-section`, with
+  `data-kit-shop-thing`, `data-kit-shop-group`, and optionally `data-kit-shop-hint` and `data-kit-shop-order`), the tab
+  shows one section at a time, chosen from chips: each section, then Promos (sale and stock, offers) and Shop settings.
+  Each section lists its collections from every page of the website, each product with its price, with + Add a dish
+  (in the template's word) and + New course or + New group of extras. A group of extras says which dishes offer it.
+  A template that names no sections keeps the tab as it was, now listing collections from every page that draws them.
+- A new card copied from one on sale starts with No sale, not with the sale it was copied from.
 
 ## 0.25.9 (16 Dec 2026)
 
