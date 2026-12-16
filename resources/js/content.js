@@ -723,12 +723,31 @@ export const applyOrder = (root, settings) => {
             container.setAttribute('data-edit-list-designed', [...items.keys()].filter((id) => !/^n[0-9a-z]+_/.test(id)).join(' '));
         }
 
+        /*
+         * A list emptied by its order (a category made in the Shop tab starts with no dish) keeps one of the items it
+         * had out of sight, so the first one added to it is drawn at once from it (owner, 16 Dec 2026: "nothing should
+         * wait for publish to show"; a dish added to a new category showed only after Publish).
+         */
+        const keptItem = container.querySelector(':scope > template[data-le-kept-item]');
         if (items.size === 0) {
-            continue;
+            const was = keptItem?.content?.firstElementChild ?? null;
+            if (!was || !was.hasAttribute('data-edit-item')) continue;
+            items.set(was.getAttribute('data-edit-item'), was);
         }
 
         const orderedIds = order.map(String);
         const ticked = container.hasAttribute('data-kit-ticked');
+        /*
+         * What a copy can be drawn from: the items here, and the design's collection kept out of sight when every
+         * collection was deleted, which a new category is copied from (newAGroupCollection) and names (owner, 16 Dec
+         * 2026: "why is new category not adding"; a new category was drawn as a copy of the search box above it).
+         */
+        const sources = new Map(items);
+        const keptCollection = keptHere?.content?.firstElementChild ?? null;
+        if (keptCollection?.hasAttribute('data-edit-item') && !sources.has(keptCollection.getAttribute('data-edit-item'))) {
+            sources.set(keptCollection.getAttribute('data-edit-item'), keptCollection);
+        }
+        const designed = (container.getAttribute('data-edit-list-designed') ?? '').split(' ').filter(Boolean);
         for (const [position, id] of orderedIds.entries()) {
             const existing = items.get(String(id));
 
@@ -749,7 +768,7 @@ export const applyOrder = (root, settings) => {
             const block = blockPrototypeFor(container, String(id));
             // Other repeated items copy the nearest item the design wrote
             // before this id (never an earlier copy, which the server lacks).
-            const template = block?.item ?? templateFor(items, orderedIds, position);
+            const template = block?.item ?? templateFor(sources, orderedIds, position, designed);
             const clone = template.cloneNode(true);
             const from = block?.from ?? template.getAttribute('data-edit-item');
             rekeyRepeatedItem(clone, String(id), partnerIds(root, container), from);
@@ -757,6 +776,7 @@ export const applyOrder = (root, settings) => {
         }
         if (keptHere) container.insertBefore(keptHere, (keptBeforeId && [...container.children].find((child) => child.getAttribute('data-edit-item') === keptBeforeId)) || null);
         keepTheDesignsCollection(container, items);
+        keepAnItemOutOfSight(container, items, keptItem);
         /*
          * A shop's product list the server draws from a collection's ticks (data-kit-ticked): the ticks decide which
          * products it shows, the saved order only their order. A product added after the order was saved (a card the
@@ -795,6 +815,25 @@ export const applyOrder = (root, settings) => {
     }
 
     return moved;
+};
+
+/*
+ * A list left with no item kept one of those it had, out of sight (applyOrder), until it shows one again. Not where the
+ * design's own collection is already kept (keepTheDesignsCollection), nor a list drawn from a collection's ticks.
+ */
+const keepAnItemOutOfSight = (container, items, kept) => {
+    const shows = [...container.children].some((child) => child.hasAttribute('data-edit-item'));
+    if (shows) {
+        kept?.remove();
+
+        return;
+    }
+    if (kept || !items.size || container.hasAttribute('data-kit-ticked') || container.querySelector(':scope > template[data-le-kept-collection]')) return;
+    const one = items.values().next().value;
+    const holder = container.ownerDocument.createElement('template');
+    holder.setAttribute('data-le-kept-item', '');
+    holder.content.append(one.parentElement ? one.cloneNode(true) : one);
+    container.append(holder);
 };
 
 /*
@@ -890,10 +929,12 @@ export const innermostFirst = (lists) => {
  * the originals, so choosing among them here gives the same copy, and the same
  * keys, in the browser as on the server.
  */
-export const templateFor = (items, orderedIds, position) => {
+export const templateFor = (items, orderedIds, position, designed = []) => {
     const original = (id) => !mintedId(id) && items.has(id);
     const named = copiedFrom(orderedIds[position]);
     if (named && original(named)) return items.get(named);
+    const inTheCollectionsPlace = aCategoryInTheCollectionsPlace(items, orderedIds, position, designed);
+    if (inTheCollectionsPlace) return inTheCollectionsPlace;
     for (let before = position - 1; before >= 0; before--) {
         if (original(orderedIds[before])) return items.get(orderedIds[before]);
     }
@@ -904,6 +945,29 @@ export const templateFor = (items, orderedIds, position) => {
     }
 
     return items.values().next().value;
+};
+
+/**
+ * A category made before 0.26.6 has an id that names nothing ("n" and base 36): a section copy named no source. With
+ * every one of the design's collections deleted, the nearest original before it is the section above the collections
+ * (a kitchen's search box), and it was drawn as a copy of that, once per category (owner, 16 Dec 2026: the search box
+ * "Jollof, egusi, suya / Find / All" four times, and "why is new category not adding"). Such a copy standing where the
+ * design's collections stood, none of them left, is a collection: it is drawn from the design's first one, the one it
+ * was copied from (the one kept out of sight). The server picks the same (MarkupScanner::itemAddedFrom).
+ */
+const aCategoryInTheCollectionsPlace = (items, orderedIds, position, designed) => {
+    if (!/^n[0-9a-z]+$/.test(String(orderedIds[position] ?? ''))) return null;
+    let before = null;
+    for (let at = position - 1; at >= 0 && before === null; at--) {
+        if (!mintedId(orderedIds[at]) && items.has(orderedIds[at])) before = orderedIds[at];
+    }
+    if (before === null || isACollection(items.get(before))) return null;
+    const ids = designed.length ? designed : [...items.keys()].filter((id) => !mintedId(id));
+    const next = ids[ids.indexOf(before) + 1];
+    if (ids.indexOf(before) < 0 || !next || orderedIds.includes(next) || !items.has(next) || !isACollection(items.get(next))) return null;
+    if (ids.some((id) => orderedIds.includes(id) && items.has(id) && isACollection(items.get(id)))) return null;
+
+    return ids.map((id) => items.get(id)).find((item) => item && isACollection(item)) ?? null;
 };
 
 /**
