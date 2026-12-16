@@ -1,5 +1,13 @@
 # ShipFast Live Edit for WordPress
 
+## 0.26.4 (16 Dec 2026)
+
+- The Shop tab says what things are in plain words (owner: "make sure it's in a layman terms and not AI jargons"). The
+  samples line no longer says they are "not yours to edit": "These products and categories are samples that show the
+  design. Swap them for your own." Start afresh: "Clears all the samples so you can add your own." Your products: "Press
+  the pencil to change a product, or the bin to delete it." Categories: "Each category is a page of products, like
+  (one of the shop's own). Press Choose products to pick what it shows."
+
 ## 0.26.3 (16 Dec 2026)
 
 - The editor says category where it said collection (owner: "people are familiar with category in ecommerce than

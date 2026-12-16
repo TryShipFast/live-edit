@@ -22,6 +22,9 @@ describe('starting with an empty shop', () => {
 
         expect(button.textContent).toBe('Start afresh');
         expect(tab.firstElementChild.dataset.shopPart).toBe('afresh');
+        // owner, 16 Dec 2026: "make sure it's in a layman terms and not AI jargons"
+        expect(tab.querySelector('.le-shop-afresh-say').textContent).toBe('These products and categories are samples that show the design. Swap them for your own.');
+        expect(tab.querySelector('.le-shop-afresh .le-hint').textContent).toBe('Clears all the samples so you can add your own. Anything you added stays.');
         button.click();
         expect(asked).toBe(1);
     });

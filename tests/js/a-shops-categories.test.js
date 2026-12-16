@@ -38,6 +38,14 @@ describe("a shop's categories", () => {
         expect(asked).toEqual(['shop/headphones', 'new']);
     });
 
+    // owner, 16 Dec 2026: "make sure it's in a layman terms and not AI jargons"
+    it('says in plain words what a category is, with one of the shop\u2019s own as the example', () => {
+        const container = document.createElement('div');
+        renderShopPanel({ container, config: { products: [], fields: [] }, save: async () => {}, categories, newCategory: () => {} });
+        const part = container.querySelector('.le-shop-categories').closest('.le-shop-section');
+        expect(part.textContent).toContain('Each category is a page of products, like All products. Press Choose products to pick what it shows.');
+    });
+
     it('has no Categories part where the host found none', () => {
         const container = document.createElement('div');
         renderShopPanel({ container, config: { products: [], fields: [] }, save: async () => {}, categories: [], newCategory: () => {} });
