@@ -95,12 +95,14 @@ describe('a product\'s video', () => {
             const container = document.createElement('div');
             const { card, ...rest } = more;
             renderProductForm({ container, product: { record: { name: 'Jollof', price: 'CA$14.00' }, ...(card ? { card } : {}) }, save: async () => {}, ...rest });
-            return container.querySelector('.le-product-part-video');
+            // offered: its own tab beside Photos, or shown alone where Photos is not offered
+            return Boolean(container.querySelector('[data-media-tab="Video"]')) || container.querySelector('.le-product-part-video')?.hidden === false;
         };
-        expect(form({ uploadVideo: async () => '/v.mp4' })?.hidden).toBe(false);
-        expect(form({})?.hidden ?? true).toBe(true);
-        expect(form({ uploadVideo: async () => '/v.mp4', card: { photo: true, video: false } })?.hidden ?? true).toBe(true);
-        expect(form({ uploadVideo: async () => '/v.mp4', card: { photo: true, video: true } })?.hidden).toBe(false);
+        expect(form({ uploadVideo: async () => '/v.mp4' })).toBe(true);
+        expect(form({})).toBe(false);
+        expect(form({ uploadVideo: async () => '/v.mp4', card: { photo: true, video: false } })).toBe(false);
+        expect(form({ uploadVideo: async () => '/v.mp4', card: { photo: true, video: true } })).toBe(true);
+        expect(form({ uploadVideo: async () => '/v.mp4', card: { photo: false, video: true } })).toBe(true);
     });
 
     it('is uploaded to the site\'s media on a hosted site', () => {

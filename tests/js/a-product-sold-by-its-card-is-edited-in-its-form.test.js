@@ -9,7 +9,7 @@ const dish = (card) => ({
     id: 'jollof-rice', key: 'shop.product:jollof-rice', saved: false, priced: false, card,
     record: { name: 'Jollof Rice', price: 'CA$14.00', sku: '', desc: 'Smoky party jollof.', photos: [], options: [], prices: {} },
 });
-const shown = (container) => [...container.querySelectorAll('.le-product-part')].filter((part) => !part.hidden).map((part) => part.querySelector('h3').textContent);
+const shown = (container) => [...container.querySelectorAll('.le-product-part')].filter((part) => !part.hidden).map((part) => part.querySelector('h3')?.textContent ?? part.getAttribute('aria-label'));
 const labels = (container) => [...container.querySelectorAll('.le-product-part-words label')].map((one) => one.textContent.trim());
 
 describe('a product sold by its card is edited in its form', () => {

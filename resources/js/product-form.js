@@ -488,7 +488,9 @@ export const renderProductForm = ({
     };
     const section = (title, hint, name) => {
         const box = el('section', `le-product-part le-product-part-${name}`);
-        box.append(el('h3', 'le-shop-heading', title));
+        // a part whose boxes each carry their own label needs no heading over them (owner, 16 Dec 2026: "Name and price
+        // heading is not really necessary" "when the bottom already have their own labels")
+        if (title) box.append(el('h3', 'le-shop-heading', title));
         if (hint) box.append(el('p', 'le-hint', hint));
         return box;
     };
@@ -637,8 +639,59 @@ export const renderProductForm = ({
     drawVideo();
     videoPart.append(videoShown, videoAdd, videoWorking, videoPicker);
 
+    /* ---------------- Photos and video, as two tabs ---------------- */
+    /*
+     * Photos and its video share one place, one shown at a time (owner, 16 Dec 2026: "save space / tab"), the way a
+     * Shop tab's parts are moved through: the tab names the part, so the part's own heading is not shown twice.
+     * Where only one of them is offered, it shows alone, with its heading, and no tabs.
+     */
+    const media = el('div', 'le-product-media');
+    const mediaParts = [{ name: 'Photos', part: photosPart }, { name: 'Video', part: videoPart }].filter(({ part }) => !part.hidden);
+    if (mediaParts.length > 1) {
+        const row = el('div', 'le-shop-chips le-product-media-tabs');
+        row.setAttribute('role', 'tablist');
+        row.setAttribute('aria-label', 'Photos and video');
+        const showMedia = (one) => {
+            for (const m of mediaParts) {
+                const on = m === one;
+                m.button.classList.toggle('is-on', on);
+                m.button.setAttribute('aria-selected', String(on));
+                m.button.tabIndex = on ? 0 : -1;
+                m.part.hidden = !on;
+            }
+        };
+        for (const m of mediaParts) {
+            const id = `le-product-media-${m.name.toLowerCase()}-${product.id}`;
+            m.button = button('le-shop-chip le-product-media-tab', m.name);
+            m.button.setAttribute('role', 'tab');
+            m.button.id = `${id}-tab`;
+            m.button.dataset.mediaTab = m.name;
+            m.button.setAttribute('aria-controls', id);
+            m.part.id = id;
+            m.part.setAttribute('role', 'tabpanel');
+            m.part.setAttribute('aria-labelledby', m.button.id);
+            const heading = m.part.querySelector(':scope > h3');
+            if (heading) heading.hidden = true;
+            m.button.addEventListener('click', () => showMedia(m));
+            m.button.addEventListener('keydown', (event) => {
+                const at = mediaParts.indexOf(m);
+                const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: mediaParts.length - 1 }[event.key];
+                if (to === undefined) return;
+                event.preventDefault();
+                const next = mediaParts[(to + mediaParts.length) % mediaParts.length];
+                showMedia(next);
+                next.button.focus();
+            });
+            row.append(m.button);
+        }
+        media.append(row);
+        showMedia(mediaParts[0]);
+    }
+    media.append(photosPart, videoPart);
+
     /* ---------------- Its words ---------------- */
-    const wordsPart = section('Name and price', null, 'words');
+    const wordsPart = section(null, null, 'words');
+    wordsPart.setAttribute('aria-label', 'Name and price');
     const amountsOf = (prices) => prices.map((price) => amountOf(String(price ?? ''))).filter((amount) => amount !== null);
     const priceBox = money(draft.price, (value) => { draft.price = value; drawPrices(); madeFrom?.redraw(); }, {
         label: 'Price', placeholder: '15,000', shown: true, others: () => amountsOf(Object.values(draft.prices ?? {}).map((set) => set?.price)),
@@ -1223,7 +1276,7 @@ export const renderProductForm = ({
 
     // a card is shown where it is listed: no collection or home page of the shop's lists it
     wherePart.hidden = Boolean(card);
-    form.append(said, photosPart, videoPart, wordsPart, ...(more?.part ? [more.part] : []), madePart, sizesPart, optionsPart, wherePart, foot);
+    form.append(said, media, wordsPart, ...(more?.part ? [more.part] : []), madePart, sizesPart, optionsPart, wherePart, foot);
     container.append(form);
     // A field pressed or reached with Tab is never left under the Save bar, which stays at the bottom of the panel
     // (an owner on a phone, 11 Dec 2026: the Price box sat behind Save product). Again once a phone's keyboard is up.
