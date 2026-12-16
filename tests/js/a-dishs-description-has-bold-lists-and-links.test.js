@@ -54,12 +54,12 @@ describe('a dish description', () => {
         expect(descriptionOf(box('<div>See <a href="javascript:alert(1)">this</a></div>'))).toBe('See this');
     });
 
-    it('is typed in a box with Bold, Italic, two lists and Link', () => {
+    it('is typed in a box with Bold, Italic, Link and two lists', () => {
         let saved = null;
         const { wrap, area } = richDescriptionBox({ doc: document, value: 'Rice\n- Beef', onInput: (value) => { saved = value; }, placeholder: 'What it is' });
         const buttons = [...wrap.querySelectorAll('.le-rich-bar button')].map((one) => one.getAttribute('aria-label'));
 
-        expect(buttons).toEqual(['Bold', 'Italic', 'Bulleted list', 'Numbered list', 'Link']);
+        expect(buttons).toEqual(['Bold', 'Italic', 'Link', 'Bulleted list', 'Numbered list']);
         expect(area.getAttribute('contenteditable')).toBe('true');
         expect(area.querySelector('li').textContent).toBe('Beef');
         area.innerHTML = '<div>Rice</div><div><b>Spicy</b></div>';
@@ -78,5 +78,51 @@ describe('the change summary says the words without the marks', () => {
         const { plainWords } = await import('../../resources/js/rich-desc.js');
         expect(plainWords('**Smoky** jollof, *mild*\n- with [plantain](https://x.com)\n2. and a drink'))
             .toBe('Smoky jollof, mild\nwith plantain\nand a drink');
+    });
+});
+
+/*
+ * Owner, 16 Dec 2026: "use any light wight like trix or any lighter one". The box is laid out as Trix's: icon buttons
+ * in two groups, lit while the words have that style, and Link opens a small box under them, not the browser's prompt.
+ */
+describe('the description box, laid out as Trix lays out its editor', () => {
+    const make = (value = '') => {
+        const seen = [];
+        const box = richDescriptionBox({ doc: document, value, onInput: (desc) => seen.push(desc) });
+        document.body.append(box.wrap);
+        return { ...box, seen };
+    };
+
+    it('has icon buttons in two groups: Bold, Italic, Link, then the two lists', () => {
+        const { wrap } = make();
+        const groups = [...wrap.querySelectorAll('.le-rich-group')].map((g) => [...g.querySelectorAll('button')].map((b) => b.getAttribute('aria-label')));
+        expect(groups).toEqual([['Bold', 'Italic', 'Link'], ['Bulleted list', 'Numbered list']]);
+        expect(wrap.querySelector('[data-rich-tool="bold"] svg')).not.toBeNull();
+        expect(wrap.querySelector('[data-rich-tool="bold"]').textContent).toBe('');
+    });
+
+    it('opens its own Link box, with no browser prompt, and closes it on Escape', () => {
+        const { wrap } = make('Smoky jollof');
+        const asked = [];
+        const was = window.prompt;
+        window.prompt = (...args) => { asked.push(args); return null; };
+        wrap.querySelector('[data-rich-tool="link"]').click();
+        window.prompt = was;
+        expect(asked).toEqual([]);
+        const linkBox = wrap.querySelector('.le-rich-link');
+        expect(linkBox.hidden).toBe(false);
+        expect(linkBox.querySelector('.le-rich-link-go').textContent).toBe('Link');
+        linkBox.querySelector('.le-rich-link-field').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        expect(linkBox.hidden).toBe(true);
+    });
+
+    it('says so when what is typed is not a web address', () => {
+        const { wrap } = make('Smoky jollof');
+        wrap.querySelector('[data-rich-tool="link"]').click();
+        wrap.querySelector('.le-rich-link-field').value = 'not a link';
+        wrap.querySelector('.le-rich-link-go').click();
+        const said = wrap.querySelector('.le-rich-link-said');
+        expect(said.hidden).toBe(false);
+        expect(said.textContent).toBe('That is not a web address. It starts with https://');
     });
 });

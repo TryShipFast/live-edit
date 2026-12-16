@@ -624,6 +624,8 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-product-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
 .le-product-form .le-product-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .le-product-form .le-product-part > .le-hint { margin: 0; }
+.le-product-form .le-product-media-tabs { position: static; margin: 0 0 10px; box-shadow: none; gap: 18px; }
+.le-product-form .le-product-media-tabs .le-shop-chip { min-height: 40px; }
 .le-product-form .le-product-video video { display: block; width: 100%; max-height: 260px; border-radius: 10px; background: #000; margin-bottom: 8px; }
 .le-product-form .le-product-video .le-product-photo-tools { position: static; display: flex; gap: 6px; margin-bottom: 8px; }
 .le-product-form .le-product-photos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
@@ -682,11 +684,17 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-product-form .le-money .le-money-box { width: 100%; min-width: 0; box-sizing: border-box; padding-left: calc(var(--le-sign, 1) * 1ch + 18px); font-variant-numeric: tabular-nums; }
 .le-product-form .le-money--percent .le-money-box { padding-left: 12px; padding-right: 28px; }
 .le-rich { display: flex; flex-direction: column; border: 1px solid var(--le-line, #d6d3cc); border-radius: 8px; overflow: hidden; background: #fff; }
-.le-rich-bar { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px; border-bottom: 1px solid var(--le-line, #d6d3cc); background: var(--le-soft, #f6f5f2); }
-.le-rich-btn { font: inherit; font-size: 13px; line-height: 1; padding: 7px 9px; min-height: 32px; border: 0; border-radius: 6px; background: transparent; color: var(--le-ink, #1f1d1a); cursor: pointer; }
-.le-rich-btn:hover, .le-rich-btn:focus-visible { background: #fff; }
-.le-rich-btn--bold { font-weight: 700; }
-.le-rich-btn--italic { font-style: italic; }
+.le-rich-bar { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px; border-bottom: 1px solid var(--le-line, #d6d3cc); background: var(--le-soft, #f6f5f2); }
+.le-rich-group { display: inline-flex; border: 1px solid var(--le-line, #d6d3cc); border-radius: 6px; overflow: hidden; background: #fff; }
+.le-rich-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 32px; padding: 0; border: 0; border-left: 1px solid var(--le-line, #d6d3cc); background: transparent; color: var(--le-muted, #5f5a52); cursor: pointer; }
+.le-rich-group > .le-rich-btn:first-child { border-left: 0; }
+.le-rich-btn:hover { background: var(--le-soft, #f6f5f2); color: var(--le-ink, #1f1d1a); }
+.le-rich-btn:focus-visible { outline: 2px solid var(--le-accent, #2563eb); outline-offset: -2px; }
+.le-rich-btn.is-on, .le-rich-btn.is-open { background: #dbeafe; color: #1e3a8a; }
+.le-rich-link { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px; border-bottom: 1px solid var(--le-line, #d6d3cc); background: var(--le-soft, #f6f5f2); }
+.le-rich-link[hidden] { display: none; }
+.le-rich-link .le-rich-link-field { flex: 1 1 200px; min-width: 0; }
+.le-rich-link .le-rich-link-said { flex-basis: 100%; margin: 0; }
 .le-rich .le-rich-area { border: 0; border-radius: 0; min-height: 120px; max-height: 320px; overflow: auto; padding: 10px 12px; outline: none; white-space: normal; line-height: 1.5; }
 .le-rich .le-rich-area:focus { box-shadow: inset 0 0 0 2px var(--le-accent, #2563eb); }
 .le-rich-area ul, .le-rich-area ol { margin: 4px 0; padding-left: 22px; }

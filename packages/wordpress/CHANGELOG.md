@@ -1,5 +1,17 @@
 # ShipFast Live Edit for WordPress
 
+## 0.26.11 (16 Dec 2026)
+
+- A product's Photos and Video are two tabs in one place, Photos first, one shown at a time (owner: "save space / tab").
+  Where only one of them is offered, it shows alone with its heading.
+- The Description box is laid out as Trix's: icon buttons in two groups (Bold, Italic, Link; Bulleted and Numbered
+  list), each lit while the words under the cursor have that style, and Link opens a small box under the buttons with
+  Link and Remove link, in place of the browser's prompt. Ctrl or Cmd with K opens it (owner: "use any light wight like
+  trix or any lighter one"). It stays our own few lines, so nothing more is downloaded, and descriptions are saved as
+  before.
+- The "Name and price" heading is gone from the product form: Name and Price each carry their own label (owner: "Name
+  and price heading is not really necessary" "when the bottom already have their own labels").
+
 ## 0.26.10 (16 Dec 2026)
 
 - A category tile on the home page opens the menu in the editor (owner: "this happens when you go to the honmpage and

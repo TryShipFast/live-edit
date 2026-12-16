@@ -171,9 +171,24 @@ export const descriptionOf = (box) => {
     return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 };
 
+/* Trix's toolbar icons, drawn the same way: a stroke in the button's own colour, 18px. */
+const ICONS = {
+    bold: '<path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z"/>',
+    italic: '<path d="M15 5h-5M14 19H9M14 5l-4 14"/>',
+    link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    bullets: '<path d="M10 6h10M10 12h10M10 18h10"/><circle cx="5" cy="6" r="1.2" fill="currentColor"/><circle cx="5" cy="12" r="1.2" fill="currentColor"/><circle cx="5" cy="18" r="1.2" fill="currentColor"/>',
+    numbers: '<path d="M10 6h10M10 12h10M10 18h10M4 5l1.5-1v5M3.8 13.5c.4-.9 2.7-.9 2.7.4 0 1-2.7 1.8-2.7 3h2.8"/>',
+};
+const icon = (name) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+
 /**
- * The box itself: Bold, Italic, Bulleted list, Numbered list and Link over a box that shows the words as they will look.
- * `onInput(desc)` gets the description as it is saved. Answers { wrap, area }.
+ * The box itself, laid out as Trix lays out its editor (owner, 16 Dec 2026: "use any light wight like trix or any
+ * lighter one"): icon buttons in two groups over the box, Bold, Italic and Link, then Bulleted and Numbered list, each
+ * lit while the words under the cursor have it, and Link opening a small box under the buttons (not the browser's
+ * prompt) with Link and Remove link, as Trix's does. Ctrl or Cmd with B, I or K do the same. It is our own few lines,
+ * not Trix itself: Trix is about 56 KB more to download on every page that is edited, and it saves HTML, where a
+ * description is saved as words (above). Nobody types a mark. `onInput(desc)` gets the description as it is saved.
+ * Answers { wrap, area }.
  */
 export const richDescriptionBox = ({ doc = document, value = '', onInput, placeholder = '', label = '' }) => {
     const el = (tag, className, text) => {
@@ -196,6 +211,7 @@ export const richDescriptionBox = ({ doc = document, value = '', onInput, placeh
     const changed = () => {
         area.classList.toggle('le-rich-area--empty', !area.textContent.trim());
         onInput?.(descriptionOf(area));
+        light();
     };
     const run = (command, argument = null) => {
         area.focus();
@@ -204,29 +220,111 @@ export const richDescriptionBox = ({ doc = document, value = '', onInput, placeh
         doc.execCommand?.(command, false, argument);
         changed();
     };
-    const tool = (text, title, act, className = '') => {
-        const node = el('button', `le-rich-btn ${className}`.trim(), text);
+    const tools = [];
+    const tool = (name, title, act, state) => {
+        const node = el('button', `le-rich-btn le-rich-btn--${name}`);
         node.type = 'button';
+        node.innerHTML = icon(name);
         node.title = title;
         node.setAttribute('aria-label', title);
+        node.setAttribute('aria-pressed', 'false');
+        node.dataset.richTool = name;
         // the words stay selected: the press does not take the focus from the box
         node.addEventListener('mousedown', (event) => event.preventDefault());
         node.addEventListener('click', act);
+        tools.push({ node, state });
         return node;
     };
+    const group = (...nodes) => {
+        const box = el('span', 'le-rich-group');
+        box.append(...nodes);
+        return box;
+    };
+    // each button is lit while the words under the cursor have its style, as Trix's are
+    const inLink = () => {
+        const at = doc.getSelection?.()?.anchorNode;
+        const node = at?.nodeType === 3 ? at.parentNode : at;
+        const link = node?.closest?.('a');
+        return link && area.contains(link) ? link : null;
+    };
+    const light = () => {
+        const sel = doc.getSelection?.();
+        const inside = Boolean(sel?.anchorNode && area.contains(sel.anchorNode));
+        for (const { node, state } of tools) {
+            let on = false;
+            try { on = inside && Boolean(state?.()); } catch { on = false; }
+            node.classList.toggle('is-on', on);
+            node.setAttribute('aria-pressed', String(on));
+        }
+    };
+    const stateOf = (command) => () => doc.queryCommandState?.(command);
+
+    /* Link: a small box under the buttons, as Trix's, with the place in the words kept while it is typed in */
+    const linkBox = el('div', 'le-rich-link');
+    linkBox.hidden = true;
+    const linkField = el('input', 'le-input le-rich-link-field');
+    linkField.type = 'url';
+    linkField.placeholder = 'Enter a web address, like https://…';
+    linkField.setAttribute('aria-label', 'Link to');
+    const linkGo = el('button', 'le-btn le-rich-link-go', 'Link');
+    linkGo.type = 'button';
+    const linkOff = el('button', 'le-btn-outline le-rich-link-off', 'Remove link');
+    linkOff.type = 'button';
+    const linkSaid = el('p', 'le-hint le-hint--warn le-rich-link-said');
+    linkSaid.hidden = true;
+    linkBox.append(linkField, linkGo, linkOff, linkSaid);
+    let kept = null;
+    const keepPlace = () => {
+        const sel = doc.getSelection?.();
+        kept = sel?.rangeCount && area.contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null;
+    };
+    const backToPlace = () => {
+        area.focus();
+        if (!kept) return;
+        const sel = doc.getSelection?.();
+        sel?.removeAllRanges();
+        sel?.addRange(kept);
+    };
+    const closeLink = () => { linkBox.hidden = true; linkSaid.hidden = true; linkTool.classList.remove('is-open'); };
+    const openLink = () => {
+        if (!linkBox.hidden) { closeLink(); backToPlace(); return; }
+        keepPlace();
+        const link = inLink();
+        linkField.value = link?.getAttribute('href') ?? '';
+        linkOff.hidden = !link;
+        linkBox.hidden = false;
+        linkTool.classList.add('is-open');
+        linkField.focus();
+    };
+    const applyLink = () => {
+        const typed = linkField.value.trim();
+        if (!typed) { linkSaid.textContent = 'Type the web address to link to.'; linkSaid.hidden = false; return; }
+        const href = safeHref(/^[\w.-]+\.[a-z]{2,}(\/|$)/i.test(typed) ? `https://${typed}` : typed);
+        if (!href) { linkSaid.textContent = 'That is not a web address. It starts with https://'; linkSaid.hidden = false; return; }
+        backToPlace();
+        const sel = doc.getSelection?.();
+        // with no words chosen, the address itself becomes the link's words
+        if (!sel || sel.isCollapsed) doc.execCommand?.('insertHTML', false, `<a href="${escape(href)}">${escape(typed)}</a>`);
+        else doc.execCommand?.('createLink', false, href);
+        closeLink();
+        changed();
+    };
+    linkGo.addEventListener('click', applyLink);
+    linkOff.addEventListener('click', () => { backToPlace(); run('unlink'); closeLink(); });
+    linkField.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') { event.preventDefault(); applyLink(); }
+        if (event.key === 'Escape') { event.preventDefault(); closeLink(); backToPlace(); }
+    });
+    const linkTool = tool('link', 'Link', openLink, () => Boolean(inLink()));
     bar.append(
-        tool('B', 'Bold', () => run('bold'), 'le-rich-btn--bold'),
-        tool('I', 'Italic', () => run('italic'), 'le-rich-btn--italic'),
-        tool('• List', 'Bulleted list', () => run('insertUnorderedList')),
-        tool('1. List', 'Numbered list', () => run('insertOrderedList')),
-        tool('Link', 'Link', () => {
-            const typed = doc.defaultView?.prompt?.('Link to (a web address, like https://…)', 'https://');
-            if (typed === null || typed === undefined) return;
-            const href = safeHref(/^[\w.-]+\.[a-z]{2,}(\/|$)/i.test(typed.trim()) ? `https://${typed.trim()}` : typed);
-            if (href) run('createLink', href);
-            else if (!typed.trim()) run('unlink');
-        }),
+        group(tool('bold', 'Bold', () => run('bold'), stateOf('bold')), tool('italic', 'Italic', () => run('italic'), stateOf('italic')), linkTool),
+        group(tool('bullets', 'Bulleted list', () => run('insertUnorderedList'), stateOf('insertUnorderedList')),
+            tool('numbers', 'Numbered list', () => run('insertOrderedList'), stateOf('insertOrderedList'))),
     );
+    // Ctrl or Cmd with K opens Link, as in Trix and every editor (B and I the browser does itself)
+    area.addEventListener('keydown', (event) => {
+        if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'k') { event.preventDefault(); openLink(); }
+    });
     // pasted words keep their words, not another site's look
     area.addEventListener('paste', (event) => {
         const words = event.clipboardData?.getData('text/plain');
@@ -236,8 +334,11 @@ export const richDescriptionBox = ({ doc = document, value = '', onInput, placeh
         changed();
     });
     area.addEventListener('input', changed);
+    area.addEventListener('keyup', light);
+    area.addEventListener('mouseup', light);
+    area.addEventListener('focus', light);
     area.classList.toggle('le-rich-area--empty', !area.textContent.trim());
-    wrap.append(bar, area);
+    wrap.append(bar, linkBox, area);
 
     return { wrap, area };
 };
