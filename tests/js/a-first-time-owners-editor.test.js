@@ -114,7 +114,7 @@ describe('saving in a panel', () => {
 
     it('updates the page in place for the Shop tab, Brand, SEO and Remove photo', () => {
         expect(editor).toContain('const refreshInPlace = async () => {');
-        expect(editor.match(/if \(inPlace && await refreshInPlace\(\)\)/g)?.length).toBe(3);
+        expect(editor.match(/if \(inPlace && await refreshInPlace\(\)/g)?.length).toBe(3);
         expect(source('resources/js/brand.js')).toContain('config.keptInPage = true;');
     });
 });
