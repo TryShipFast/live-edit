@@ -5777,11 +5777,16 @@ const bootLiveEdit = () => {
          * and without the name that was the nearest design item before it, which changes when
          * that item is deleted or moved: the copy's stored words were then under keys it no
          * longer had. A copy of a copy names the same design item as its source.
+         *
+         * A page section's copy names its source too (`sections` is kept for the callers). It named none, so a new
+         * category copied from the design's course was drawn, here and on the published page, from the nearest
+         * section the design wrote before it, a kitchen's search box (owner, 16 Dec 2026: "why is new category not
+         * adding"; the search box "Jollof, egusi, suya / Find / All" showed once per new category).
          */
         const copyId = (source, sections = false) => {
             const minted = /^n[0-9a-z]+(?:_|$)/.test(source);
             const named = minted ? (source.match(/^n[0-9a-z]+_([A-Za-z0-9-]+)$/)?.[1] ?? null) : source;
-            const suffix = !sections && named && /^[A-Za-z0-9-]+$/.test(named) ? `_${named}` : '';
+            const suffix = named && /^[A-Za-z0-9-]+$/.test(named) ? `_${named}` : '';
 
             return `n${Date.now().toString(36)}${suffix}`;
         };
@@ -6722,27 +6727,17 @@ const bootLiveEdit = () => {
         const shopAsTheHostHasItNow = async () => {
             const fresh = await pageAsTheHostHasItNow();
             if (!fresh) return false;
-            // its cards as the host draws them too: a dish added to a category made a moment ago is shown at once
+            // the lists the host draws from ticks, as it draws them now
             takeTheHostsLists(fresh);
 
             return shopFactsIn(fresh);
         };
         /*
-         * Every list on this page as the host draws it now, where its items differ from what the page shows: a product
-         * added, deleted or moved in the drawer, a collection made or deleted, shown without reloading. The saved order
-         * alone cannot draw them in place: a collection made in the drawer is drawn empty, and a dish added to it then
-         * had nothing to be drawn from (owner, 16 Dec 2026: "when you create a category and add dish / the second one
-         * takes the name if thefirst"; "then it doesn't show up until publidsh"), and a card the host draws (its record,
-         * its product's own id) is the host's to draw. Outermost first: a collection taken brings its products with it.
-         * Lists the design's own script fills (data-kit-computed) are left to it. True when any list was taken.
+         * A list the host draws from a collection's ticks, as it draws it now (hosts-lists.js): only those. Every other
+         * list is drawn in place from its saved order (0.26.5 took them all, and the categories the owner had deleted came
+         * back; owner, 16 Dec 2026: "then old ones came back").
          */
-        const takeTheHostsLists = (fresh) => {
-            const taken = takeTheHostsListsInto(document, fresh);
-            // the page shows what the host has: no order saved here is still waiting to be drawn
-            savedOrders.clear();
-
-            return taken;
-        };
+        const takeTheHostsLists = (fresh) => takeTheHostsListsInto(document, fresh);
         /*
          * A change made in the drawer shown without reloading (owner, 16 Dec 2026: "nothing done on the drawer should
          * reload for better UX"; "edit collection still reloads the page"): the page as the host serves it now (the

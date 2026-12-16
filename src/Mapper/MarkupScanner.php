@@ -1212,32 +1212,7 @@ class MarkupScanner
         if ($doc === null) {
             return;
         }
-        // walked, not queried: an item the order left out is already off the page, where XPath no longer reaches
-        $isACollection = static function (DOMElement $item): bool {
-            $marks = static fn (DOMElement $one): bool => $one->hasAttribute('data-kit-collection') && $one->getAttribute('data-kit-collection') !== 'kinds';
-            if ($marks($item)) {
-                return true;
-            }
-            // one inside counts only as this item's own (a course's section), not an item of a list within it (the
-            // extras section's groups are that list's)
-            foreach ($item->getElementsByTagName('*') as $inside) {
-                if (! $inside instanceof DOMElement || ! $marks($inside)) {
-                    continue;
-                }
-                $own = true;
-                for ($up = $inside; $up !== null && $up !== $item; $up = $up->parentNode) {
-                    if ($up instanceof DOMElement && $up->hasAttribute('data-edit-item')) {
-                        $own = false;
-                        break;
-                    }
-                }
-                if ($own) {
-                    return true;
-                }
-            }
-
-            return false;
-        };
+        $isACollection = fn (DOMElement $item): bool => $this->isACollection($item);
         $design = null;
         foreach ($items as $item) {
             if ($isACollection($item)) {
@@ -1268,6 +1243,81 @@ class MarkupScanner
         $kept->setAttribute('data-le-kept-collection', '');
         $kept->appendChild($design->parentNode === null ? $design : $design->cloneNode(true));
         $container->insertBefore($kept, $before);
+    }
+
+    /** Whether a list's item is a collection (a kitchen's course), as content.js isACollection. */
+    private function isACollection(DOMElement $item): bool
+    {
+        // walked, not queried: an item the order left out is already off the page, where XPath no longer reaches
+        $marks = static fn (DOMElement $one): bool => $one->hasAttribute('data-kit-collection') && $one->getAttribute('data-kit-collection') !== 'kinds';
+        if ($marks($item)) {
+            return true;
+        }
+        // one inside counts only as this item's own (a course's section), not an item of a list within it (the
+        // extras section's groups are that list's)
+        foreach ($item->getElementsByTagName('*') as $inside) {
+            if (! $inside instanceof DOMElement || ! $marks($inside)) {
+                continue;
+            }
+            $own = true;
+            for ($up = $inside; $up !== null && $up !== $item; $up = $up->parentNode) {
+                if ($up instanceof DOMElement && $up->hasAttribute('data-edit-item')) {
+                    $own = false;
+                    break;
+                }
+            }
+            if ($own) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * A category made before 0.26.6 has an id that names nothing ("n" and base 36): a section copy named no source.
+     * With every one of the design's collections deleted, the nearest original before it is the section above them (a
+     * kitchen's search box), and it was drawn as a copy of that, once per category (owner, 16 Dec 2026: "why is new
+     * category not adding"). Such a copy standing where the design's collections stood, none of them left, is drawn
+     * from the design's first collection, the one it was copied from. The browser picks the same (content.js
+     * aCategoryInTheCollectionsPlace).
+     *
+     * @param  array<string, DOMElement>  $items
+     * @param  array<int, mixed>  $order
+     */
+    private function aCategoryInTheCollectionsPlace(array $items, array $order, int $position): ?DOMElement
+    {
+        if (preg_match('/^n[0-9a-z]+$/', (string) ($order[$position] ?? '')) !== 1) {
+            return null;
+        }
+        $named = array_map('strval', $order);
+        $before = null;
+        for ($at = $position - 1; $at >= 0 && $before === null; $at--) {
+            if (isset($items[$named[$at]]) && ! self::mintedId($named[$at])) {
+                $before = $named[$at];
+            }
+        }
+        if ($before === null || $this->isACollection($items[$before])) {
+            return null;
+        }
+        $designed = array_values(array_filter(array_map('strval', array_keys($items)), static fn (string $id): bool => ! self::mintedId($id)));
+        $index = array_search($before, $designed, true);
+        $next = $index === false ? null : ($designed[$index + 1] ?? null);
+        if ($next === null || in_array($next, $named, true) || ! $this->isACollection($items[$next])) {
+            return null;
+        }
+        $first = null;
+        foreach ($designed as $id) {
+            if (! $this->isACollection($items[$id])) {
+                continue;
+            }
+            if (in_array($id, $named, true)) {
+                return null;
+            }
+            $first ??= $items[$id];
+        }
+
+        return $first;
     }
 
     /** The card a list emptied by its order was drawn with (data-le-kept-item), as an element of this document. */
@@ -1303,6 +1353,10 @@ class MarkupScanner
         if (preg_match('/^n[0-9a-z]+_([A-Za-z0-9-]+)$/', (string) ($order[$position] ?? ''), $named)
             && isset($items[$named[1]]) && ! self::mintedId($named[1])) {
             return $items[$named[1]];
+        }
+        $inTheCollectionsPlace = $this->aCategoryInTheCollectionsPlace($items, $order, $position);
+        if ($inTheCollectionsPlace !== null) {
+            return $inTheCollectionsPlace;
         }
 
         foreach ([true, false] as $originalsOnly) {

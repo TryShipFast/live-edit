@@ -1,5 +1,18 @@
 # ShipFast Live Edit for WordPress
 
+## 0.26.6 (16 Dec 2026)
+
+- A new category shows and stays, and the search box no longer repeats (owner: "new category added disssapeared";
+  "nothing should wait for publish to show"; "why is new category not adding"; the menu's search box "Jollof, egusi,
+  suya / Find / All" showed once per new category). Two causes. 0.26.5 took every list from Go Live's page after the
+  drawer saved, and that page is the design before the owner's order, so deleted categories came back and new ones were
+  hidden: only lists drawn from ticks are taken again (`hosts-lists.js`), and a list emptied by its order keeps a card
+  out of sight so a new category's first dish is still drawn at once (`content.js`). And a page section's copy named no
+  source, so a new category made after every design category was deleted was drawn from the section above them, here
+  and on the published page: a section copy now names the category it was copied from, and a category made before this
+  (its id names nothing) standing where the design's categories stood is drawn from the design's first category, in the
+  editor and on the server alike (`content.js` aCategoryInTheCollectionsPlace, `MarkupScanner`).
+
 ## 0.26.5 (16 Dec 2026)
 
 - A new category's dishes show at once and none is lost (owner: "when you create a category and add dish / the second
