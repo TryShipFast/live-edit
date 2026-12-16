@@ -1,5 +1,10 @@
 # ShipFast Live Edit for WordPress
 
+## 0.25.7 (16 Dec 2026)
+
+- The first collection a product makes is named after where it shows, as a collection is called (Ann's Kitchen:
+  "Menu"), not after its page's whole title ("Build your plate: the menu", owner's try on 0.25.6).
+
 ## 0.25.6 (16 Dec 2026)
 
 - A product can be added to a shop with no collection (owner: "Your shop has no collection to add a product to";
