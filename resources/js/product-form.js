@@ -18,6 +18,7 @@
  */
 import { glyphIcon } from './glyphs.js';
 import { renderMadeFrom } from './made-from.js';
+import { richDescriptionBox } from './rich-desc.js';
 import { amountOf, priceStyleOf, writePrice } from './sale.js';
 
 export const PRODUCT_FORM_JOIN = ' · ';
@@ -566,7 +567,17 @@ export const renderProductForm = ({
         field('Name', text(draft.name, (value) => { draft.name = value; }, { placeholder: 'The name shoppers see' })),
         wordsPrice,
         ...(!card || card.sku ? [field('SKU (optional)', text(draft.sku, (value) => { draft.sku = value; }, { placeholder: 'CWA-1010' }), 'Your own code for it, on orders. Letters, numbers and dashes.')] : []),
-        ...(!card || card.desc ? [field('Description', text(draft.desc, (value) => { draft.desc = value; }, { kind: 'area', placeholder: 'What it is, what it is made of and who it is for' }), card ? 'What it is, as its card says it.' : 'What it is, what it is for and why customers will like it. A new line starts a new line on its page.')] : []),
+        // bold, italic, lists and links, as a shop's description box has them (rich-desc.js)
+        ...(!card || card.desc ? [(() => {
+            const rich = richDescriptionBox({ doc, value: draft.desc, onInput: (value) => { draft.desc = value; }, placeholder: 'What it is, what it is made of and who it is for' });
+            const wrap = field('Description', rich.wrap, card ? 'What it is, as its card says it.' : 'What it is, what it is for and why customers will like it. Select words to make them bold, or press a list button.', rich.area);
+            const tag = wrap.querySelector('.le-label');
+            tag.id = `${rich.area.id}-label`;
+            rich.area.setAttribute('aria-labelledby', tag.id);
+            tag.addEventListener('click', () => rich.area.focus());
+
+            return wrap;
+        })()] : []),
     );
 
     /* ---------------- Sizes and prices ---------------- */

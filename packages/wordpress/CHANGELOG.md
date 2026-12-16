@@ -1,5 +1,16 @@
 # ShipFast Live Edit for WordPress
 
+## 0.26.7 (16 Dec 2026)
+
+- A product's description can be formatted (owner: "so that each meal can have further details"; "maybe introduce a
+  WYSIWGG editor"; "then wheere is the editor supportinfg the dish details"). The form's Description is now a box with
+  Bold, Italic, a bullet list, a numbered list and Link, the way Shopify's product description works. Select words and
+  press a button; pasted text comes in plain. It is saved in the same `desc` as before, as a few plain marks (`**bold**`,
+  `*italic*`, `- ` and `1. ` lines, `[words](link)`), so a description written before this reads as it did, and the chat
+  and the change summary read it as words (`rich-desc.js`). A link is kept only when it goes to a web page, an email
+  address, a phone number or a part of the site. The host draws the marks on the page (Go Live's
+  `TheProductDescription`).
+
 ## 0.26.6 (16 Dec 2026)
 
 - A new category shows and stays, and the search box no longer repeats (owner: "new category added disssapeared";
