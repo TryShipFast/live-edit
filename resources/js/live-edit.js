@@ -1821,7 +1821,12 @@ const bootLiveEdit = () => {
             // the places a page makes collections in once every one there is deleted (keptCollectionsIn)
             keptCollections: () => collectionsForTheShop().kept.map((one) => one.place),
             // the same, with the Shop tab's section each is listed under (data-kit-shop-section), so an empty one still shows
-            keptSections: () => collectionsForTheShop().kept.map((one) => ({ place: one.place, ...shopWordsOf(one.template) })),
+            keptSections: () => collectionsForTheShop().kept.map((one) => {
+                // said on the kept collection itself (a course) or on what holds it (a list of groups)
+                const own = shopWordsOf(one.item);
+
+                return { place: one.place, ...(own.shopSection ? own : shopWordsOf(one.template)) };
+            }),
             // still being read from their own page: said, then the tab drawn again with them
             groupCollectionsReading: () => {
                 if (!collectionsAwayToRead().length) return false;

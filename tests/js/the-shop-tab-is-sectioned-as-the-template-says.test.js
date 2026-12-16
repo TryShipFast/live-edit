@@ -113,3 +113,16 @@ describe('the words a template gives its Shop tab', () => {
         expect(offeredOnIn(document.getElementById('sides'), [document], choicesOf)).toEqual(['Jollof rice']);
     });
 });
+
+describe('what Ask AI reads of a sectioned shop', () => {
+    it('names the section and the template words beside each collection', async () => {
+        const { pageCollectionsOf } = await import('../../resources/js/chat-page.js');
+        document.body.innerHTML = `<main>
+            <section data-kit-collection data-kit-shop-section="Menu" data-kit-shop-thing="dish" data-kit-shop-group="course"><h2>Rice meals</h2>
+              <ul data-edit-list="rice"><li data-edit-item="r1"><article data-kit-product="jollof"><h3 data-kit-name>Jollof rice</h3></article></li></ul></section>
+            <section data-kit-collection><h2>Plain</h2><ul data-edit-list="plain"></ul></section></main>`;
+        const [menuOne, plain] = pageCollectionsOf(document);
+        expect(menuOne).toMatchObject({ name: 'Rice meals', section: 'Menu', thing: 'dish', group_word: 'course' });
+        expect(plain.section).toBeUndefined();
+    });
+});
