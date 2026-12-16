@@ -1,5 +1,11 @@
 # ShipFast Live Edit for WordPress
 
+## 0.26.1 (16 Dec 2026)
+
+- The Shop tab opens on a shop with sections and discount codes or layouts (owner's console on Ann's Kitchen 1.7.0:
+  "Failed to execute 'contains' on 'Node'" at the Shop tab). Save shop details showed or hid by the boxes in each
+  section, and the layouts and discount codes are saved without a box of their own; each now says where it is.
+
 ## 0.26.0 (16 Dec 2026)
 
 - A package is built from the shop's own products (owner: "the thing is we have discounts and we have packages"; "how

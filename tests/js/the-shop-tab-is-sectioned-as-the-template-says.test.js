@@ -126,3 +126,24 @@ describe('what Ask AI reads of a sectioned shop', () => {
         expect(plain.section).toBeUndefined();
     });
 });
+
+describe('a sectioned Shop tab with fields drawn as groups', () => {
+    // Owner's console on Ann's Kitchen 1.7.0, 16 Dec 2026: "Failed to execute 'contains' on 'Node'" at the Shop tab,
+    // from the layouts and the discount codes, whose saved value is not a box on the page
+    const full = {
+        ...config,
+        layouts: { key: 'shop.layout', value: 'top', options: [{ id: 'top', label: 'Filters on top', plan: 'all' }, { id: 'side', label: 'Filters at the side', plan: 'all' }] },
+        offers: { key: 'shop.offers', list: [{ code: 'WELCOME10', kind: 'percent', value: '10', on: true }], used: {}, kinds: [{ value: 'percent', label: '% off' }] },
+    };
+
+    it('opens, and shows Save shop details only where there is something it saves', () => {
+        const { container } = panel({ config: full });
+        const save = [...container.querySelectorAll('.le-row')].find((row) => row.textContent.includes('Save shop details'));
+        container.querySelector('[data-shop-chip="Menu"]').click();
+        expect(save.hidden).toBe(true);
+        container.querySelector('[data-shop-chip="Promos"]').click();
+        expect(save.hidden).toBe(false);
+        container.querySelector('[data-shop-chip="Shop settings"]').click();
+        expect(save.hidden).toBe(false);
+    });
+});
