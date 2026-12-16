@@ -1628,8 +1628,7 @@ const bootLiveEdit = () => {
                 save: (key, value) => saveSetting(key, value),
                 done: (message) => {
                     handle.close?.();
-                    sessionStorage.setItem('tb_editing', '1');
-                    reloadWithToast(message);
+                    void backAfterTheDrawer(message, 'Shop');
                 },
                 notify,
             });
@@ -1640,8 +1639,7 @@ const bootLiveEdit = () => {
             if (!await askTo({ title: 'Take back the last import?', subtitle: 'Its products leave the shop and its categories.', yes: 'Take it back', no: 'Keep them' })) return;
             try {
                 const count = await undoTheLastImport({ config: window.liveEditPages, save: (key, value) => saveSetting(key, value) });
-                sessionStorage.setItem('tb_editing', '1');
-                reloadWithToast(`The last import is taken back (${count} ${count === 1 ? 'product' : 'products'}).`);
+                await backAfterTheDrawer(`The last import is taken back (${count} ${count === 1 ? 'product' : 'products'}).`, 'Shop');
             } catch (error) {
                 notify(error.message);
             }
@@ -1657,8 +1655,7 @@ const bootLiveEdit = () => {
                 save: saveSetting,
                 done: (message) => {
                     handle.close?.();
-                    sessionStorage.setItem('tb_editing', '1');
-                    reloadWithToast(message);
+                    void backAfterTheDrawer(message, 'Shop');
                 },
                 notify,
             });
@@ -1672,11 +1669,8 @@ const bootLiveEdit = () => {
          * them over (window.liveEditCollections). Every save is the ordinary setting save, so a draft.
          */
         const collectionsHere = () => window.liveEditCollections?.collections ?? [];
-        const afterCollectionSave = (message) => {
-            sessionStorage.setItem('tb_editing', '1');
-            try { sessionStorage.setItem('le-open-tab', 'Search'); } catch { /* the tab is a convenience */ }
-            reloadWithToast(message);
-        };
+        // back at the Search tab, in place (backAfterTheDrawer)
+        const afterCollectionSave = (message) => void backAfterTheDrawer(message, 'Search');
         const openCollectionImport = (collection = null) => {
             closeDrawer(true);
             const handle = ui.modal({ title: 'Add from a spreadsheet', size: 'is-wide' });
@@ -1792,10 +1786,9 @@ const bootLiveEdit = () => {
 
                     return;
                 }
-                // back at the Shop tab, where the owner was
-                sessionStorage.setItem('tb_editing', '1');
-                try { sessionStorage.setItem('le-open-tab', 'Shop'); } catch { /* a convenience */ }
-                reloadWithToast(message);
+                // anything else the tab saved (a delivery choice, a product removed, a page): in place too, back at the
+                // Shop tab (owner, 16 Dec 2026: "nothing done on the drawer should reload for better UX")
+                await backAfterTheDrawer(message, 'Shop');
             },
             categories: window.liveEditPages?.categories ?? [],
             newCategory: window.liveEditPages ? openNewCategory : null,
@@ -1813,9 +1806,7 @@ const bootLiveEdit = () => {
 
                     return;
                 }
-                sessionStorage.setItem('tb_editing', '1');
-                try { sessionStorage.setItem('le-open-tab', 'Shop'); } catch { /* a convenience */ }
-                reloadWithToast(`${name} is deleted from your shop.`);
+                await backAfterTheDrawer(`${name} is deleted from your shop.`, 'Shop');
             } : null,
             categoryProducts: window.liveEditPages && window.liveEditShop?.products?.length ? openCategoryProducts : null,
             // a shop of cards with no page each (Ann's Kitchen's dishes): Add a product adds a card (shop.js addCardForm)
@@ -1861,9 +1852,13 @@ const bootLiveEdit = () => {
                  * Ask AI adds through the same call and keeps its conversation: it is not reloaded here.
                  */
                 if (fromForm && current?.kind !== 'products') {
-                    try { sessionStorage.setItem('le-open-tab', 'Shop'); } catch { /* a convenience */ }
-                    sessionStorage.setItem('tb_editing', '1');
-                    reloadWithToast(message);
+                    // its card drawn by the host, taken from the page as it serves it now: nothing reloads
+                    void backAfterTheDrawer(message, () => {
+                        showTab('Shop');
+                        openDrawer();
+                        const row = [...drawerFields.querySelectorAll('.le-shop-row')].find((one) => one.textContent.includes(product?.name ?? '\u0000'));
+                        row?.scrollIntoView?.({ block: 'center' });
+                    });
 
                     return;
                 }
@@ -5999,11 +5994,8 @@ const bootLiveEdit = () => {
             openDrawer();
             setTimeout(() => showTheCollection(name), 80);
         };
-        const backToTheShop = (message) => {
-            sessionStorage.setItem('tb_editing', '1');
-            try { sessionStorage.setItem('le-open-tab', 'Shop'); } catch { /* a convenience */ }
-            reloadWithToast(message);
-        };
+        // back at the Shop tab, in place (backAfterTheDrawer)
+        const backToTheShop = (message) => backAfterTheDrawer(message, 'Shop');
         // each also done by Ask AI (chat: true), which draws the page again itself once its answer is shown
         const renameAGroupCollection = async (collection, title, { chat = false } = {}) => {
             if (!collection.headingKey) throw new Error('This collection is renamed on the page: click its heading and type its new name.');
@@ -6463,27 +6455,97 @@ const bootLiveEdit = () => {
          * The Shop tab's facts as the host hands them now (window.liveEditShop, written into the page it serves), so a
          * product added is listed without reloading. False where they cannot be read: the caller reloads then.
          */
-        const shopAsTheHostHasItNow = async () => {
+        // the page as the host serves it now, drafts and all, read without leaving it: null where it cannot be read
+        const pageAsTheHostHasItNow = async () => {
             try {
                 const response = await fetch(window.location.href, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
-                if (!response.ok) return false;
-                const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
-                const marker = 'window.liveEditShop=';
-                for (const script of doc.querySelectorAll('script:not([src])')) {
-                    const text = script.textContent ?? '';
-                    const at = text.indexOf(marker);
-                    if (at < 0) continue;
-                    const json = jsonObjectAt(text, at + marker.length);
-                    if (json === null) return false;
-                    window.liveEditShop = JSON.parse(json);
+                if (!response.ok) return null;
 
-                    return true;
-                }
-
-                return false;
+                return new DOMParser().parseFromString(await response.text(), 'text/html');
             } catch {
-                return false;
+                return null;
             }
+        };
+        // one of the editor's facts as the host wrote it into that page (window.liveEditShop=…): true once taken
+        const factsIn = (fresh, name) => {
+            const marker = `window.${name}=`;
+            for (const script of fresh.querySelectorAll('script:not([src])')) {
+                const text = script.textContent ?? '';
+                const at = text.indexOf(marker);
+                if (at < 0) continue;
+                const json = jsonObjectAt(text, at + marker.length);
+                if (json === null) return false;
+                try { window[name] = JSON.parse(json); } catch { return false; }
+
+                return true;
+            }
+
+            return false;
+        };
+        const shopFactsIn = (fresh) => factsIn(fresh, 'liveEditShop');
+        /*
+         * The Shop tab's facts as the host hands them now (window.liveEditShop, written into the page it serves), so a
+         * product added is listed without reloading. False where they cannot be read: the caller reloads then.
+         */
+        const shopAsTheHostHasItNow = async () => {
+            const fresh = await pageAsTheHostHasItNow();
+
+            return fresh ? shopFactsIn(fresh) : false;
+        };
+        /*
+         * The lists the host draws itself, from a collection's ticks (data-kit-ticked: a shop's product cards, "p-<id>"),
+         * taken from the page as it serves them now: a product added, deleted or moved in the drawer is shown there
+         * without reloading, which the saved order alone cannot draw (the card is the host's).
+         */
+        const takeTheHostsLists = (fresh) => {
+            for (const list of document.querySelectorAll('[data-edit-list][data-kit-ticked]')) {
+                const key = list.getAttribute('data-edit-list');
+                const theirs = [...fresh.querySelectorAll('[data-edit-list][data-kit-ticked]')].find((one) => one.getAttribute('data-edit-list') === key);
+                if (!theirs) continue;
+                const ids = (node) => [...node.children].filter((child) => child.hasAttribute('data-edit-item')).map((child) => child.getAttribute('data-edit-item')).join(' ');
+                if (ids(list) === ids(theirs)) continue;
+                const items = [...theirs.children].filter((child) => child.hasAttribute('data-edit-item')).map((child) => document.importNode(child, true));
+                for (const child of [...list.children]) if (child.hasAttribute('data-edit-item')) child.remove();
+                list.append(...items);
+            }
+        };
+        /*
+         * A change made in the drawer shown without reloading (owner, 16 Dec 2026: "nothing done on the drawer should
+         * reload for better UX"; "edit collection still reloads the page"): the page as the host serves it now (the
+         * lists it draws, the Shop tab's facts), the saved drafts applied in place, and the owner back where they were.
+         * `back` is where: the Shop tab, Your products, the Search tab, or a function that draws the view again.
+         * False, and nothing shown, where the page cannot be read: the caller reloads then.
+         */
+        const inPlaceAfterTheDrawer = async (message, back = 'Shop') => {
+            if (window.__liveEditReact) return false;
+            const fresh = await pageAsTheHostHasItNow();
+            if (!fresh) return false;
+            takeTheHostsLists(fresh);
+            // the shop's facts, its pages and collections (the Shop tab, Your products, the Search tab), as now
+            for (const name of ['liveEditShop', 'liveEditPages', 'liveEditCollections', 'liveEditLists']) if (window[name]) factsIn(fresh, name);
+            if (!await refreshInPlace()) return false;
+            if (!document.body.classList.contains('editing')) setEditing(true);
+            if (typeof back === 'function') await back();
+            else if (back === 'Your products' && productFormsHere()) await openProductsList();
+            else if (back && drawerTabs[back]) {
+                showTab(back);
+                openDrawer();
+            }
+            if (message) ui.toast(message);
+
+            return true;
+        };
+        /*
+         * A price, sale badge or count the design's own script draws as the page loads (data-kit-sale: a sale's line):
+         * saved prices are words applied in place, but such a line is drawn again only by a reload.
+         */
+        const saleDrawnByTheDesign = () => Boolean(document.querySelector('[data-kit-sale]'));
+        /* The same, reloading where it cannot be done in place (no content API, a React host, the page unread). */
+        const backAfterTheDrawer = async (message, back = 'Shop') => {
+            if (await inPlaceAfterTheDrawer(message, back)) return;
+            sessionStorage.setItem('tb_editing', '1');
+            if (typeof back === 'string') try { sessionStorage.setItem('le-open-tab', back); } catch { /* a convenience */ }
+            reloadWithToast(message);
         };
 
         /** A list's order saved as its value (and its partner's, for tabs and their panels). */
@@ -8976,6 +9038,8 @@ const bootLiveEdit = () => {
                         counts.changes.length ? `Stock set for ${counts.changes.length}.` : '',
                         waiting ? `${waiting} product${waiting === 1 ? ' was' : 's were'} still loading and ${waiting === 1 ? 'was' : 'were'} left as ${waiting === 1 ? 'it was' : 'they were'}.` : '',
                     ].filter(Boolean).join(' ');
+                    // the grid again, in place, where no sale is drawn by the design's own script as the page loads
+                    if (!saleDrawnByTheDesign()) { saleSlots = null; void backAfterTheDrawer(`Saved ✓ ${said}`, () => editFlashSale({ pressed, productId, here, ends })); return []; }
                     // back in the grid after the reload (a sale is drawn by the design's own script as the page loads)
                     try { sessionStorage.setItem('le-open-tab', 'Sale and stock'); } catch { /* a convenience */ }
                     reloadWithToast(`Saved ✓ ${said}`);
@@ -9236,9 +9300,7 @@ const bootLiveEdit = () => {
                 builder.pageSlugs = changes;
             }
             savedTogether([category.made ? builder.pagesKey : builder.pageSlugsKey], 'Collection');
-            sessionStorage.setItem('tb_editing', '1');
-            if (back) try { sessionStorage.setItem('le-open-tab', back); } catch { /* a convenience */ }
-            reloadWithToast(`Collection renamed to ${title}. Its old address will keep working.`);
+            await backAfterTheDrawer(`Collection renamed to ${title}. Its old address will keep working.`, back);
         };
         /*
          * The products only this collection holds: a product also in another collection is never deleted with it.
@@ -9280,11 +9342,9 @@ const bootLiveEdit = () => {
                 builder.pageSlugs = changes;
             }
             savedTogether([category.made ? builder.pagesKey : builder.removedKey, (!category.made && builder.pageSlugsKey) ? builder.pageSlugsKey : null].filter(Boolean), 'Collection');
-            sessionStorage.setItem('tb_editing', '1');
-            if (back) try { sessionStorage.setItem('le-open-tab', back); } catch { /* a convenience */ }
-            reloadWithToast(gone
+            await backAfterTheDrawer(gone
                 ? `“${category.title}” and ${gone === 1 ? 'its product are' : `its ${gone} products are`} deleted.`
-                : `“${category.title}” deleted. Its products are still in your shop.`);
+                : `“${category.title}” deleted. Its products are still in your shop.`, back);
         };
         /* Asked first: keep its products (as it starts) or delete them too; one also in another collection always stays. */
         const askToDeleteCollection = async (category, { back = null } = {}) => {
@@ -9433,9 +9493,7 @@ const bootLiveEdit = () => {
             savedTogether([...new Set(keys)], 'Start afresh');
             // by chat, the chat draws the page again once its answer is shown
             if (chat) return;
-            sessionStorage.setItem('tb_editing', '1');
-            try { sessionStorage.setItem('le-open-tab', 'Shop'); } catch { /* a convenience */ }
-            reloadWithToast('The samples are gone, ready for your own products. Press + Add a product to add the first.');
+            await backAfterTheDrawer('The samples are gone, ready for your own products. Press + Add a product to add the first.', 'Shop');
         };
         const askToStartWithAnEmptyShop = async ({ chat = false } = {}) => {
             let plan;
@@ -9723,6 +9781,9 @@ const bootLiveEdit = () => {
                 // is asked again, faded across where the page allows it, and the owner is back where they were.
                 done: (message) => {
                     savedTogether([...new Set(saved)], 'Product');
+                    // in place where the design draws nothing of a sale itself as the page loads (owner, 16 Dec 2026:
+                    // "nothing done on the drawer should reload for better UX")
+                    if (!saleDrawnByTheDesign()) { void backAfterTheDrawer(message, from); return; }
                     sessionStorage.setItem('tb_editing', '1');
                     if (from) try { sessionStorage.setItem('le-open-tab', from); } catch { /* a convenience */ }
                     reloadWithToast(message);
@@ -9743,7 +9804,7 @@ const bootLiveEdit = () => {
 
                         return;
                     }
-                    reloadWithToast(said);
+                    await backAfterTheDrawer(said, from);
                 },
                 join: answer.join,
                 limits: answer.limits,
@@ -9852,9 +9913,7 @@ const bootLiveEdit = () => {
 
                         return;
                     }
-                    sessionStorage.setItem('tb_editing', '1');
-                    try { sessionStorage.setItem('le-open-tab', 'Your products'); } catch { /* a convenience */ }
-                    reloadWithToast(`${name} is deleted from your shop.`);
+                    await backAfterTheDrawer(`${name} is deleted from your shop.`, 'Your products');
                 },
             });
         };
@@ -10125,7 +10184,7 @@ const bootLiveEdit = () => {
                             }
                             const result = await chatAct({ type: 'list', key: listKey, action: row.kind === 'product' ? 'add' : 'remove', confirmed: row.kind === 'size', ...(itemId ? { item_id: itemId } : {}) });
                             if (!result?.ok) { ui.toast(result?.error || 'That option could not be changed.'); return; }
-                            reloadWithToast(row.kind === 'product' ? `An option was added to ${product.name}. Edit its name, price and SKU in this grid.` : `An option was removed from ${product.name}.`);
+                            await backAfterTheDrawer(row.kind === 'product' ? `An option was added to ${product.name}. Edit its name, price and SKU in this grid.` : `An option was removed from ${product.name}.`, () => editProducts({ pressed }));
                         });
 
                         return control;
@@ -10300,6 +10359,7 @@ const bootLiveEdit = () => {
                         plan.lists.length ? `${plan.lists.map((list) => list.title).join(', ')} updated.` : '',
                         counts.changes.length ? `Stock set for ${counts.changes.length}.` : '',
                     ].filter(Boolean).join(' ');
+                    if (!saleDrawnByTheDesign()) { void backAfterTheDrawer(`Saved ✓ ${said}`, () => editProducts({ pressed })); return []; }
                     sessionStorage.setItem('tb_editing', '1');
                     try { sessionStorage.setItem('le-open-tab', 'Products'); } catch { /* a convenience */ }
                     reloadWithToast(`Saved ✓ ${said}`);
