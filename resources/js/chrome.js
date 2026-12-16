@@ -1245,6 +1245,10 @@ fieldset.le-post-status > legend { padding: 0; margin-bottom: 8px; font-weight: 
 .le-shop-thing:first-child { border-top: 0; }
 .le-shop-thing-name { min-width: 0; overflow-wrap: anywhere; }
 .le-shop-thing-price { color: var(--le-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.le-shop-thing { align-items: center; }
+.le-shop-thing-name { flex: 1; }
+.le-shop-thing-tools { display: inline-flex; gap: 4px; flex: none; }
+.le-shop-thing-tools .le-icon-btn { width: 32px; height: 32px; }
 .le-shop-offered-on { margin: 6px 0 0; }
 .le-shop-category.le-flash { outline: 2px solid var(--le-accent, #1a73e8); outline-offset: 2px; border-radius: 10px; transition: outline-color .4s; }
 .le-shop-product > .le-shop-name { flex: 1 1 0; min-width: 0; }

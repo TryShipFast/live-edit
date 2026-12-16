@@ -1,5 +1,21 @@
 # ShipFast Live Edit for WordPress
 
+## 0.26.10 (16 Dec 2026)
+
+- A category tile on the home page opens the menu in the editor (owner: "this happens when you go to the honmpage and
+  clkc on group of categeries"). It took the browser's reading of the tile's link, which on the home page at .../edit
+  is .../menu/, a page nothing answers; it now takes the editor's address for that link.
+- + Add a package asks for a package (owner: "it says product name" "instead of package name"; "Packages needs a photos
+  too"; "and items in the package"). Package name, Price, Short description, Photo and What's in it (one thing on each
+  line), all saved on the new package's card as its own form saves them.
+- A new package shows at once, also when every package was deleted before the page was opened (owner: "a new package
+  disseappears too after creating it"): the design's card is kept out of sight in the emptied list to draw it from, and
+  the other pages' categories are read again after a product is added.
+- Each dish and package listed in a Shop tab section has Edit and Delete (owner: "there must be a way to edit packae";
+  "right now it has no delete or edit"). Edit opens its form, with its photos and what is in it.
+- "A line about it (optional)" is now "Short description (optional)", with "A sentence customers see under its name"
+  (owner: "what do you mean? make ut dead simple to understand").
+
 ## 0.26.9 (16 Dec 2026)
 
 - A category's name, short description and photo are edited in one form (owner: "still no way to upload cover art for
