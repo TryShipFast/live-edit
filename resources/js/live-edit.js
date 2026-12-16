@@ -10,6 +10,7 @@ import { openDialogsInPlace } from './dialogs-in-place.js';
 import { PAIRINGS, PALETTES, brandChoices, renderBrandPanel } from './brand.js';
 import { BRAND_NAMES, COLOUR_KEYS, TYPE_KEYS, asMade, pairingNamed, paletteNamed } from './changes-as-made.js';
 import { MOVE_LABELS, movedOrder, placesToMove } from './moves.js';
+import { keptWithTheSavedOrder, takeTheHostsListsInto } from './hosts-lists.js';
 
 /** The marks a template puts on the business's own facts, each with the Branding setting it shows. */
 const BRAND_FIELDS = [
@@ -6485,11 +6486,12 @@ const bootLiveEdit = () => {
             }
             const list = [...root.querySelectorAll('main [data-edit-list]')].find((one) => one.dataset.editList === group);
             const items = list ? [...list.children].filter((child) => child.dataset.editItem) : [];
+            const keep = list ? idsToKeep(list, items) : [];
             const source = items.find(soldWhereItStands);
             const designedCard = list ? designedCardOf(list) : null;
             if (!source && !designedCard?.name) throw new Error('That group is not on this page any more. Reload the page and try again.');
             const most = parseInt(list.dataset.editListMax ?? '', 10);
-            if (Number.isFinite(most) && most > 0 && items.length >= most) throw new Error(`This group holds ${most} at most. Choose another group, or delete one first.`);
+            if (Number.isFinite(most) && most > 0 && keep.length >= most) throw new Error(`This group holds ${most} at most. Choose another group, or delete one first.`);
             const groupLabel = (list.dataset.editListLabel || list.closest('[data-edit-section-label]')?.dataset.editSectionLabel || 'your shop').trim();
             /*
              * A group with no card left to copy (the shop emptied): the new product is made from the design's own card of
@@ -6519,7 +6521,7 @@ const bootLiveEdit = () => {
                 if (designedCard.price) for (const key of keysOf(designedCard.price)) await patiently(() => saveSetting(key, price, `Price of “${name}”: ${price}`));
                 // the collection it is in, where a shop's collections are its kinds (data-kit-collection-name)
                 if (collectionName && designedCard.inCollection) for (const key of keysOf(designedCard.inCollection)) await patiently(() => saveSetting(key, collectionName, `“${name}”: in “${collectionName}”`));
-                await saveListOrder(list, [...items.map((child) => child.dataset.editItem), id], `${groupLabel}: Added “${name}”`);
+                await saveListOrder(list, [...keep, id], `${groupLabel}: Added “${name}”`);
 
                 return { id, product: designedCard.product ? `${designedCard.product}--${id}` : null };
             }
@@ -6551,7 +6553,7 @@ const bootLiveEdit = () => {
             if (lineKey && line) await patiently(() => saveSetting(lineKey, line, `About “${name}”: ${line}`));
             const inKey = collectionName ? fieldOf('[data-kit-collection-name]') : null;
             if (inKey) await patiently(() => saveSetting(inKey, collectionName, `“${name}”: in “${collectionName}”`));
-            await saveListOrder(list, [...items.map((child) => child.dataset.editItem), id], `${groupLabel}: Added “${name}”`);
+            await saveListOrder(list, [...keep, id], `${groupLabel}: Added “${name}”`);
             // the copy's product, as the host names it: the design's product it was copied from, then the copy's id
             const sourceProduct = (source.matches('[data-kit-product]') ? source : source.querySelector('[data-kit-product]'))?.getAttribute('data-kit-product')?.split('--')[0] ?? null;
 
@@ -6719,25 +6721,27 @@ const bootLiveEdit = () => {
          */
         const shopAsTheHostHasItNow = async () => {
             const fresh = await pageAsTheHostHasItNow();
+            if (!fresh) return false;
+            // its cards as the host draws them too: a dish added to a category made a moment ago is shown at once
+            takeTheHostsLists(fresh);
 
-            return fresh ? shopFactsIn(fresh) : false;
+            return shopFactsIn(fresh);
         };
         /*
-         * The lists the host draws itself, from a collection's ticks (data-kit-ticked: a shop's product cards, "p-<id>"),
-         * taken from the page as it serves them now: a product added, deleted or moved in the drawer is shown there
-         * without reloading, which the saved order alone cannot draw (the card is the host's).
+         * Every list on this page as the host draws it now, where its items differ from what the page shows: a product
+         * added, deleted or moved in the drawer, a collection made or deleted, shown without reloading. The saved order
+         * alone cannot draw them in place: a collection made in the drawer is drawn empty, and a dish added to it then
+         * had nothing to be drawn from (owner, 16 Dec 2026: "when you create a category and add dish / the second one
+         * takes the name if thefirst"; "then it doesn't show up until publidsh"), and a card the host draws (its record,
+         * its product's own id) is the host's to draw. Outermost first: a collection taken brings its products with it.
+         * Lists the design's own script fills (data-kit-computed) are left to it. True when any list was taken.
          */
         const takeTheHostsLists = (fresh) => {
-            for (const list of document.querySelectorAll('[data-edit-list][data-kit-ticked]')) {
-                const key = list.getAttribute('data-edit-list');
-                const theirs = [...fresh.querySelectorAll('[data-edit-list][data-kit-ticked]')].find((one) => one.getAttribute('data-edit-list') === key);
-                if (!theirs) continue;
-                const ids = (node) => [...node.children].filter((child) => child.hasAttribute('data-edit-item')).map((child) => child.getAttribute('data-edit-item')).join(' ');
-                if (ids(list) === ids(theirs)) continue;
-                const items = [...theirs.children].filter((child) => child.hasAttribute('data-edit-item')).map((child) => document.importNode(child, true));
-                for (const child of [...list.children]) if (child.hasAttribute('data-edit-item')) child.remove();
-                list.append(...items);
-            }
+            const taken = takeTheHostsListsInto(document, fresh);
+            // the page shows what the host has: no order saved here is still waiting to be drawn
+            savedOrders.clear();
+
+            return taken;
         };
         /*
          * A change made in the drawer shown without reloading (owner, 16 Dec 2026: "nothing done on the drawer should
@@ -6749,10 +6753,12 @@ const bootLiveEdit = () => {
         const inPlaceAfterTheDrawer = async (message, back = 'Shop') => {
             if (window.__liveEditReact) return false;
             const fresh = await pageAsTheHostHasItNow();
-            if (!fresh) return false;
-            takeTheHostsLists(fresh);
-            // the shop's facts, its pages and collections (the Shop tab, Your products, the Search tab), as now
-            for (const name of ['liveEditShop', 'liveEditPages', 'liveEditCollections', 'liveEditLists']) if (window[name]) factsIn(fresh, name);
+            // a page that could not be read is still brought up to date with the saved words, never reloaded for it
+            if (fresh) {
+                takeTheHostsLists(fresh);
+                // the shop's facts, its pages and collections (the Shop tab, Your products, the Search tab), as now
+                for (const name of ['liveEditShop', 'liveEditPages', 'liveEditCollections', 'liveEditLists']) if (window[name]) factsIn(fresh, name);
+            }
             if (!await refreshInPlace()) return false;
             // the collections on their own page, as they are now, before the tab lists them again
             groupsElsewhere = null;
@@ -6786,12 +6792,21 @@ const bootLiveEdit = () => {
         /** A list's order saved as its value (and its partner's, for tabs and their panels). */
         // why the last list change was refused, for Ask AI to say in its own words what the toast said
         let listRefusal = null;
+        // each list's order as this editor saved it last, until the page shows the host's again (takeTheHostsLists)
+        const savedOrders = new Map();
+        /*
+         * A list's items to keep when one is added: those the page shows, and any this editor saved that the page has
+         * not drawn yet, where they stood. A dish added to a category made a moment ago was not drawn, and the next one
+         * added saved the category with itself alone (owner, 16 Dec 2026: "the second one takes the name if thefirst").
+         */
+        const idsToKeep = (list, items) => keptWithTheSavedOrder(items.map((child) => child.dataset.editItem), savedOrders.get(list.dataset.editList));
         const saveListOrder = async (list, ids, what = null) => {
             await request('/live-edit/setting', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', ...(what ? { 'X-Live-Edit-What': encodeURIComponent(what) } : {}) },
                 body: JSON.stringify({ key: list.dataset.editList, value: JSON.stringify(ids) }),
             });
+            savedOrders.set(list.dataset.editList, ids.map(String));
             // A row of tabs and its panels (data-edit-list-pair) are one collection
             // drawn twice: one order for both, so a panel added is a tab added.
             if (list.dataset.editListPair) {
