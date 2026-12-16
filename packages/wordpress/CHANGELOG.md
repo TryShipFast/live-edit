@@ -1,5 +1,16 @@
 # ShipFast Live Edit for WordPress
 
+## 0.26.14 (17 Dec 2026)
+
+- A photo added or changed in a dish's or product's form shows on its card as soon as Save is pressed, with no Publish
+  and no reload (owner: "while editing dish upload a photo needs publush to show and always asking for reloading").
+  The host draws a card's photo from the product's record when it serves the page, so the page brought up to date in
+  place kept the old one; the editor now draws it the same way (`saved-photos.js`): the card's first two pictures, each
+  the saved photo in that place or the first, with no old srcset in front of it.
+- The photo tools in the product form line up: the earlier, later and remove buttons are one row of equal buttons with
+  drawn arrows and a cross of one size, and Replace sits under them at full width (owner: "the picture cancel button,
+  right and left navigations all not well aligned, the padding are not unifkrm").
+
 ## 0.26.13 (16 Dec 2026)
 
 - A shop's forms use its own words: in a food shop a dish's form says Dish, a package's Package and an extra's Extra,

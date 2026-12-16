@@ -338,6 +338,26 @@ export const renderProductForm = ({
         if (label) node.setAttribute('aria-label', label);
         return node;
     };
+    // a button that holds one drawn icon (a 16px stroke path) and says what it does to a screen reader
+    const iconButton = (className, path, label) => {
+        const node = button(className, undefined, label);
+        const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('width', '16');
+        svg.setAttribute('height', '16');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '2');
+        svg.setAttribute('stroke-linecap', 'round');
+        svg.setAttribute('stroke-linejoin', 'round');
+        svg.setAttribute('aria-hidden', 'true');
+        svg.setAttribute('focusable', 'false');
+        const line = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
+        line.setAttribute('d', path);
+        svg.append(line);
+        node.append(svg);
+        return node;
+    };
     let fieldCount = 0;
     const field = (label, control, hint, target = control.querySelector?.('.le-money-box') ?? control) => {
         const wrap = el('div', 'le-field');
@@ -527,15 +547,18 @@ export const renderProductForm = ({
             li.append(img);
             if (n === 0) li.append(el('span', 'le-product-photo-first', 'On cards'));
             const tools = el('div', 'le-product-photo-tools');
-            const earlier = button('le-chip-btn le-product-photo-earlier', '←', `Move photo ${n + 1} earlier`);
+            // the three small tools are drawn icons of one size in buttons of one size, so they sit level and evenly spaced
+            // whatever the font (owner, 17 Dec 2026: "the picture cancel button, right and left navigations all not
+            // well aligned, the padding are not unifkrm"); a font's ←, → and × each sit at their own height
+            const earlier = iconButton('le-chip-btn le-product-photo-tool le-product-photo-earlier', 'M15 6l-6 6 6 6', `Move photo ${n + 1} earlier`);
             earlier.disabled = n === 0;
             earlier.addEventListener('click', () => { draft.photos = moved(draft.photos, n, n - 1); drawPhotos(); });
-            const later = button('le-chip-btn le-product-photo-later', '→', `Move photo ${n + 1} later`);
+            const later = iconButton('le-chip-btn le-product-photo-tool le-product-photo-later', 'M9 6l6 6-6 6', `Move photo ${n + 1} later`);
             later.disabled = n === draft.photos.length - 1;
             later.addEventListener('click', () => { draft.photos = moved(draft.photos, n, n + 1); drawPhotos(); });
             const replace = button('le-chip-btn le-product-photo-replace', 'Replace', `Replace photo ${n + 1}`);
             replace.addEventListener('click', () => choose((url) => { draft.photos[n] = url; drawPhotos(); }));
-            const gone = button('le-chip-btn le-product-photo-remove', '×', `Delete photo ${n + 1}`);
+            const gone = iconButton('le-chip-btn le-product-photo-tool le-product-photo-remove', 'M6 6l12 12M18 6L6 18', `Delete photo ${n + 1}`);
             gone.addEventListener('click', () => { draft.photos.splice(n, 1); drawPhotos(); });
             tools.append(earlier, later, replace, gone);
             li.append(tools);

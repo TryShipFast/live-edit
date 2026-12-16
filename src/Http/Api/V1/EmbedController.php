@@ -94,6 +94,7 @@ class EmbedController
         'changes-as-made.js' => 'changes-as-made.js',
         'moves.js' => 'moves.js',
         'hosts-lists.js' => 'hosts-lists.js',
+        'saved-photos.js' => 'saved-photos.js',
         'rich-desc.js' => 'rich-desc.js',
         'forms.js' => 'forms.js',
         'form-builder.js' => 'form-builder.js',
