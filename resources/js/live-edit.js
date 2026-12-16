@@ -42,7 +42,7 @@ import { legalPageStart, menuOrder, renderPagesList, startsOffered, whenSaid } f
 import { LEAVE_QUESTION, guardLeaving } from './unsaved.js';
 import { insertionNear, sectionName, sectionUnder, shownSectionLists, shownSections } from './section-inserter.js';
 import { DETAIL_MODE, addressBeside, copiedItemSettings, copiedStyles, copyPageForCard, deletablePage, deletePage, detailAddress, detailFactTargets, keyMap, linksTo, linksWarning, showOnlyTheDetail } from './card-page.js';
-import { renderChoice, choiceKey as choiceKeyOf, choicesOf as choicesOfList, optionsFor as optionsForChoice, pagesForChoices } from './choice.js';
+import { renderChoice, choiceKey as choiceKeyOf, choicesOf as choicesOfList, controlsFor, forgetChoicePages, optionsFor as optionsForChoice, pageAddressFor, pagesForChoices } from './choice.js';
 import { collectionItemOf, collectionPlaceOf, firstCollectionNameIn, freshCollection, keptCollectionsIn } from './collections-here.js';
 import { COL, COLUMNS, SKU_TAKEN, choosableCollections, collectionsCell, collectionsOfCell, collectionsSaid, gridRows, keepSizesInStep, keptRead, priceAsWritten, productsPlan, readProduct, readShownProduct, rowCells, sharedSkus, shownColumns, stockOfSize, watchedBy, stillHolds } from './products.js';
 import { SALE_HEADS, SALE_KINDS, STOCK_HEAD, amountOf, dayOf, endSaid, flashSalePlan, priceStyleOf, saleFor, writePrice, keepRowInStep, keptProduct, ownPriceOf, ownPricesAmong, readSale, saleLabel, saleLineOf, saleAsked, saleRow, sizeKey, sizesSummary, stockFor, stockPlan, todayIs, withWrites } from './sale.js';
@@ -6479,8 +6479,10 @@ const bootLiveEdit = () => {
          * reloads that's a bad UX in itself"; chose "Add without leaving"): a collection on another page is read as the
          * editor draws it (drafts over published, as groupsOnEveryPage reads it) and the card is added there.
          */
-        const addACardWhereItGoes = async ({ where = null, makesFirst = null, ...spec }) => {
-            const away = (() => { try { return Boolean(where) && new URL(where, window.location.href).pathname.replace(/\/+$/, '') !== window.location.pathname.replace(/\/+$/, ''); } catch { return false; } })();
+        // `fresh`: the page read as the host serves it now even when it is this one (several added one after another)
+        const addACardWhereItGoes = async ({ where = null, makesFirst = null, fresh = false, ...spec }) => {
+            const away = fresh || (() => { try { return Boolean(where) && new URL(where, window.location.href).pathname.replace(/\/+$/, '') !== window.location.pathname.replace(/\/+$/, ''); } catch { return false; } })();
+            where = where || window.location.href;
             const readAsTheEditorDrawsIt = async (address) => {
                 const response = await fetch(address, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
                 if (!response.ok) throw new Error('The page that collection is on could not be opened. Reload the page and try again.');
@@ -6501,6 +6503,71 @@ const bootLiveEdit = () => {
             groupsElsewhere = null;
 
             return made;
+        };
+        /*
+         * A dish's groups of extras set up in its own form (extras-in-form.js; owner, 16 Dec 2026: "still no way to add
+         * extras and prices"): each group made, renamed and filled where the page draws it, by the same steps the Shop
+         * tab's Collections and + Add a product take. `root` is the page the card was read on (this one or its own);
+         * `awayAt` that page's address when it is not this one.
+         */
+        const extrasHost = ({ root = document, awayAt = null } = {}) => {
+            const matches = (node, selector) => { try { return Boolean(node?.matches?.(selector) || node?.querySelector?.(selector)); } catch { return false; } };
+            const whereFor = (choice) => {
+                if (matches(root.querySelector('main') ?? root.body, choice.from)) return root === document ? window.location.href : awayAt;
+
+                return choice.page ? pageAddressFor(choice.page, document) : window.location.href;
+            };
+            const read = async (choice) => {
+                const at = whereFor(choice);
+                const response = at ? await fetch(at, { credentials: 'same-origin', headers: { Accept: 'text/html' } }) : null;
+                if (!response?.ok) throw new Error('The page your extras are on could not be opened. Reload the page and try again.');
+
+                return new DOMParser().parseFromString(await response.text(), 'text/html');
+            };
+            const listIn = (doc, key) => [...doc.querySelectorAll('main [data-edit-list]')].find((one) => one.dataset.editList === key) ?? null;
+            const keptFor = (doc, choice) => keptCollectionsIn(doc).find((one) => matches(one.item, choice.from)) ?? null;
+            const sample = shopPriceSample(document, window.liveEditShop) || (window.liveEditShop?.products ?? []).map((one) => String(one?.price ?? '').trim()).find((words) => /\d/.test(words)) || '';
+
+            return {
+                sample,
+                priceLike: (typed) => priceLike(typed, sample),
+                save: (key, value, what) => saveSetting(key, value, what),
+                // every group deleted: one is made from the design's own, kept out of sight where the groups stood
+                canMakeGroups: (choice) => {
+                    const { doc } = controlsFor(choice, root);
+
+                    return Boolean(doc && keptFor(doc, choice));
+                },
+                mostGroupsFor: (choice) => {
+                    const { controls, doc } = controlsFor(choice, root);
+                    const list = controls[0]?.closest('[data-edit-item]')?.parentElement ?? (doc ? keptFor(doc, choice)?.list : null);
+                    const most = parseInt(list?.dataset?.editListMax ?? '', 10);
+
+                    return Number.isFinite(most) && most > 0 ? most : null;
+                },
+                removeExtras: async (choice, listKey, gone, what) => {
+                    const list = listIn(await read(choice), listKey);
+                    if (!list) throw new Error('That group of extras is not on its page any more. Reload the page and try again.');
+                    const ids = [...list.children].filter((child) => child.dataset.editItem).map((child) => child.dataset.editItem).filter((id) => !gone.includes(id));
+                    await saveListOrder(list, ids, what);
+                },
+                addExtra: (choice, { group, name, price }) => addACardWhereItGoes({ where: whereFor(choice), fresh: true, group, name, price }),
+                newGroup: async (choice, title) => {
+                    const before = await read(choice);
+                    const place = shopCollectionsOnThePage(before).find((one) => matches(one.node, choice.from))?.place ?? keptFor(before, choice)?.place ?? '';
+                    const listKey = await newAGroupCollection(title, { chat: true, place, root: before });
+                    if (!listKey) throw new Error(`“${title}” could not be made. Reload the page and try again.`);
+                    const control = listIn(await read(choice), listKey)?.closest(choice.from);
+                    const value = control ? ((choice.value === 'value' && 'value' in control ? control.value : control.getAttribute(choice.value)) ?? '') : '';
+                    if (!value) throw new Error(`“${title}” is made. Tick it on this dish after a reload.`);
+
+                    return { listKey, value };
+                },
+                forget: () => {
+                    forgetChoicePages();
+                    groupsElsewhere = null;
+                },
+            };
         };
         /*
          * The Shop tab's facts as the host hands them now (window.liveEditShop, written into the page it serves), so a
@@ -9863,6 +9930,8 @@ const bootLiveEdit = () => {
 
                     return page?.title ?? null;
                 },
+                // its groups of extras, each with its extras and prices, set up here (extrasHost)
+                extras: window.liveEditPages ? extrasHost({ root: away?.root ?? document, awayAt: away ? listed.shown : null }) : null,
             }) : null;
             if (more) current.restore = () => more.restore();
             renderProductForm({

@@ -645,6 +645,16 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-product-form .le-card-list .le-product-size { grid-template-columns: minmax(0, 1fr) auto; }
 .le-product-form .le-product-part-row { grid-template-columns: minmax(0, 1fr) 4.5rem auto; }
 .le-product-form .le-card-setting-boxes { display: grid; gap: 4px; }
+.le-extras-groups { display: grid; gap: 10px; margin: 6px 0 10px; }
+.le-extras-group { border: 1px solid var(--le-border, rgba(0,0,0,.12)); border-radius: 10px; padding: 10px; display: grid; gap: 8px; }
+.le-extras-group.is-on { border-color: var(--le-accent, #2563eb); }
+.le-extras-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.le-extras-tick { width: 18px; height: 18px; margin: 0; }
+.le-extras-group-name { font-weight: 600; width: 100%; min-width: 0; box-sizing: border-box; }
+.le-extras-rows { display: grid; gap: 6px; padding-left: 26px; }
+.le-extras-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 7.5em) auto; gap: 6px; align-items: center; }
+.le-extras-row .le-input { width: 100%; min-width: 0; box-sizing: border-box; }
+.le-extras-add { justify-self: start; margin-left: 26px; }
 .le-product-form .le-product-more-choices { margin-top: 10px; }
 .le-product-values--priced { flex-direction: column; flex-wrap: nowrap; }
 .le-product-value--priced { display: block; padding: 6px 4px 6px 12px; border-radius: 10px; }

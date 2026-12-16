@@ -1041,6 +1041,8 @@ export const renderProductForm = ({
         const unnamed = sizesPart.hidden ? null : sizes.find((size) => !size.name.trim() && size.price.trim());
         const answer = unpriced ? { error: `Give ${unpriced.name.trim()} a price, like ₦5,000.` }
             : unnamed ? { error: 'Give each size a name, like 1L.' }
+            // the card's own parts (an extra with no price), said before anything is saved
+            : more?.check?.() ? { error: more.check() }
             : productToSave(draft, { join, limits });
         if (answer.error) {
             said.textContent = answer.error;

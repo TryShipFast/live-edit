@@ -14,7 +14,8 @@
  * Parts the template works out (data-kit-computed) are not typed: where they come from another page, the form says
  * so. Nothing is saved until Save product, which saves these after the product's record.
  */
-import { choiceKey, choicesOf, chosen, optionsFor } from './choice.js';
+import { choiceKey, choicesOf, chosen, controlsFor, optionsFor } from './choice.js';
+import { offersGroupsOfExtras, renderExtrasEditor } from './extras-in-form.js';
 import { partName } from './part-name.js';
 
 const WORDS = '[data-edit^="setting:"]';
@@ -58,9 +59,11 @@ export const partsOf = (card, record = {}) => [...card.querySelectorAll(WORDS)]
 /**
  * Draws the part into the form. `save(key, value, what)` stores one setting; `copyOf(item, id)` is the copy a list
  * draws for an item added as a copy of `item` (content.js copyOfItem); `newId(source)` mints the copy's id.
- * Answers { part, isChanged(), save(), restore() }, or null when the card has nothing more than the form holds.
+ * `extras` (live-edit.js): where the shop can set up groups of extras from here, a setting that offers them is drawn as
+ * the groups themselves, each with its extras and their prices (extras-in-form.js), not as bare ticks.
+ * Answers { part, isChanged(), check(), save(), restore() }, or null when the card has nothing more than the form holds.
  */
-export const renderCardParts = ({ card, record = {}, save, copyOf, newId, doc = document, root = doc, focusOn = null, pageOf = () => null }) => {
+export const renderCardParts = ({ card, record = {}, save, copyOf, newId, doc = document, root = doc, focusOn = null, pageOf = () => null, extras = null }) => {
     const el = (tag, className, text) => {
         const node = doc.createElement(tag);
         if (className) node.className = className;
@@ -71,16 +74,25 @@ export const renderCardParts = ({ card, record = {}, save, copyOf, newId, doc = 
     const lists = listsOf(card);
     // its settings, offered from the page they are on (`root`: the card's own page, when it is not this one)
     const declared = choiceKey(card) ? choicesOf(card.closest('[data-edit-choices]')).map((choice) => ({ choice, options: optionsFor(choice, root) })) : [];
-    const choices = declared.filter((one) => one.options.length);
+    // groups of extras, set up right here with their prices (owner, 16 Dec 2026: "still no way to add extras and prices")
+    const groupsHere = (one) => {
+        if (!extras || !one.choice.many || !one.choice.from) return false;
+        const { controls, read } = controlsFor(one.choice, root);
+        if (controls.length) return offersGroupsOfExtras(controls, one.choice);
+
+        return read && Boolean(extras.canMakeGroups?.(one.choice));
+    };
+    const editors = declared.filter(groupsHere).map((one) => ({ ...one, controls: controlsFor(one.choice, root).controls }));
+    const choices = declared.filter((one) => one.options.length && !editors.some((editor) => editor.choice === one.choice));
     // offered from the website and none left there (every group of extras deleted): said, with where to make one
-    const noneYet = declared.filter((one) => !one.options.length && one.choice.from);
+    const noneYet = declared.filter((one) => !one.options.length && one.choice.from && !editors.some((editor) => editor.choice === one.choice));
     // parts drawn from another page (a home page's package, from Packages): said, with where to change them
     const elsewhere = [...card.querySelectorAll('[data-kit-computed][data-kit-from-page]')].filter((node) => node.closest('[data-edit-item]') === card);
-    if (!parts.length && !lists.length && !choices.length && !noneYet.length && !elsewhere.length) return null;
+    if (!parts.length && !lists.length && !choices.length && !noneYet.length && !editors.length && !elsewhere.length) return null;
 
     const part = el('section', 'le-product-part le-product-part-card');
     part.append(el('h3', 'le-shop-heading', 'Details'));
-    if (parts.length || lists.length || choices.length || noneYet.length) part.append(el('p', 'le-hint', 'What its card says. Save product to keep it.'));
+    if (parts.length || lists.length || choices.length || noneYet.length || editors.length) part.append(el('p', 'le-hint', 'What its card says. Save product to keep it.'));
     const boxes = [];
     let focus = null;
 
@@ -142,6 +154,12 @@ export const renderCardParts = ({ card, record = {}, save, copyOf, newId, doc = 
     const settings = {};
     const settingsBefore = {};
     const settingFields = [];
+    for (const one of editors) {
+        settingsBefore[one.choice.attr] = card.getAttribute(one.choice.attr) ?? '';
+        settings[one.choice.attr] = chosen(card, one.choice);
+        one.editor = renderExtrasEditor({ choice: one.choice, controls: one.controls, ticked: settings[one.choice.attr], host: extras, doc });
+        settingFields.push(one.editor.field);
+    }
     for (const { choice } of noneYet) {
         const field = el('div', 'le-field le-card-setting le-card-setting-none');
         field.append(el('p', 'le-label', choice.label), el('p', 'le-hint le-hint--warn', 'Nothing to choose from yet. Make one in the Shop tab, under Collections, then tick it here.'));
@@ -205,14 +223,21 @@ export const renderCardParts = ({ card, record = {}, save, copyOf, newId, doc = 
             : 'Its other details are set on another page of your website: open it there to change them.'));
     }
 
-    const settingsNow = () => Object.fromEntries(choices.map(({ choice }) => [choice.attr, choice.many ? settings[choice.attr].join(' ') : (settings[choice.attr][0] ?? '')]));
+    const settled = [...choices, ...editors];
+    const settingsNow = () => Object.fromEntries(settled.map(({ choice }) => [choice.attr, choice.many ? settings[choice.attr].join(' ') : (settings[choice.attr][0] ?? '')]));
     const listChanged = (state) => state.rows.length !== state.items.length
         || state.rows.some((row, n) => row.id !== state.items[n].id || row.now.trim() !== row.was);
     const isChanged = () => boxes.some((one) => one.box.value.trim() !== one.was)
         || rowsOf.some(listChanged)
-        || choices.some(({ choice }) => settingsNow()[choice.attr] !== settingsBefore[choice.attr]);
+        || choices.some(({ choice }) => settingsNow()[choice.attr] !== settingsBefore[choice.attr])
+        || editors.some((one) => one.editor.isChanged());
+    const check = () => editors.map((one) => one.editor.check()).find(Boolean) ?? '';
 
     const saveAll = async () => {
+        // the groups of extras first: a group made here has its own value to tick once it is made
+        for (const one of editors) {
+            if (one.editor.isChanged()) settings[one.choice.attr] = await one.editor.save();
+        }
         for (const one of boxes) {
             const now = one.box.value.trim();
             if (now !== one.was) await save(one.key, now, one.name);
@@ -245,15 +270,15 @@ export const renderCardParts = ({ card, record = {}, save, copyOf, newId, doc = 
             }
             await save(state.key, JSON.stringify(ids), state.label);
         }
-        if (choices.length && choices.some(({ choice }) => settingsNow()[choice.attr] !== settingsBefore[choice.attr])) {
-            await save(choiceKey(card), JSON.stringify(settingsNow()), choices.map(({ choice }) => choice.label).join(', '));
+        if (settled.length && settled.some(({ choice }) => settingsNow()[choice.attr] !== settingsBefore[choice.attr])) {
+            await save(choiceKey(card), JSON.stringify(settingsNow()), settled.map(({ choice }) => choice.label).join(', '));
         }
     };
     const restore = () => {
         for (const [attribute, value] of Object.entries(settingsBefore)) card.setAttribute(attribute, value);
     };
 
-    return { part, isChanged, save: saveAll, restore, focus: () => focus?.focus() };
+    return { part, isChanged, check, save: saveAll, restore, focus: () => focus?.focus() };
 };
 
 /** The card a product is sold by on this page: the one pressed, else its first card in main; null when none. */
