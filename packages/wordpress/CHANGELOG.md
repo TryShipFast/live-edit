@@ -7,6 +7,9 @@
   + New category, Manage categories, the product form's Categories and every message about one. A template's own word
   (`data-kit-shop-group`) still wins. Search collections (lists of records a visitor searches) keep their name. Ask AI's
   actions keep their names (add_collection and the rest).
+- A setting's heading in the product form sits close to its words (owner: "too much space between header and title"),
+  and the extras field says what extras are in plain words, or in the template's own words where it gives a hint
+  (owner: "make sure it's in a layman terms and not AI jargons").
 
 ## 0.26.2 (16 Dec 2026)
 

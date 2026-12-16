@@ -1365,6 +1365,7 @@ fieldset.le-post-status > legend { padding: 0; margin-bottom: 8px; font-weight: 
   .le-import-map tr { padding: 8px 0; border-bottom: 1px solid var(--le-line); }
 }
 .le-card-setting { display: grid; gap: 6px; }
+.le-card-setting > .le-label, .le-card-setting > .le-hint { margin: 0; }
 .le-card-setting-boxes { display: grid; gap: 4px; }
 .le-check { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 13px; color: var(--le-body); cursor: pointer; }
 .le-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--le-accent, var(--le-ink)); }

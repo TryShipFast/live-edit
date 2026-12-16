@@ -57,7 +57,7 @@ describe('a dish’s extras are set up in its form', () => {
         // in it, the tick says in words what it does, and the hint says what extras are
         expect(groups[1].querySelectorAll('.le-extras-row').length).toBeGreaterThan(0);
         expect(groups.map((one) => one.querySelector('.le-extras-offer').textContent)).toEqual(['Offer Sides with this dish', 'Offer Proteins with this dish']);
-        expect(form.part.querySelector('.le-extras > .le-hint').textContent).toBe('Things a customer can add to this dish for a price, like a side or a drink. They choose them when they put the dish in their cart.');
+        expect(form.part.querySelector('.le-extras > .le-hint').textContent).toBe('Things customers can add to this dish and pay for, like a side or a drink.');
         expect(groups[0].querySelector('.le-extras-shared').textContent).toBe('A change here shows on every dish that offers Sides.');
         expect(form.part.querySelector('.le-extras-new-group').textContent).toBe('+ Add a group of extras, like Drinks');
         expect(form.part.querySelector('.le-card-setting-boxes')).toBeNull();
@@ -133,5 +133,23 @@ describe('a dish’s extras are set up in its form', () => {
         const form = renderCardParts({ card: document.querySelector('[data-kit-product="rice"]'), save: async () => {}, copyOf: copyOfItem, newId: () => 'n1' });
         expect(form.part.querySelector('.le-extras')).toBeNull();
         expect([...form.part.querySelectorAll('.le-card-setting input[type=checkbox]')].map((one) => one.value)).toEqual(['sides', 'proteins']);
+    });
+});
+
+describe('the extras heading reads plainly and sits close to its words', () => {
+    // owner, 16 Dec 2026: "too much space between header and title"; "make sure it's in a layman terms and not AI jargons"
+    it('uses the template’s own hint where it gives one', () => {
+        const worded = [{ ...CHOICE[0], label: 'Extras', hint: 'Things customers can add to this dish and pay for.' }];
+        document.body.innerHTML = MENU.replace(declare(CHOICE), declare(worded));
+        const card = document.querySelector('[data-kit-product="rice"]');
+        const form = renderCardParts({ card, save: async () => {}, copyOf: copyOfItem, newId: () => 'n1', extras: { sample: 'CA$4.00', priceLike: (t) => t, save: async () => {}, mostGroupsFor: () => 3 } });
+        expect(form.part.querySelector('.le-extras > .le-label').textContent).toBe('Extras');
+        expect(form.part.querySelector('.le-extras > .le-hint').textContent).toBe('Things customers can add to this dish and pay for.');
+    });
+
+    it('takes the page’s gap off a setting’s heading and its words', async () => {
+        const { readFileSync } = await import('node:fs');
+        const css = readFileSync('resources/js/chrome.js', 'utf8');
+        expect(css).toContain('.le-card-setting > .le-label, .le-card-setting > .le-hint { margin: 0; }');
     });
 });
