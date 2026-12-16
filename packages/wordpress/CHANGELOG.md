@@ -1,5 +1,20 @@
 # ShipFast Live Edit for WordPress
 
+## 0.26.8 (16 Dec 2026)
+
+- A dish added to a new category, and a new side, show at once under their own name and price (owner: "add a new dish
+  under it and it dissapears"; "sides also have the dissapearance until you publish"). A copied card's name and price
+  are marked as the product's own record (`data-kit-record-edit`), and the page drew only `data-edit` at once, so the
+  new card showed the words of the card it was copied from until Publish. The page now draws a fresh copy's record words
+  as soon as it is made (`content.js`); a card already on the page is left as its form has it.
+- Adding a product is quicker (owner: "takes ages to add the product"). A new card's parts were saved one after the
+  other; they are now saved four at a time (`fewAtATime` in `live-edit.js`), still within the content API's limit.
+- A category can have a photo (owner: "no way to. add image to category"). Where the design marks one
+  (`img[data-kit-collection-photo]` outside the category's products list), the Shop tab shows it beside the category's
+  name; press it to choose a photo, saved at once with the category's name as its description. A new category starts
+  with no photo (`collections-here.js`), so it never shows the one it was drawn from. By chat or voice, the photo on the
+  page is changed as any picture is. Package categories are chips and have no photo.
+
 ## 0.26.7 (16 Dec 2026)
 
 - A product's description can be formatted (owner: "so that each meal can have further details"; "maybe introduce a

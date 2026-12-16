@@ -675,7 +675,8 @@ export const applyBackground = (element, url) => {
  * An item named in the order but missing from the page is copied from the
  * nearest existing item before it — matching the editor's insert-after rule.
  */
-export const applyOrder = (root, settings) => {
+// `made`: where the copies drawn in this pass are gathered (applyContent fills a product's words on them)
+export const applyOrder = (root, settings, made = null) => {
     let moved = 0;
     let carouselOrderChanged = false;
 
@@ -773,6 +774,7 @@ export const applyOrder = (root, settings) => {
             const from = block?.from ?? template.getAttribute('data-edit-item');
             rekeyRepeatedItem(clone, String(id), partnerIds(root, container), from);
             container.appendChild(clone);
+            made?.add(clone);
         }
         if (keptHere) container.insertBefore(keptHere, (keptBeforeId && [...container.children].find((child) => child.getAttribute('data-edit-item') === keptBeforeId)) || null);
         keepTheDesignsCollection(container, items);
@@ -1076,7 +1078,8 @@ export const applyContent = (root, settings) => {
 
     // Lists first: an item moved or added changes what everything below has
     // to land on.
-    applyOrder(root, settings);
+    const made = new Set();
+    applyOrder(root, settings, made);
 
     // The slider reads this attribute when it changes slides; the editor
     // stores it as content so the caption survives reordering and duplication.
@@ -1114,6 +1117,26 @@ export const applyContent = (root, settings) => {
 
         applyValue(element, settings[key]);
         applied++;
+    }
+
+    /*
+     * A shop's product part whose words are its record's while editing (data-kit-record-edit, marked by the host): on a
+     * copy drawn just now, filled with the words saved for it, as the server fills it (MarkupScanner::applyOverrides).
+     * Without it a dish added to a category, or a side added to a group, was drawn with the words of the one it was
+     * copied from, and the one added was nowhere until Publish (owner, 16 Dec 2026: "add a new dish under it and it
+     * dissapears"; "sides also have the dissapearance until you publish"). Only on a copy made in this pass: a card
+     * already on the page shows its record as the host drew it, which a later rename in its form may have changed.
+     */
+    for (const copy of made) {
+        for (const element of [...(copy.matches('[data-kit-record-edit]') ? [copy] : []), ...copy.querySelectorAll('[data-kit-record-edit]')]) {
+            if (element.hasAttribute('data-edit')) continue;
+            const declared = element.getAttribute('data-kit-record-edit') ?? '';
+            if (!declared.startsWith(PREFIX)) continue;
+            const key = declared.slice(PREFIX.length);
+            if (!Object.hasOwn(settings, key)) continue;
+            applyValue(element, settings[key]);
+            applied++;
+        }
     }
 
     // A picture is marked differently from words, because replacing it means

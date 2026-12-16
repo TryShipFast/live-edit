@@ -917,6 +917,45 @@ export const renderShopPanel = ({
                     : `Not offered with anything yet. Open what should offer ${collection.title} and tick it there.`));
             }
         }
+        /*
+         * Its photo, where the design gives a category one (data-kit-collection-photo: Ann's Kitchen's courses), shown
+         * beside its name and changed from here like a product's (owner, 16 Dec 2026: "no way to. add image to category").
+         * Pressing it picks a photo; it is saved as the photo on the page is.
+         */
+        if (collection.photo && groupCollectionActions?.photo && upload) {
+            const has = Boolean(collection.photo.src);
+            const pick = el('button', `le-category-photo${has ? '' : ' is-empty'}`);
+            pick.type = 'button';
+            pick.setAttribute('aria-label', has ? `Change the photo of ${collection.title}` : `Add a photo to ${collection.title}`);
+            pick.title = has ? 'Change photo' : 'Add a photo';
+            if (has) {
+                const thumb = el('img', '');
+                thumb.src = collection.photo.src;
+                thumb.alt = '';
+                pick.append(thumb);
+            } else {
+                pick.append(el('span', '', '+ Photo'));
+            }
+            const box = el('input', '');
+            box.type = 'file';
+            box.accept = 'image/*';
+            box.hidden = true;
+            pick.addEventListener('click', () => box.click());
+            box.addEventListener('change', async () => {
+                const file = box.files?.[0];
+                if (!file) return;
+                pick.disabled = true;
+                pick.classList.add('is-saving');
+                try {
+                    await groupCollectionActions.photo(collection, await upload(file));
+                } catch (error) {
+                    notify(error?.message || 'That photo did not upload. Please try again.');
+                    pick.disabled = false;
+                    pick.classList.remove('is-saving');
+                }
+            });
+            head.prepend(pick, box);
+        }
         if (collection.headingKey) {
             const rename = iconButton('le-category-rename', 'pencil', `Rename ${collection.title}`);
             rename.addEventListener('click', () => {
