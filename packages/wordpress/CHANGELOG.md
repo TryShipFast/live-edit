@@ -1,5 +1,14 @@
 # ShipFast Live Edit for WordPress
 
+## 0.25.6 (16 Dec 2026)
+
+- A product can be added to a shop with no collection (owner: "Your shop has no collection to add a product to";
+  "even though i don't need a collection"). Once every course on a menu is deleted, as Start with an empty shop does,
+  Add a product said to make a collection first and its button did nothing. Now the product makes the shop's first
+  collection, named after its page, where the design's own one stood, and goes in it; the owner can rename it later.
+- No empty line between the last field of Add a product and what follows when the form has nothing to say there.
+- A page whose collections could not be read is read again the next time, never remembered as having none.
+
 ## 0.25.5 (16 Dec 2026)
 
 - A product added from the home page is never a package (owner: "it still find a way to internal redirect and create

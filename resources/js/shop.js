@@ -1691,15 +1691,19 @@ export const renderShopPanel = ({
         const sayWhere = () => {
             if (loading) {
                 goesIn.textContent = 'Finding the collections on your menu\u2026';
+                goesIn.hidden = false;
                 goesIn.classList.remove('le-hint--warn');
                 form.querySelector('.le-shop-new-go')?.toggleAttribute('disabled', true);
 
                 return;
             }
             const one = groups.find((g) => g.key === group.value);
-            goesIn.textContent = one ? `It goes in \u201c${one.label}\u201d${one.page ? ` on ${one.page}` : ''}.`
+            goesIn.textContent = one?.makesFirst ? `Your shop has no collection yet, so it goes in a new one called \u201c${one.label}\u201d${one.page ? ` on ${one.page}` : ''}. Rename it any time under Collections.`
+                : one ? `It goes in \u201c${one.label}\u201d${one.page ? ` on ${one.page}` : ''}.`
                 : groups.length ? 'Your menu has no collection to add it to. Add one under Collections on your menu page first, then add the product.' : '';
             goesIn.classList.toggle('le-hint--warn', !one && groups.length > 0);
+            // nothing to say: no empty line between the last field and what follows (owner, 16 Dec 2026: "too much between")
+            goesIn.hidden = !goesIn.textContent;
             if (everywhere) form.querySelector('.le-shop-new-go')?.toggleAttribute('disabled', !one);
         };
         form.chooseGroup = (key) => {
@@ -1796,7 +1800,7 @@ export const renderShopPanel = ({
             // leaves this page (owner, 16 Dec 2026: chose "Add without leaving")
             if (addsCardsAnywhere) {
                 try {
-                    await addCard({ name: name.value.trim(), price: price.value.trim(), line: line.value.trim(), group: chosen.key, ...(chosen.where ? { where: chosen.where } : {}) });
+                    await addCard({ name: name.value.trim(), price: price.value.trim(), line: line.value.trim(), group: chosen.key, ...(chosen.where ? { where: chosen.where } : {}), ...(chosen.makesFirst ? { makesFirst: chosen.label } : {}) });
                     done?.(`${name.value.trim()} is added to ${chosen.label}${chosen.where && chosen.page ? ` on ${chosen.page}` : ''}.`, { inPlace: true, shopChanged: true });
                 } catch (error) {
                     notify(error.message);

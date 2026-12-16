@@ -5868,23 +5868,41 @@ const bootLiveEdit = () => {
                 ...Object.values(shop.lists ?? {}).map((one) => one?.shown),
                 ...(shop.products ?? []).filter((one) => one?.inAList && !one.href).map((one) => one.shown),
             ].filter((at) => typeof at === 'string' && at && !samePage(at)))];
+            // a page that could not be read is read again next time, never remembered as having no collection
+            let unread = false;
             groupsElsewhere ??= Promise.all(pages.map(async (at) => {
                 try {
                     const response = await fetch(at, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
-                    if (!response.ok) return [];
+                    if (!response.ok) { unread = true; return []; }
                     const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
                     const page = pageNameOf(doc) || at;
 
-                    return groupsOfCards(doc).filter(own).map((one) => ({ ...one, where: at, page }));
+                    return [...groupsOfCards(doc).filter(own).map((one) => ({ ...one, where: at, page })),
+                        ...(makesTheFirstCollection(doc) ? [{ key: FIRST_COLLECTION, label: page, makesFirst: true, where: at, page }] : [])];
                 } catch {
+                    unread = true;
                     return [];
                 }
             })).then((all) => all.flat());
-            const theirs = await groupsElsewhere;
+            const read = await groupsElsewhere;
+            if (unread) groupsElsewhere = null;
+            const theirs = read.filter((one) => !one.makesFirst);
             const seen = new Set(mine.map((one) => one.key));
+            const every = [...mine, ...theirs.filter((one) => !seen.has(one.key) && seen.add(one.key))];
+            /*
+             * No collection left to add to (every course deleted, as Start with an empty shop does to Ann's Kitchen's
+             * menu): the product makes the first, named after its page, where the design's kept one stands (owner, 16 Dec
+             * 2026: "even though i don't need a collection"; "so a product won't create"). Never a package instead.
+             */
+            if (every.some((one) => !one.full && !one.kinds && !one.mirrors)) return every;
+            const here = makesTheFirstCollection(document) ? { key: FIRST_COLLECTION, label: pageNameOf(document) || 'Products', makesFirst: true, where: null, page: pageNameOf(document) || 'This page' } : null;
+            const first = here ?? read.find((one) => one.makesFirst) ?? null;
 
-            return [...mine, ...theirs.filter((one) => !seen.has(one.key) && seen.add(one.key))];
+            return first ? [...every, first] : every;
         };
+        // a page that keeps the design's course out of sight once every one is deleted (keptCollectionsIn)
+        const FIRST_COLLECTION = 'le:first-collection';
+        const makesTheFirstCollection = (root) => keptCollectionsIn(root).some((one) => one.kind === 'course');
         /*
          * A shop's collections drawn on a page (owner, 15 Dec 2026: "Both we have said this times without numbers.
          * Let's standardize our shops like shopify and co would"; "Every shop will definitely start from scratch"). The
@@ -6019,15 +6037,15 @@ const bootLiveEdit = () => {
             return true;
         };
         /* A new collection: drawn like the last one the owner can add to, with only its name in it (below). */
-        const newAGroupCollection = async (title, { chat = false, place = '' } = {}) => {
+        const newAGroupCollection = async (title, { chat = false, place = '', root = document } = {}) => {
             // where it shows, as the owner chose it ("Show it on"): the last one there is copied
-            const addable = shopCollectionsOnThePage().filter((one) => one.removable);
+            const addable = shopCollectionsOnThePage(root).filter((one) => one.removable);
             const there = place ? addable.filter((one) => one.place.toLowerCase() === String(place).trim().toLowerCase()) : addable;
-            const keptPlaces = keptCollectionsIn().map((one) => one.place.toLowerCase());
+            const keptPlaces = keptCollectionsIn(root).map((one) => one.place.toLowerCase());
             if (place && !there.length && addable.length && !keptPlaces.includes(String(place).trim().toLowerCase())) throw new Error(`New collections show on ${[...new Set(addable.map((one) => one.place))].join(' or ')}.`);
             let from = there.pop();
             // every one deleted: the design's own, kept out of sight where it stood (keptCollectionsIn)
-            const kept = from ? null : keptCollectionsIn().find((one) => !place || one.place.toLowerCase() === String(place).trim().toLowerCase()) ?? null;
+            const kept = from ? null : keptCollectionsIn(root).find((one) => !place || one.place.toLowerCase() === String(place).trim().toLowerCase()) ?? null;
             if (kept) from = { kind: kept.kind, section: kept.item, kept };
             if (!from) throw new Error('This design keeps its collections as they are: rename them and fill them instead.');
             const { copyOfItem } = await import('./content.js');
@@ -6052,7 +6070,7 @@ const bootLiveEdit = () => {
             const theCopy = shopCollectionsOnThePage(Object.assign(document.createElement('div'), { innerHTML: `<main>${copy.outerHTML}</main>` }))[0];
             // only its name: no words, products, settings or look of the one it is drawn from (collections-here.js)
             const said = { [theCopy?.headingKey]: 'its name', [theCopy?.key]: 'no products yet' };
-            for (const [key, value] of freshCollection(copy, { title, headingKey: theCopy?.headingKey ?? '', listKey: theCopy?.key ?? '' })) {
+            for (const [key, value] of freshCollection(copy, { title, headingKey: theCopy?.headingKey ?? '', listKey: theCopy?.key ?? '' }, root)) {
                 await patiently(() => saveSetting(key, value, `Collection “${title}”: ${said[key] ?? (value === '' ? 'its words, to type' : 'how customers choose from it')}`));
             }
             const sections = from.kept ? from.kept.list : from.section.parentElement;
@@ -6064,6 +6082,9 @@ const bootLiveEdit = () => {
             ids.splice(at, 0, id);
             await saveListOrder(sections, ids, `Collection added: “${title}”`);
             if (!chat) backToTheShop(`“${title}” added ✓ Add its products from + Add a product.`);
+
+            // its list, for the product that made it
+            return theCopy?.key ?? null;
         };
         /*
          * A product moved to another collection: made there as the owner's own card, with its name, price, line and its
@@ -6414,13 +6435,22 @@ const bootLiveEdit = () => {
          * reloads that's a bad UX in itself"; chose "Add without leaving"): a collection on another page is read as the
          * editor draws it (drafts over published, as groupsOnEveryPage reads it) and the card is added there.
          */
-        const addACardWhereItGoes = async ({ where = null, ...spec }) => {
+        const addACardWhereItGoes = async ({ where = null, makesFirst = null, ...spec }) => {
             const away = (() => { try { return Boolean(where) && new URL(where, window.location.href).pathname.replace(/\/+$/, '') !== window.location.pathname.replace(/\/+$/, ''); } catch { return false; } })();
-            let root = document;
-            if (away) {
-                const response = await fetch(where, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
+            const readAsTheEditorDrawsIt = async (address) => {
+                const response = await fetch(address, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
                 if (!response.ok) throw new Error('The page that collection is on could not be opened. Reload the page and try again.');
-                root = new DOMParser().parseFromString(await response.text(), 'text/html');
+
+                return new DOMParser().parseFromString(await response.text(), 'text/html');
+            };
+            let root = away ? await readAsTheEditorDrawsIt(where) : document;
+            // the shop's first collection, made for this product, then the page read again with it drawn
+            if (spec.group === FIRST_COLLECTION) {
+                const list = await newAGroupCollection(makesFirst || 'Products', { chat: true, root });
+                if (!list) throw new Error('A collection could not be made for it. Reload the page and try again.');
+                groupsElsewhere = null;
+                root = await readAsTheEditorDrawsIt(away ? where : window.location.href);
+                spec = { ...spec, group: list };
             }
             const made = await addACard({ ...spec, root });
             // its page has one more product now: read again the next time the form asks
