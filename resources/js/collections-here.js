@@ -114,6 +114,14 @@ export const shopOrderOf = (node) => {
 
     return Number.isFinite(n) ? n : 99;
 };
+/*
+ * What a new one is, under its name box (owner, 16 Dec 2026, of "+ New course / Course name": "nothing tells them what it
+ * means"): in the template's words (data-kit-shop-new-hint), or else said from its two words.
+ */
+export const shopNewHintOf = (node) => saidOn(node, 'data-kit-shop-new-hint', 160);
+/** "dishes", "extras": a thing's word for many. */
+export const many = (word) => (/(s|sh|ch|x|z)$/i.test(word) ? `${word}es` : /[^aeiou]y$/i.test(word) ? `${word.slice(0, -1)}ies` : `${word}s`);
+export const whatANewOneIs = ({ group = 'collection', thing = 'product', said = '' } = {}) => said || `A ${group} puts ${many(thing)} together under one name customers see, like a heading in your shop.`;
 /** "a dish", "an extra": the word with its article, for + Add a dish. */
 export const withArticle = (word) => `${/^[aeiou]/i.test(word) && !/^(one|uni|use|eu)/i.test(word) ? 'an' : 'a'} ${word}`;
 

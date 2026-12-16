@@ -44,7 +44,7 @@ import { LEAVE_QUESTION, guardLeaving } from './unsaved.js';
 import { insertionNear, sectionName, sectionUnder, shownSectionLists, shownSections } from './section-inserter.js';
 import { DETAIL_MODE, addressBeside, copiedItemSettings, copiedStyles, copyPageForCard, deletablePage, deletePage, detailAddress, detailFactTargets, keyMap, linksTo, linksWarning, showOnlyTheDetail } from './card-page.js';
 import { renderChoice, choiceKey as choiceKeyOf, choicesOf as choicesOfList, controlsFor, forgetChoicePages, optionsFor as optionsForChoice, pageAddressFor, pagesForChoices } from './choice.js';
-import { collectionItemOf, collectionPlaceOf, firstCollectionNameIn, freshCollection, keptCollectionsIn, offeredOnIn, shopGroupOf, shopHintOf, shopOrderOf, shopSectionOf, shopThingOf } from './collections-here.js';
+import { collectionItemOf, collectionPlaceOf, firstCollectionNameIn, freshCollection, keptCollectionsIn, offeredOnIn, shopGroupOf, shopHintOf, shopNewHintOf, shopOrderOf, shopSectionOf, shopThingOf } from './collections-here.js';
 import { COL, COLUMNS, SKU_TAKEN, choosableCollections, collectionsCell, collectionsOfCell, collectionsSaid, gridRows, keepSizesInStep, keptRead, priceAsWritten, productsPlan, readProduct, readShownProduct, rowCells, sharedSkus, shownColumns, stockOfSize, watchedBy, stillHolds } from './products.js';
 import { SALE_HEADS, SALE_KINDS, STOCK_HEAD, amountOf, dayOf, endSaid, flashSalePlan, priceStyleOf, saleFor, writePrice, keepRowInStep, keptProduct, ownPriceOf, ownPricesAmong, readSale, saleLabel, saleLineOf, saleAsked, saleRow, sizeKey, sizesSummary, stockFor, stockPlan, todayIs, withWrites } from './sale.js';
 import { TYPES as FORM_TYPES, changeForm, definitionOf as formDefinitionOf, seedForm } from './forms.js';
@@ -1826,7 +1826,7 @@ const bootLiveEdit = () => {
                 const own = shopWordsOf(one.item);
 
                 return { place: one.place, ...(own.shopSection ? own : shopWordsOf(one.template)) };
-            }),
+            }).concat(bareShopSections()),
             // still being read from their own page: said, then the tab drawn again with them
             groupCollectionsReading: () => {
                 if (!collectionsAwayToRead().length) return false;
@@ -5847,8 +5847,10 @@ const bootLiveEdit = () => {
                         // a collection of kinds (a kitchen's packages): offered only when chosen, never by itself
                         if (kinds.length) return kinds.map((one) => ({ key: one.key, label: one.title, kinds: true, ...full }));
                         // its kinds not found (no chip left, or not read): never a plain collection, where a product added
-                        // took the first package's kind (owner, 16 Dec 2026: "where the hell is Meal packages added")
-                        return [];
+                        // took the first package's kind (owner, 16 Dec 2026: "where the hell is Meal packages added"); offered
+                        // only when chosen (kinds), by the Shop tab's + Add a package, so an emptied packages page can be
+                        // filled again (owner, 16 Dec 2026: "because there's no entry to create packages")
+                        return [{ key: list.dataset.editList, label: collectionPlaceOf(collection) || 'Packages', kinds: true, kindless: true, ...full }];
                     }
 
                     // a copy of products set up on another page (a kitchen's home page packages, drawn from Packages)
@@ -5942,7 +5944,7 @@ const bootLiveEdit = () => {
          * data-kit-collection-name says its name. Renamed, added and deleted as the others are.
          */
         // the Shop tab's section it is listed under and the template's words for what is in it (collections-here.js)
-        const shopWordsOf = (node) => ({ shopSection: shopSectionOf(node), thing: shopThingOf(node), groupWord: shopGroupOf(node), shopHint: shopHintOf(node), shopOrder: shopOrderOf(node) });
+        const shopWordsOf = (node) => ({ shopSection: shopSectionOf(node), thing: shopThingOf(node), groupWord: shopGroupOf(node), shopHint: shopHintOf(node), shopOrder: shopOrderOf(node), newHint: shopNewHintOf(node) });
         const kindCollectionsIn = (node) => {
             const chips = node.querySelector('[data-kit-collection-chips]');
             const list = productListIn(node);
@@ -6053,6 +6055,31 @@ const bootLiveEdit = () => {
             const first = here.length || keptCollectionsIn().length ? null : away[0] ?? null;
 
             return { collections, kept, root: first?.root ?? document, at: first?.at ?? null };
+        };
+        /*
+         * A section of the Shop tab whose collections are kinds with none left (a kitchen's packages, every package and
+         * kind deleted): still its section, listing what its list holds, with + Add a package (owner, 16 Dec 2026: "no page
+         * controls the shop, the shop controls what shows on the menu and packages"; "because there's no entry to create
+         * packages").
+         */
+        const bareShopSections = () => {
+            const away = collectionsPagesElsewhere().map((at) => collectionsAway.get(at)).filter(Boolean);
+            const pages = [{ root: document, at: null }, ...away.map((page) => ({ root: page.root, at: page.at }))];
+
+            return pages.flatMap(({ root, at }) => [...root.querySelectorAll('main [data-kit-collection="kinds"]')]
+                .filter((node) => shopSectionOf(node) && !kindCollectionsIn(node).length)
+                .map((node) => {
+                    const list = productListIn(node);
+                    if (!list) return null;
+                    const products = [...list.children].filter((child) => child.dataset?.editItem).map((child) => {
+                        const card = child.matches('[data-kit-product]') ? child : child.querySelector('[data-kit-product]');
+
+                        return card ? { id: card.getAttribute('data-kit-product'), name: wordsIn(card.querySelector('[data-kit-name]')), price: wordsIn(card.querySelector('[data-kit-price]')), item: child.dataset.editItem } : null;
+                    }).filter(Boolean);
+
+                    return { ...shopWordsOf(node), place: collectionPlaceOf(node), whole: { key: list.dataset.editList, title: collectionPlaceOf(node) || shopSectionOf(node), products, node, where: at } };
+                })
+                .filter(Boolean));
         };
         // the page a new collection is made on: the one that shows the place chosen for it
         const rootForAPlace = (place = '') => {

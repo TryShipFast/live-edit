@@ -1216,12 +1216,16 @@ fieldset.le-post-status > legend { padding: 0; margin-bottom: 8px; font-weight: 
 .le-shop-category { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--le-line); }
 .le-shop-category:last-child { border-bottom: 0; }
 .le-shop-category.le-category-card { display: block; }
-/* a sectioned Shop tab: one section at a time, chosen from chips (shop.js showOneSectionAtATime) */
-.le-shop-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
-.le-shop-chip { min-height: 40px; padding: 0 16px; border: 1px solid var(--le-line); border-radius: 999px; background: #fff; color: var(--le-ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
-.le-shop-chip:hover { border-color: var(--le-ink); }
-.le-shop-chip.is-on { background: var(--le-ink); border-color: var(--le-ink); color: #fff; }
-.le-shop-chip:focus-visible { outline: 2px solid var(--le-accent, #1b6ef3); outline-offset: 2px; }
+/* a sectioned Shop tab: one section at a time, chosen from a tab bar (shop.js showOneSectionAtATime; owner, 16 Dec 2026,
+   of the chips: "i prefer segments or proper tab"): one row, the chosen one underlined, kept in view while the part scrolls */
+.le-shop-chips { position: sticky; top: 0; z-index: 2; display: flex; gap: 22px; margin: 0 0 18px; background: #fff; box-shadow: 0 -24px 0 #fff; border-bottom: 1px solid var(--le-line); overflow-x: auto; scrollbar-width: none; }
+.le-shop-chips::-webkit-scrollbar { display: none; }
+.le-shop-chip { flex: none; white-space: nowrap; min-height: 46px; padding: 0; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--le-muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.le-shop-chip:hover { color: var(--le-ink); }
+.le-shop-chip.is-on { color: var(--le-ink); border-bottom-color: var(--le-ink); }
+.le-shop-chip:focus-visible { outline: 2px solid var(--le-accent, #1b6ef3); outline-offset: -2px; }
+/* a form's button with Cancel beside it (shop.js cancelBeside) */
+.le-shop-form-actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 /* each product in a section's collection, with its price */
 .le-shop-things { list-style: none; margin: 8px 0 4px; padding: 0; display: grid; gap: 2px; }
 .le-shop-thing { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--le-line); font-size: 14px; }
