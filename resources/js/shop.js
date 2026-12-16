@@ -153,6 +153,30 @@ export const mainShopCollection = (categories) => {
 export const ADD_CARD_OPEN = 'le-shop-add-card-open';
 /** Set when Add a product adds to a collection on another page: { name, price, line, group, where }, added there. */
 export const ADD_CARD_THERE = 'le-shop-add-card-there';
+
+/**
+ * The JSON object that starts at `from` in a script's text (`window.liveEditShop={...};`), or null: its braces counted
+ * outside its strings, so a brace in a product's name does not end it early.
+ */
+export const jsonObjectAt = (text, from) => {
+    if (text[from] !== '{') return null;
+    let depth = 0;
+    let quoted = false;
+    for (let at = from; at < text.length; at += 1) {
+        const char = text[at];
+        if (quoted) {
+            if (char === '\\') at += 1;
+            else if (char === '"') quoted = false;
+            continue;
+        }
+        if (char === '"') quoted = true;
+        else if (char === '{') depth += 1;
+        else if (char === '}' && (depth -= 1) === 0) return text.slice(from, at + 1);
+    }
+
+    return null;
+};
+
 const nairaExample = (naira) => `₦${naira.toLocaleString('en-NG')}`;
 
 /**
@@ -216,7 +240,7 @@ export const renderShopPanel = ({
     container, config, save, done, notify = () => {}, doc = document,
     categories = [], newCategory = null, renameCategory = null, deleteCategory = null, startEmpty = null, deleteListed = null, categoryProducts = null, importProducts = null, undoImport = null,
     catalogue = null, upload = null, taken = [], flashSale = null, ask = null, products = null, knownSkus = async () => [],
-    attachFile = null, productAdded = null, openProduct = null, addCard = null, cardGroups = () => [], cardGroupsEverywhere = null,
+    attachFile = null, productAdded = null, openProduct = null, addCard = null, addsCardsAnywhere = false, cardGroups = () => [], cardGroupsEverywhere = null,
     groupCollections = () => [], groupCollectionActions = null, keptCollections = () => [],
 }) => {
     /*
@@ -500,7 +524,11 @@ export const renderShopPanel = ({
                  * package, as only that page's collections were offered. The form is the same on every page and offers
                  * every collection of the shop, each under the page it is on; one on another page is added there.
                  */
-                const form = addCardForm(cardGroups().map((one) => ({ ...one, where: null })), [], { everywhere: true });
+                // never a list that copies products set up on another page (a kitchen's home page packages, drawn from Packages):
+                // the home page's packages were the first collection offered there, before the other pages were read, and
+                // rice pressed in fast went in as a package (owner, 16 Dec 2026: "it still find a way to internal redirect
+                // and create it as a package")
+                const form = addCardForm(cardGroups().filter((one) => !one.mirrors).map((one) => ({ ...one, where: null })), [], { everywhere: true });
                 form.hidden = true;
                 add.setAttribute('aria-expanded', 'false');
                 const open = () => {
@@ -553,7 +581,8 @@ export const renderShopPanel = ({
             const samePage = (at) => { try { return new URL(at, win.location.href).pathname === win.location.pathname; } catch { return true; } };
             let here = !where || samePage(where) || [...counted.keys()].some(samePage)
                 || Object.values(config?.lists ?? {}).some((one) => one?.shown && samePage(one.shown));
-            const groups = here ? cardGroups() : [];
+            // never a list copying products set up on another page (a kitchen's home page packages): added where they are set up
+            const groups = here ? cardGroups().filter((one) => !one.mirrors) : [];
             const form = groups.length ? addCardForm(groups) : null;
             /*
              * No list here to add to, but another page has one (a kitchen's home page, its menu emptied: the owner saw
@@ -1652,9 +1681,21 @@ export const renderShopPanel = ({
          * kitchen's Meal packages, Promos) is never where a product goes by itself, from any page, whatever the shop
          * holds. Only its own + Add a product puts one there (form.chooseGroup).
          */
-        const plain = (one) => !one.full && !one.kinds;
+        const plain = (one) => !one.full && !one.kinds && !one.mirrors;
         const firstOnTheMenu = () => groups.find((one) => plain(one) && pathOf(one.where ?? win.location.href) === mainPath) ?? groups.find(plain);
+        /*
+         * Until every page's collections are read, nothing is offered and Add waits (owner, 16 Dec 2026): a product
+         * pressed in before then went to the first list on the page, whatever it was.
+         */
+        let loading = everywhere;
         const sayWhere = () => {
+            if (loading) {
+                goesIn.textContent = 'Finding the collections on your menu\u2026';
+                goesIn.classList.remove('le-hint--warn');
+                form.querySelector('.le-shop-new-go')?.toggleAttribute('disabled', true);
+
+                return;
+            }
             const one = groups.find((g) => g.key === group.value);
             goesIn.textContent = one ? `It goes in \u201c${one.label}\u201d${one.page ? ` on ${one.page}` : ''}.`
                 : groups.length ? 'Your menu has no collection to add it to. Add one under Collections on your menu page first, then add the product.' : '';
@@ -1662,7 +1703,8 @@ export const renderShopPanel = ({
             if (everywhere) form.querySelector('.le-shop-new-go')?.toggleAttribute('disabled', !one);
         };
         form.chooseGroup = (key) => {
-            picked = key && groups.some((one) => one.key === key && !one.full) ? key : null;
+            // asked for before the collections are read (a collection's own + Add a product): kept, and checked once they are
+            picked = key && (loading || groups.some((one) => one.key === key && !one.full)) ? key : null;
             group.value = picked ?? firstOnTheMenu()?.key ?? '';
             sayWhere();
         };
@@ -1678,6 +1720,8 @@ export const renderShopPanel = ({
             let every = [];
             try { every = await load(); } catch { every = []; }
             if (!Array.isArray(every) || !every.length) every = groups;
+            every = every.filter((one) => !one.mirrors);
+            loading = false;
             groups.splice(0, groups.length, ...every);
             const chosenBefore = group.value;
             group.replaceChildren();
@@ -1709,6 +1753,7 @@ export const renderShopPanel = ({
         form.append(go);
         form.addEventListener('submit', async (event) => {
             event.preventDefault();
+            if (loading) return notify('One moment: the collections on your menu are still being found.');
             if (!name.value.trim()) return notify('Give the product a name.');
             if (!/\d/.test(price.value)) return notify(`Give it a price, with its figure: ${example(15000)}.`);
             const same = (one) => String(one ?? '').trim().toLowerCase() === name.value.trim().toLowerCase();
@@ -1747,6 +1792,20 @@ export const renderShopPanel = ({
             if (!chosen) return notify('Choose the collection it goes in.');
             go.disabled = true;
             go.textContent = 'Adding…';
+            // added where its collection is, from this page, and the tab drawn again with it: nothing reloads, nothing
+            // leaves this page (owner, 16 Dec 2026: chose "Add without leaving")
+            if (addsCardsAnywhere) {
+                try {
+                    await addCard({ name: name.value.trim(), price: price.value.trim(), line: line.value.trim(), group: chosen.key, ...(chosen.where ? { where: chosen.where } : {}) });
+                    done?.(`${name.value.trim()} is added to ${chosen.label}${chosen.where && chosen.page ? ` on ${chosen.page}` : ''}.`, { inPlace: true, shopChanged: true });
+                } catch (error) {
+                    notify(error.message);
+                    go.disabled = false;
+                    go.textContent = 'Add this product';
+                }
+
+                return;
+            }
             if (chosen.where) {
                 // on another page: added there, where it shows the moment it is made
                 const win = doc.defaultView ?? window;
