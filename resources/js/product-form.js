@@ -120,6 +120,12 @@ export const pricesChangedAtOnce = (prices, combinations, { how, amount = '', ba
     return { prices: out, changed };
 };
 
+/** A product's video as the form keeps it: an uploaded MP4 or WebM's address (the host checks it again). */
+export const isAProductVideo = (src) => String(src).length <= 2048 && /^(https?:\/\/|\/)[^\s<>"']+\.(mp4|webm)(\?[^\s<>"']*)?$/i.test(String(src));
+
+/** The most a product's video can be, in bytes: the host's limit (config `max_product_video_kb`). */
+export const PRODUCT_VIDEO_BYTES = 5 * 1024 * 1024;
+
 /**
  * The record as it will be saved, or the sentence that says what to fix (the host checks it again).
  * `limits` = { photos, options, combinations }.
@@ -135,6 +141,10 @@ export const productToSave = (draft, { join = PRODUCT_FORM_JOIN, limits = { phot
     if (sku && !/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(sku)) return { error: 'An SKU uses letters, numbers and dashes, like CWA-1010.' };
     const photos = (draft.photos ?? []).filter(Boolean);
     if (photos.length > limits.photos) return { error: `A product can have up to ${limits.photos} photos.` };
+    // one video beside its photos, an MP4 or WebM the form uploaded (owner, 16 Dec 2026: "add photos should also
+    // accommodate max of 5mb of video")
+    const video = String(draft.video ?? '').trim();
+    if (video && !isAProductVideo(video)) return { error: 'A product’s video is an MP4 or WebM file, up to 5 MB.' };
     const options = [];
     for (const option of draft.options ?? []) {
         const values = [...new Set((option.values ?? []).map((value) => String(value).trim()).filter(Boolean))];
@@ -171,7 +181,7 @@ export const productToSave = (draft, { join = PRODUCT_FORM_JOIN, limits = { phot
     }
     if (parts.length > 20) return { error: `${name} can be made from up to 20 products.` };
 
-    return { record: { name, price, sku, desc: String(draft.desc ?? '').replace(/\r\n/g, '\n').trim(), photos, options, prices, ...(parts.length ? { parts } : {}) } };
+    return { record: { name, price, sku, desc: String(draft.desc ?? '').replace(/\r\n/g, '\n').trim(), photos, ...(video ? { video } : {}), options, prices, ...(parts.length ? { parts } : {}) } };
 };
 
 /** Where a photo is shown from: an upload as it is, a design's own photo ("assets/images/wax.jpg") from `photoBase`. */
@@ -187,16 +197,22 @@ export const productToSave = (draft, { join = PRODUCT_FORM_JOIN, limits = { phot
  *                or, with photo_as "added", added after its photos, as the form's + Add a photo does
  *   remove_photos  [2, 3]   its photos taken out, by their place (1 is the first), as the form's ×
  *   main_photo   3   that photo moved to first, the one on its cards, as the form's ← does
+ *   video        an uploaded video's address (MP4 or WebM, up to 5 MB): its video, in place of any it had
+ *   remove_video true: its video taken out, as the form's Delete video does
  * Returns { record } or { error } in the form's own words.
  */
 export const productChanged = (record, changes, { join = PRODUCT_FORM_JOIN, limits } = {}) => {
     const draft = {
         name: record.name ?? '', price: record.price ?? '', sku: record.sku ?? '', desc: record.desc ?? '',
         photos: [...(record.photos ?? [])],
+        video: record.video ?? '',
         options: (record.options ?? []).map((option) => ({ name: option.name, hint: option.hint ?? '', values: [...option.values] })),
         prices: JSON.parse(JSON.stringify(record.prices ?? {})),
         parts: (record.parts ?? []).map((part) => ({ ...part })),
     };
+    // its video, as the form's Video part changes it: an uploaded one in its place, or taken out
+    if (typeof changes.video === 'string' && changes.video) draft.video = changes.video;
+    if (changes.remove_video === true) draft.video = '';
     // what it is made of, the whole list after the change ("it holds 2 jollof rice and a chicken")
     if (Array.isArray(changes.parts)) draft.parts = changes.parts.map((part) => ({ product: part.product, quantity: part.quantity }));
     const was = String(draft.price);
@@ -282,7 +298,7 @@ export const moved = (list, from, to) => {
  * remove      = async () => void | null                     deletes the product (the host's way); null where it cannot be
  */
 export const renderProductForm = ({
-    container, product, collections = [], featured = null, save, upload = null, ask = null, done = () => {}, notify = () => {},
+    container, product, collections = [], featured = null, save, upload = null, uploadVideo = null, ask = null, done = () => {}, notify = () => {},
     remove = null, join = PRODUCT_FORM_JOIN, limits = { photos: 12, options: 6, combinations: 300 }, photoBase = '', doc = document,
     more = null, shopProducts = [],
 }) => {
@@ -290,6 +306,7 @@ export const renderProductForm = ({
     const draft = {
         name: start.name ?? '', price: start.price ?? '', sku: start.sku ?? '', desc: start.desc ?? '',
         photos: [...(start.photos ?? [])],
+        video: start.video ?? '',
         options: (start.options ?? []).map((option) => ({ name: option.name, hint: option.hint ?? '', values: [...option.values] })),
         prices: JSON.parse(JSON.stringify(start.prices ?? {})),
         ...(start.parts?.length ? { parts: start.parts.map((part) => ({ ...part })) } : {}),
@@ -553,6 +570,72 @@ export const renderProductForm = ({
     working.setAttribute('role', 'status');
     working.hidden = true;
     photosPart.append(grid, add, full, working, picker);
+
+    /* ---------------- Its video ---------------- */
+    /*
+     * One short video beside its photos (owner, 16 Dec 2026: "add photos should also accommodate max of 5mb of video"),
+     * the way a Shopify product's media takes a video: an MP4 or WebM up to 5 MB, uploaded when chosen, kept when Save
+     * product is pressed. A file over 5 MB is refused here, before it is sent, in the form's own words. A product sold
+     * by its card alone offers it only where its card has a place for a video (data-kit-video).
+     */
+    const videoPart = section('Video', card ? 'It plays when someone opens the dish. One video, up to 5 MB (MP4 or WebM).' : 'It plays on its page, after the photos. One video, up to 5 MB (MP4 or WebM).', 'video');
+    videoPart.hidden = !uploadVideo || Boolean(card && !card.video);
+    const videoShown = el('div', 'le-product-video');
+    const videoPicker = el('input');
+    videoPicker.type = 'file';
+    videoPicker.accept = 'video/mp4,video/webm';
+    videoPicker.hidden = true;
+    const videoAdd = button('le-btn-outline le-wide le-product-video-add', '+ Add a video');
+    const videoWorking = el('p', 'le-hint le-product-uploading', 'Uploading the video…');
+    videoWorking.setAttribute('role', 'status');
+    videoWorking.hidden = true;
+    const drawVideo = () => {
+        videoShown.replaceChildren();
+        if (draft.video) {
+            const clip = el('video');
+            clip.src = draft.video;
+            clip.controls = true;
+            clip.muted = true;
+            clip.playsInline = true;
+            clip.preload = 'metadata';
+            clip.setAttribute('aria-label', `${draft.name || 'Product'}, video`);
+            const tools = el('div', 'le-product-photo-tools');
+            const replace = button('le-chip-btn le-product-video-replace', 'Replace', 'Replace the video');
+            replace.addEventListener('click', () => videoPicker.click());
+            const gone = button('le-chip-btn le-product-video-remove', 'Delete video', 'Delete the video');
+            gone.addEventListener('click', () => { draft.video = ''; drawVideo(); });
+            tools.append(replace, gone);
+            videoShown.append(clip, tools);
+        }
+        videoAdd.hidden = Boolean(draft.video);
+    };
+    videoAdd.addEventListener('click', () => videoPicker.click());
+    videoPicker.addEventListener('change', async () => {
+        const file = videoPicker.files?.[0];
+        videoPicker.value = '';
+        if (!file || !uploadVideo) return;
+        if (!/^video\/(mp4|webm)$/.test(file.type) && !/\.(mp4|webm)$/i.test(file.name)) {
+            notify('Choose an MP4 or WebM video.');
+            return;
+        }
+        if (file.size > PRODUCT_VIDEO_BYTES) {
+            notify(`That video is ${(file.size / 1048576).toFixed(1)} MB. A product’s video can be up to 5 MB.`);
+            return;
+        }
+        videoWorking.hidden = false;
+        videoAdd.disabled = true;
+        try {
+            draft.video = await uploadVideo(file);
+            drawVideo();
+        } catch (error) {
+            notify(error?.message ?? 'That video could not be uploaded. Try again.');
+        } finally {
+            videoWorking.hidden = true;
+            videoAdd.disabled = false;
+        }
+    });
+    drawVideo();
+    videoPart.append(videoShown, videoAdd, videoWorking, videoPicker);
 
     /* ---------------- Its words ---------------- */
     const wordsPart = section('Name and price', null, 'words');
@@ -1140,7 +1223,7 @@ export const renderProductForm = ({
 
     // a card is shown where it is listed: no collection or home page of the shop's lists it
     wherePart.hidden = Boolean(card);
-    form.append(said, photosPart, wordsPart, ...(more?.part ? [more.part] : []), madePart, sizesPart, optionsPart, wherePart, foot);
+    form.append(said, photosPart, videoPart, wordsPart, ...(more?.part ? [more.part] : []), madePart, sizesPart, optionsPart, wherePart, foot);
     container.append(form);
     // A field pressed or reached with Tab is never left under the Save bar, which stays at the bottom of the panel
     // (an owner on a phone, 11 Dec 2026: the Price box sat behind Save product). Again once a phone's keyboard is up.

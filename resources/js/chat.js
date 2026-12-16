@@ -165,7 +165,8 @@ export const productChangeSaid = (change) => {
         ...(c.choices ?? []).map((set) => [set.choice, set.price, set.sku ? `SKU ${set.sku}` : null, set.sell === false ? 'no longer sold' : set.sell === true ? 'sold again' : null].filter(Boolean).join(' ')),
         c.collections ? (c.collections.length ? `in ${list(c.collections)}` : 'in no category') : null,
         c.on_home_page === true ? 'on your home page' : c.on_home_page === false ? 'off your home page' : null,
-        change.attachment ? (c.photo_as === 'added' ? 'your photo added after the others' : 'your photo first') : null,
+        change.attachment ? (change.video ? 'your video on it' : c.photo_as === 'added' ? 'your photo added after the others' : 'your photo first') : null,
+        c.remove_video ? 'its video taken off' : null,
         c.main_photo ? `photo ${c.main_photo} now first, on its cards` : null,
         ...(c.remove_photos?.length ? [`photo ${list(c.remove_photos)} taken out`] : []),
     ].filter(Boolean);
@@ -413,7 +414,9 @@ export function createChat({ shadow, request, showSaved, openPhoto, openPublish,
     const pickAFile = (then, files = false) => {
         const picker = document.createElement('input');
         picker.type = 'file';
-        picker.accept = files && sellsDownloads() ? `image/*,${window.liveEditShop.downloads.accept || '*/*'}` : 'image/*';
+        // a shop's products also take one video each (its form's Video part), so the + takes an MP4 or WebM too
+        const videos = files && window.liveEditShop?.records ? ',video/mp4,video/webm' : '';
+        picker.accept = files && sellsDownloads() ? `image/*${videos},${window.liveEditShop.downloads.accept || '*/*'}` : `image/*${videos}`;
         picker.addEventListener('change', () => { if (picker.files?.[0]) then(picker.files[0]); });
         picker.click();
     };

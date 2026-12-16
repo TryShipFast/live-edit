@@ -624,6 +624,8 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-product-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
 .le-product-form .le-product-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .le-product-form .le-product-part > .le-hint { margin: 0; }
+.le-product-form .le-product-video video { display: block; width: 100%; max-height: 260px; border-radius: 10px; background: #000; margin-bottom: 8px; }
+.le-product-form .le-product-video .le-product-photo-tools { position: static; display: flex; gap: 6px; margin-bottom: 8px; }
 .le-product-form .le-product-photos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .le-product-form .le-product-photo { position: relative; display: grid; gap: 6px; padding: 0; }
 .le-product-form .le-product-photo img { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 10px; border: 1px solid var(--le-line); background: var(--le-soft); }
@@ -1253,6 +1255,12 @@ fieldset.le-post-status > legend { padding: 0; margin-bottom: 8px; font-weight: 
 .le-category-photo:not(.is-empty) { border-style: solid; }
 .le-category-photo:hover, .le-category-photo:focus-visible { border-color: var(--le-accent, #2563eb); }
 .le-category-photo.is-saving { opacity: .5; cursor: progress; }
+.le-category-edit { display: grid; gap: 4px; margin-top: 6px; }
+.le-category-edit-title { margin: 0; }
+.le-category-edit textarea.le-category-about { resize: vertical; min-height: 56px; }
+.le-category-photo-row { display: flex; align-items: center; gap: 10px; }
+.le-category-photo-thumb { width: 56px; height: 56px; object-fit: cover; border-radius: 10px; border: 1px solid var(--le-line, #e4e4e7); }
+.le-category-photo-thumb[hidden] { display: none; }
 .le-category-head .le-category-title { flex: 1 1 auto; min-width: 0; }
 .le-category-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-top: 4px; }
 .le-category-title .le-shop-count { font-size: 13px; }

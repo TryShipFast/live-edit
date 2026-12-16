@@ -802,6 +802,8 @@ const productsOf = (doc) => {
             ...(record.sku ? { sku: cut(record.sku, 60) } : {}),
             description: cut(record.desc ?? '', 300),
             photos: (record.photos ?? []).length,
+            // its one video, as its form's Video part holds it (owner, 16 Dec 2026: "also ability to add a video to the product")
+            ...(record.video ? { video: true } : {}),
             ...(options.length ? { options, choices } : {}),
             collections: collections.filter((category) => category.has.includes(product.id)).map((category) => cut(category.title, 80)),
             ...(builder.featured?.key ? { on_home_page: Boolean(builder.featured.has?.includes(product.id)) } : {}),

@@ -231,6 +231,13 @@ Route::prefix(config('live-edit.api.prefix', 'api/live-edit/v1').'/{site}')
             ThrottleApi::class.':upload',
         ])->post('/media', [MediaController::class, 'store'])->name('live-edit.api.media');
 
+        // A product's video, up to 5 MB (MediaController::video): counted with the uploads.
+        Route::middleware([
+            ThrottleApi::class.':upload',
+            AuthenticateApiToken::class.':write',
+            ThrottleApi::class.':upload',
+        ])->post('/media/video', [MediaController::class, 'video'])->name('live-edit.api.media.video');
+
         Route::middleware([
             ThrottleApi::class.':read',
             AuthenticateApiToken::class.':write',

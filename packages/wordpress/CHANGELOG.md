@@ -1,5 +1,18 @@
 # ShipFast Live Edit for WordPress
 
+## 0.26.9 (16 Dec 2026)
+
+- A category's name, short description and photo are edited in one form (owner: "still no way to upload cover art for
+  category or little description"). The pencil beside a category in the Shop tab opens Edit category with Name,
+  Description and Photo, as a shop's collection is edited everywhere people sell; nothing is saved until Save, and
+  Cancel puts the card back. Description is shown where the design marks a category's line with the new
+  `data-kit-collection-about`; Photo where it marks `data-kit-collection-photo`. A design with neither shows only Name.
+- A product can have one video, up to 5 MB (owner: "also ability to add a video to the product"; earlier, "max of 5mb
+  of video"). The product form has a Video part (+ Add a video, Replace, Delete video) taking an MP4 or WebM; it is
+  uploaded to the site's media (`/live-edit/upload-video`, and `/media/video` on a hosted site, `max_product_video_kb`,
+  5120 by default) and kept in the product's record as `video`. A card design that has no place for a video shows no
+  Video part. Ask AI does the same from a video attached to the message, and takes a video off.
+
 ## 0.26.8 (16 Dec 2026)
 
 - A dish added to a new category, and a new side, show at once under their own name and price (owner: "add a new dish
