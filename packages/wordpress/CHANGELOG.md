@@ -1,5 +1,13 @@
 # ShipFast Live Edit for WordPress
 
+## 0.26.12 (16 Dec 2026)
+
+- Saving no longer stops after 40 changes a minute. Work in the shop drawer saves several things per product, so an
+  owner adding a few products hit the limit and the editor waited up to a minute ("Still copying. Waiting N
+  seconds…") before carrying on (owner: "SAVING AND FETCHING" "TO HELP PERFORMANCE BOOST"). The limit is now 240 a
+  minute and 6,000 an hour per editor, and a host can set both with LIVE_EDIT_API_WRITE_PER_MINUTE and
+  LIVE_EDIT_API_WRITE_PER_HOUR.
+
 ## 0.26.11 (16 Dec 2026)
 
 - A product's Photos and Video are two tabs in one place, Photos first, one shown at a time (owner: "save space / tab").

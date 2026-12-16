@@ -81,7 +81,7 @@ page asks whether the page goes too, and says what else links to it.
 - **The page's SEO title and description are not copied.** The copy is named
   after the card; its description is left for the owner, as a made page's is.
 - **A copy is many saves.** A page with a hundred saved fields is a hundred
-  requests, waited out when the API says "too many" (40 a minute by default),
+  requests, waited out when the API says "too many" (240 a minute by default),
   so a large copy can take a few minutes. A batch save would make it one.
 - **Copies are matched by structure.** Both pages come from the same design
   file, so an element is matched by its position among same-tag siblings, and a
