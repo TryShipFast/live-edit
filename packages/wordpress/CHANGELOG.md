@@ -1,5 +1,15 @@
 # ShipFast Live Edit for WordPress
 
+## 0.26.5 (16 Dec 2026)
+
+- A new category's dishes show at once and none is lost (owner: "when you create a category and add dish / the second
+  one takes the name if thefirst / then why are reloading happening / then it doesn't show up until publidsh"). A new
+  category was drawn with an empty dish list, so its first dish was saved but could not be drawn until Publish, and the
+  second add saved the category with only itself, so it took the first one's place. After the drawer saves, the page now
+  takes every list as Go Live draws it (not only ticked lists), so new dishes show straight away, and an add keeps every
+  dish the last save named even when the page has not drawn it yet (`hosts-lists.js`, new). When Go Live's page cannot
+  be read, the drawer still refreshes in place instead of reloading.
+
 ## 0.26.4 (16 Dec 2026)
 
 - The Shop tab says what things are in plain words (owner: "make sure it's in a layman terms and not AI jargons"). The
