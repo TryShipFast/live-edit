@@ -48,7 +48,7 @@ export const offersGroupsOfExtras = (controls, choice) => Boolean(choice?.many &
  * title)` answering { listKey, value }, `mostGroupsFor(choice)` and `forget()`.
  * Answers { field, isChanged(), check(), save() }: save() answers the values ticked once saved, new groups included.
  */
-export const renderExtrasEditor = ({ choice, controls, ticked, host, doc = document }) => {
+export const renderExtrasEditor = ({ choice, controls, ticked, host, thing = 'dish', doc = document }) => {
     const el = (tag, className, text) => {
         const node = doc.createElement(tag);
         if (className) node.className = className;
@@ -70,7 +70,7 @@ export const renderExtrasEditor = ({ choice, controls, ticked, host, doc = docum
     field.append(el('p', 'le-label', choice.label));
     // the template's own words where it gives them, plain words where it doesn't (owner, 16 Dec 2026: "make sure it's in
     // a layman terms")
-    field.append(el('p', 'le-hint', choice.hint || 'Things customers can add to this dish and pay for, like a side or a drink.'));
+    field.append(el('p', 'le-hint', choice.hint || `Things customers can add to this ${thing} and pay for, like a side or a drink.`));
     const holder = el('div', 'le-extras-groups');
     const newGroup = el('button', 'le-btn-outline le-wide le-extras-new-group', '+ Add a group of extras, like Drinks');
     newGroup.type = 'button';
@@ -103,7 +103,7 @@ export const renderExtrasEditor = ({ choice, controls, ticked, host, doc = docum
             const tick = el('input', 'le-extras-tick');
             tick.type = 'checkbox';
             tick.checked = group.on;
-            const offerSaid = () => `Offer ${group.nameNow.trim() || 'this group'} with this dish`;
+            const offerSaid = () => `Offer ${group.nameNow.trim() || 'this group'} with this ${thing}`;
             const offerWords = el('span', '', offerSaid());
             tick.addEventListener('change', () => { group.on = tick.checked; box.classList.toggle('is-on', group.on); });
             offer.append(tick, offerWords);
@@ -147,7 +147,7 @@ export const renderExtrasEditor = ({ choice, controls, ticked, host, doc = docum
                 box.querySelector('.le-extras-row:last-of-type .le-extras-name')?.focus();
             });
             box.append(rows, add);
-            if (!group.isNew) box.append(el('p', 'le-hint le-extras-shared', `A change here shows on every dish that offers ${group.nameNow.trim() || 'this group'}.`));
+            if (!group.isNew) box.append(el('p', 'le-hint le-extras-shared', `A change here shows wherever ${group.nameNow.trim() || 'this group'} is offered.`));
             holder.append(box);
         });
         if (!groups.length) holder.append(el('p', 'le-hint', 'No extras yet. Add a group, like Sides, then each extra in it with its price.'));

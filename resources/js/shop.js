@@ -2174,8 +2174,10 @@ export const renderShopPanel = ({
             if (addsCardsAnywhere) {
                 try {
                     const filled = packing ? { ...(packPhoto ? { photo: packPhoto } : {}), items: has.value.split('\n').map((one) => one.trim()).filter(Boolean) } : {};
-                    await addCard({ name: name.value.trim(), price: price.value.trim(), line: line.value.trim(), group: chosen.key, ...(chosen.where ? { where: chosen.where } : {}), ...(chosen.makesFirst ? { makesFirst: chosen.label } : {}), ...filled });
-                    done?.(`${name.value.trim()} is added to ${chosen.label}${chosen.where && chosen.page ? ` on ${chosen.page}` : ''}.`, { inPlace: true, shopChanged: true });
+                    const made = await addCard({ name: name.value.trim(), price: price.value.trim(), line: line.value.trim(), group: chosen.key, ...(chosen.where ? { where: chosen.where } : {}), ...(chosen.makesFirst ? { makesFirst: chosen.label } : {}), ...filled });
+                    // its photo and lines not saved on its card: said, with where to add them, never lost without a word
+                    const unsaid = made?.unfilled ? ' Its photo and what’s in it were not saved: press it on the page and add them in its form.' : '';
+                    done?.(`${name.value.trim()} is added to ${chosen.label}${chosen.where && chosen.page ? ` on ${chosen.page}` : ''}.${unsaid}`, { inPlace: true, shopChanged: true });
                 } catch (error) {
                     notify(error.message);
                     go.disabled = false;
