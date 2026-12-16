@@ -54,7 +54,7 @@ export const listsOf = (card) => [...card.querySelectorAll('[data-edit-list]')]
 /** The card's parts with words of their own, outside its lists, in the order the card shows them. */
 export const partsOf = (card, record = {}) => [...card.querySelectorAll(WORDS)]
     .filter((node) => node.closest('[data-edit-item]') === card && !notHere(node, card, record))
-    .map((node) => ({ node, key: keyOf(node), name: partName(node) || 'Words', was: said(node) }));
+    .map((node) => ({ node, key: keyOf(node), name: partName(node) || 'Words', was: said(node), hint: (node.getAttribute('data-edit-hint') ?? '').replace(/\s+/g, ' ').trim() }));
 
 /**
  * Draws the part into the form. `save(key, value, what)` stores one setting; `copyOf(item, id)` is the copy a list
@@ -63,7 +63,7 @@ export const partsOf = (card, record = {}) => [...card.querySelectorAll(WORDS)]
  * the groups themselves, each with its extras and their prices (extras-in-form.js), not as bare ticks.
  * Answers { part, isChanged(), check(), save(), restore() }, or null when the card has nothing more than the form holds.
  */
-export const renderCardParts = ({ card, record = {}, save, copyOf, newId, doc = document, root = doc, focusOn = null, pageOf = () => null, extras = null }) => {
+export const renderCardParts = ({ card, record = {}, save, copyOf, newId, doc = document, root = doc, focusOn = null, pageOf = () => null, extras = null, thing = 'product' }) => {
     const el = (tag, className, text) => {
         const node = doc.createElement(tag);
         if (className) node.className = className;
@@ -92,7 +92,7 @@ export const renderCardParts = ({ card, record = {}, save, copyOf, newId, doc = 
 
     const part = el('section', 'le-product-part le-product-part-card');
     part.append(el('h3', 'le-shop-heading', 'Details'));
-    if (parts.length || lists.length || choices.length || noneYet.length || editors.length) part.append(el('p', 'le-hint', 'What its card says. Save product to keep it.'));
+    if (parts.length || lists.length || choices.length || noneYet.length || editors.length) part.append(el('p', 'le-hint', `What its card says. Save ${thing} to keep it.`));
     const boxes = [];
     let focus = null;
 
@@ -104,6 +104,9 @@ export const renderCardParts = ({ card, record = {}, save, copyOf, newId, doc = 
         box.value = one.was;
         box.dataset.key = one.key;
         wrap.append(box);
+        // every box says what it does (owner, 16 Dec 2026: "everty form field must be explained to let the owner
+        // understand what they do"): in the template's words (data-edit-hint), else where its words show
+        wrap.append(el('span', 'le-hint', one.hint || `Shown on its card as ${one.name}.`));
         part.append(wrap);
         boxes.push({ ...one, box });
         if (focusOn && (focusOn === one.node || one.node.contains(focusOn))) focus = box;
@@ -179,7 +182,7 @@ export const renderCardParts = ({ card, record = {}, save, copyOf, newId, doc = 
     for (const one of editors) {
         settingsBefore[one.choice.attr] = card.getAttribute(one.choice.attr) ?? '';
         settings[one.choice.attr] = chosen(card, one.choice);
-        one.editor = renderExtrasEditor({ choice: one.choice, controls: one.controls, ticked: settings[one.choice.attr], host: extras, doc });
+        one.editor = renderExtrasEditor({ choice: one.choice, controls: one.controls, ticked: settings[one.choice.attr], host: extras, thing: thing === 'product' ? 'dish' : thing, doc });
         settingFields.push(one.editor.field);
     }
     for (const { choice } of noneYet) {

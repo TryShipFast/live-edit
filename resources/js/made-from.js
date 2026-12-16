@@ -11,6 +11,7 @@
  * product line as "2 × Jollof Rice", a typed line as typed. Where no card shows it, the rows are products alone.
  */
 import { amountOf, writePrice } from './sale.js';
+import { many, withArticle } from './collections-here.js';
 
 const MOST_PARTS = 20;
 const plain = (text) => String(text ?? '').replace(/\s+/g, ' ').trim();
@@ -75,7 +76,7 @@ export const sumSaid = (rows, products, price) => {
  * `lines` the card's lines (null where no card shows them: then a line is always a product), `priceNow()` the price
  * the form holds now. Answers { field, isChanged(), check(), partsNow(), linesNow(), redraw() }.
  */
-export const renderMadeFrom = ({ label = 'What’s in it', products = [], parts = [], lines = null, most = null, priceNow = () => '', doc = document }) => {
+export const renderMadeFrom = ({ label = 'What’s in it', products = [], parts = [], lines = null, most = null, priceNow = () => '', thing = 'product', doc = document }) => {
     const el = (tag, className, text) => {
         const node = doc.createElement(tag);
         if (className) node.className = className;
@@ -91,30 +92,36 @@ export const renderMadeFrom = ({ label = 'What’s in it', products = [], parts 
     const typing = Array.isArray(lines);
     const start = typing ? rowsFrom(parts, lines, products) : parts.map((part) => ({ ...part }));
     const rows = start.map((row) => ({ ...row }));
+    /*
+     * Nothing in it yet: one line ready to type in, so the list is seen as a list of lines (owner, 16 Dec 2026, on a new
+     * package's form showing only its two buttons: "where are the lines"; "a package is made of up lines that can be
+     * added to the package"). An empty line is never saved.
+     */
+    if (typing && !rows.length) rows.push({ words: '' });
     const wasLines = typing ? lines.map(plain).filter(Boolean) : [];
     const wasParts = JSON.stringify(parts.map(({ product, quantity }) => ({ product, quantity })));
 
     const field = el('div', 'le-field le-made-from');
     field.append(el('p', 'le-label', label));
     field.append(el('p', 'le-hint', typing
-        ? 'Pick one of your products and how many, or type a line. Its stock is counted from the products you pick.'
-        : 'The products it holds. Its stock is then counted from theirs on your Orders page. Leave it empty if it is sold on its own.'));
+        ? `One thing on each line. Type it, or pick one of your ${many(thing)} with how many: then its stock is counted from theirs.`
+        : `The ${many(thing)} it holds. Its stock is then counted from theirs on your Orders page. Leave it empty if it is sold on its own.`));
     const list = el('div', 'le-product-sizes le-made-from-rows');
     const sum = el('p', 'le-hint le-made-from-sum');
     sum.setAttribute('aria-live', 'polite');
     const adds = el('div', 'le-row le-made-from-adds');
-    const addProduct = button('le-btn-outline le-made-from-add-product', '+ Add a product');
+    const addProduct = button('le-btn-outline le-made-from-add-product', `+ Add ${withArticle(thing)}`);
     const addLine = button('le-btn-outline le-made-from-add-line', '+ Type a line');
     adds.append(addProduct, ...(typing ? [addLine] : []));
 
-    const nameOf = (id) => products.find((one) => one.id === id)?.name ?? 'this product';
+    const nameOf = (id) => products.find((one) => one.id === id)?.name ?? `this ${thing}`;
     const draw = () => {
         list.replaceChildren();
         rows.forEach((row, n) => {
             const line = el('div', 'le-row le-product-size le-made-from-row');
             if (row.product) {
                 const pick = el('select', 'le-input le-made-from-pick');
-                pick.setAttribute('aria-label', `${label}: product ${n + 1}`);
+                pick.setAttribute('aria-label', `${label}: ${thing} ${n + 1}`);
                 for (const one of products) {
                     const option = el('option', null, one.price ? `${one.name} · ${one.price}` : one.name);
                     option.value = one.id;
@@ -153,7 +160,7 @@ export const renderMadeFrom = ({ label = 'What’s in it', products = [], parts 
         const full = Number.isFinite(most) && most > 0 && rows.length >= most;
         addProduct.disabled = full || partsHeld >= MOST_PARTS || !products.length;
         addLine.disabled = full;
-        addProduct.title = !products.length ? 'Your shop has no other products yet.' : full ? `It holds ${most} lines at most.` : '';
+        addProduct.title = !products.length ? `Your shop has no other ${many(thing)} yet.` : full ? `It holds ${most} lines at most.` : '';
         addLine.title = full ? `It holds ${most} lines at most.` : '';
         drawSum();
     };

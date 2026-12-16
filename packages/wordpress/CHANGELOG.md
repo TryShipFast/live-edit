@@ -1,5 +1,20 @@
 # ShipFast Live Edit for WordPress
 
+## 0.26.13 (16 Dec 2026)
+
+- A shop's forms use its own words: in a food shop a dish's form says Dish, a package's Package and an extra's Extra,
+  in the title, the Save and Delete buttons, the hints and the messages, and what a package holds is added with
+  + Add a dish (owner: "package edit should say package edit"; "not product"; "same as extras"; "dish is the language
+  here not product"). The word is the one the Shop tab already reads (`data-kit-shop-thing`); a shop that gives none
+  keeps Product. The back link goes to the Shop tab there.
+- Every box in a dish's or package's form has a line under it saying what it does: Name, Price, and each part of its
+  card, from the template's `data-edit-hint` (new) or else where its words show (owner: "everty form field must be
+  explained to let the owner understand what they do").
+- A package's "What's in it" starts with one line ready to type in, so it is seen as a list of lines (owner: "where are
+  the lines"; "a package is made of up lines that can be added to the package"). An empty line is never saved.
+- A package added from the Shop tab with what is in it: where its card was not drawn yet, it is read again once, and if
+  its photo and lines still could not be saved the message says so and where to add them, instead of losing them.
+- The extras in a package's form say "with this package", and a group's shared note says "wherever Sides is offered".
 ## 0.26.12 (16 Dec 2026)
 
 - Saving no longer stops after 40 changes a minute. Work in the shop drawer saves several things per product, so an

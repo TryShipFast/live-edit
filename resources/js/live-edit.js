@@ -6676,8 +6676,23 @@ const bootLiveEdit = () => {
             groupsElsewhere = null;
             if (made?.list && made?.id && (photo || items.length)) {
                 // the card as it is drawn now: on this page, in place; on another, that page as the host serves it now
-                const drawnRoot = away ? await readAsTheEditorDrawsIt(where) : (await refreshInPlace(), document);
-                await fillTheNewCard(drawnRoot, made, { photo, items, name: card.name ?? '' }).catch((error) => console.warn('[live-edit] the new card was added; its photo or lines were not:', error.message));
+                /*
+                 * Read again once where the card was not drawn yet, and said where it still is not, never lost without a
+                 * word (owner, 16 Dec 2026, on a new package: "where are the lines"; "a package is made of up lines").
+                 */
+                const drawn = async () => (away ? readAsTheEditorDrawsIt(where) : (await refreshInPlace(), document));
+                const fill = async () => fillTheNewCard(await drawn(), made, { photo, items, name: card.name ?? '' });
+                let filled = false;
+                try {
+                    filled = await fill();
+                    if (!filled) {
+                        await new Promise((resolve) => { setTimeout(resolve, 700); });
+                        filled = await fill();
+                    }
+                } catch (error) {
+                    console.warn('[live-edit] the new card was added; its photo or lines were not:', error.message);
+                }
+                if (!filled) made.unfilled = true;
             }
 
             return made;
@@ -10106,7 +10121,7 @@ const bootLiveEdit = () => {
             if (pressed) lastOpened = pressed;
             drawerTitle.textContent = 'Product';
             drawerDelete.classList.add('le-hidden');
-            const reading = el('p', 'le-hint', 'Loading the product…');
+            const reading = el('p', 'le-hint', 'Loading…');
             reading.setAttribute('role', 'status');
             drawerFields.scrollTop = 0;
             drawerFields.replaceChildren(reading);
@@ -10149,11 +10164,7 @@ const bootLiveEdit = () => {
 
                 return;
             }
-            const back = el('button', 'le-link-btn le-product-back', '← Your products');
-            back.type = 'button';
-            back.addEventListener('click', () => void openProductsList());
             const holder = el('div', 'le-product-holder');
-            drawerFields.replaceChildren(back, holder);
             const builder = window.liveEditPages;
             const saved = [];
             /*
@@ -10197,6 +10208,35 @@ const bootLiveEdit = () => {
             const cardHere = here ?? away?.card ?? null;
             const { copyOfItem } = cardHere ? await import('./content.js') : {};
             if (current !== opened) return;
+            /*
+             * The shop's own words (data-kit-shop-thing): a kitchen's form says Dish, Package or Extra, not Product, in its
+             * title, its fields and its buttons (owner, 16 Dec 2026: "package edit should say package edit"; "not product";
+             * "same as extras"; "dish is the language here not product"; "product can be good for others but it's not a food
+             * language"). What a package is made of is said in the word of the shop's first section (a kitchen's dishes).
+             */
+            const thing = cardHere ? shopThingOf(cardHere) : 'product';
+            const partThing = (() => {
+                if (thing === 'product') return 'product';
+                try {
+                    const said = [...collectionsForTheShop().collections].filter((one) => one.thing && one.shopSection).sort((a, b) => (a.shopOrder ?? 99) - (b.shopOrder ?? 99));
+
+                    return said[0]?.thing || thing;
+                } catch {
+                    return thing;
+                }
+            })();
+            drawerTitle.textContent = thing.charAt(0).toUpperCase() + thing.slice(1);
+            // back to where it was opened from: the Shop tab in a shop that has its own words, else Your products
+            const backToShop = thing !== 'product' && drawerTabs.Shop;
+            const back = el('button', 'le-link-btn le-product-back', backToShop ? '← Back to your shop' : '← Your products');
+            back.type = 'button';
+            back.addEventListener('click', () => {
+                if (!backToShop) { void openProductsList(); return; }
+                current = null;
+                showTab('Shop');
+                openDrawer();
+            });
+            drawerFields.replaceChildren(back, holder);
             const more = cardHere ? renderCardParts({
                 card: cardHere,
                 root: away?.root ?? document,
@@ -10215,12 +10255,15 @@ const bootLiveEdit = () => {
                 },
                 // its groups of extras, each with its extras and prices, set up here (extrasHost)
                 extras: window.liveEditPages ? extrasHost({ root: away?.root ?? document, awayAt: away ? listed.shown : null }) : null,
+                thing,
             }) : null;
             if (more) current.restore = () => more.restore();
             renderProductForm({
                 container: holder,
                 product,
                 more,
+                thing,
+                partThing,
                 // the shop's products, for what a package or bundle is made from (Made from)
                 shopProducts: (window.liveEditShop?.recordsRead?.products ?? []).map((one) => ({ id: String(one.id), name: one.record?.name ?? '', price: one.record?.price ?? '' })),
                 collections: choosableCollections(builder?.categories ?? []).map((one) => ({ id: one.id, title: one.title, productsKey: one.productsKey, has: one.has })),

@@ -58,7 +58,7 @@ describe('a dish’s extras are set up in its form', () => {
         expect(groups[1].querySelectorAll('.le-extras-row').length).toBeGreaterThan(0);
         expect(groups.map((one) => one.querySelector('.le-extras-offer').textContent)).toEqual(['Offer Sides with this dish', 'Offer Proteins with this dish']);
         expect(form.part.querySelector('.le-extras > .le-hint').textContent).toBe('Things customers can add to this dish and pay for, like a side or a drink.');
-        expect(groups[0].querySelector('.le-extras-shared').textContent).toBe('A change here shows on every dish that offers Sides.');
+        expect(groups[0].querySelector('.le-extras-shared').textContent).toBe('A change here shows wherever Sides is offered.');
         expect(form.part.querySelector('.le-extras-new-group').textContent).toBe('+ Add a group of extras, like Drinks');
         expect(form.part.querySelector('.le-card-setting-boxes')).toBeNull();
         expect(form.isChanged()).toBe(false);

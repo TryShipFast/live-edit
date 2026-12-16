@@ -130,10 +130,10 @@ export const PRODUCT_VIDEO_BYTES = 5 * 1024 * 1024;
  * The record as it will be saved, or the sentence that says what to fix (the host checks it again).
  * `limits` = { photos, options, combinations }.
  */
-export const productToSave = (draft, { join = PRODUCT_FORM_JOIN, limits = { photos: 12, options: 6, combinations: 300 } } = {}) => {
+export const productToSave = (draft, { join = PRODUCT_FORM_JOIN, limits = { photos: 12, options: 6, combinations: 300 }, thing = 'product' } = {}) => {
     const name = String(draft.name ?? '').replace(/\s+/g, ' ').trim();
-    if (!name) return { error: 'Give the product a name.' };
-    if (name.length > 120) return { error: 'A product’s name can be up to 120 letters.' };
+    if (!name) return { error: `Give the ${thing} a name.` };
+    if (name.length > 120) return { error: `A ${thing}’s name can be up to 120 letters.` };
     const price = String(draft.price ?? '').trim();
     if (!readsAsAPrice(price)) return { error: `Give ${name} a price, like ₦4,000.` };
     if (!isOnePrice(price)) return { error: `Give ${name} one price, like ₦4,000, not a range.` };
@@ -300,8 +300,14 @@ export const moved = (list, from, to) => {
 export const renderProductForm = ({
     container, product, collections = [], featured = null, save, upload = null, uploadVideo = null, ask = null, done = () => {}, notify = () => {},
     remove = null, join = PRODUCT_FORM_JOIN, limits = { photos: 12, options: 6, combinations: 300 }, photoBase = '', doc = document,
-    more = null, shopProducts = [],
+    more = null, shopProducts = [], thing = 'product', partThing = 'product',
 }) => {
+    /*
+     * The shop's own word for what this is, as its Shop tab says it (data-kit-shop-thing: a kitchen's "dish", "package",
+     * "extra"; owner, 16 Dec 2026, on a package's form: "package edit should say package edit"; "not product"; "same as
+     * extras"; "dish is the language here not product"; "product can be good for others but it's not a food language").
+     */
+    const Thing = thing.charAt(0).toUpperCase() + thing.slice(1);
     const start = product.record ?? {};
     const draft = {
         name: start.name ?? '', price: start.price ?? '', sku: start.sku ?? '', desc: start.desc ?? '',
@@ -517,7 +523,7 @@ export const renderProductForm = ({
             const li = el('li', 'le-product-photo');
             const img = el('img');
             img.src = photoShown(src, photoBase);
-            img.alt = n === 0 ? `${draft.name || 'Product'}, first photo` : `${draft.name || 'Product'}, photo ${n + 1}`;
+            img.alt = n === 0 ? `${draft.name || Thing}, first photo` : `${draft.name || Thing}, photo ${n + 1}`;
             li.append(img);
             if (n === 0) li.append(el('span', 'le-product-photo-first', 'On cards'));
             const tools = el('div', 'le-product-photo-tools');
@@ -567,7 +573,7 @@ export const renderProductForm = ({
     };
     const add = button('le-btn-outline le-wide le-product-photo-add', '+ Add a photo');
     add.addEventListener('click', () => choose((url) => { draft.photos.push(url); drawPhotos(); }));
-    const full = el('p', 'le-hint', `That is the most photos a product can have (${limits.photos}). Delete one to add another.`);
+    const full = el('p', 'le-hint', `That is the most photos a ${thing} can have (${limits.photos}). Delete one to add another.`);
     const working = el('p', 'le-hint le-product-uploading', 'Uploading the photo…');
     working.setAttribute('role', 'status');
     working.hidden = true;
@@ -580,7 +586,7 @@ export const renderProductForm = ({
      * product is pressed. A file over 5 MB is refused here, before it is sent, in the form's own words. A product sold
      * by its card alone offers it only where its card has a place for a video (data-kit-video).
      */
-    const videoPart = section('Video', card ? 'It plays when someone opens the dish. One video, up to 5 MB (MP4 or WebM).' : 'It plays on its page, after the photos. One video, up to 5 MB (MP4 or WebM).', 'video');
+    const videoPart = section('Video', card ? `It plays when someone opens the ${thing}. One video, up to 5 MB (MP4 or WebM).` : 'It plays on its page, after the photos. One video, up to 5 MB (MP4 or WebM).', 'video');
     videoPart.hidden = !uploadVideo || Boolean(card && !card.video);
     const videoShown = el('div', 'le-product-video');
     const videoPicker = el('input');
@@ -600,7 +606,7 @@ export const renderProductForm = ({
             clip.muted = true;
             clip.playsInline = true;
             clip.preload = 'metadata';
-            clip.setAttribute('aria-label', `${draft.name || 'Product'}, video`);
+            clip.setAttribute('aria-label', `${draft.name || Thing}, video`);
             const tools = el('div', 'le-product-photo-tools');
             const replace = button('le-chip-btn le-product-video-replace', 'Replace', 'Replace the video');
             replace.addEventListener('click', () => videoPicker.click());
@@ -621,7 +627,7 @@ export const renderProductForm = ({
             return;
         }
         if (file.size > PRODUCT_VIDEO_BYTES) {
-            notify(`That video is ${(file.size / 1048576).toFixed(1)} MB. A product’s video can be up to 5 MB.`);
+            notify(`That video is ${(file.size / 1048576).toFixed(1)} MB. A ${thing}’s video can be up to 5 MB.`);
             return;
         }
         videoWorking.hidden = false;
@@ -698,9 +704,9 @@ export const renderProductForm = ({
     });
     priceBox.box.title = 'The price on its cards and its page, for example 15,000. The currency is added for you.';
     const wordsPrice = el('div');
-    const wordsPriceField = field('Price', priceBox.wrap);
+    const wordsPriceField = field('Price', priceBox.wrap, `What a customer pays for one ${thing}.`);
     wordsPart.append(
-        field('Name', text(draft.name, (value) => { draft.name = value; }, { placeholder: 'The name shoppers see' })),
+        field('Name', text(draft.name, (value) => { draft.name = value; }, { placeholder: 'The name shoppers see' }), `What customers call this ${thing}, on its card and at checkout.`),
         wordsPrice,
         ...(!card || card.sku ? [field('SKU (optional)', text(draft.sku, (value) => { draft.sku = value; }, { placeholder: 'CWA-1010' }), 'Your own code for it, on orders. Letters, numbers and dashes.')] : []),
         // bold, italic, lists and links, as a shop's description box has them (rich-desc.js)
@@ -872,7 +878,7 @@ export const renderProductForm = ({
     const drawBulk = (options, combinations) => {
         const box = el('div', 'le-product-bulk');
         box.append(el('h4', 'le-label', 'Change many prices at once'));
-        box.append(el('p', 'le-hint', 'Pick which choices, then how. Every price they are part of changes; Save product keeps it.'));
+        box.append(el('p', 'le-hint', `Pick which choices, then how. Every price they are part of changes; Save ${thing} keeps it.`));
         const which = el('select', 'le-input le-product-bulk-which');
         which.setAttribute('aria-label', 'Which prices');
         which.title = 'Which prices to change: every one, or every one with a choice. For example, Every Dark brown changes all the Dark brown ones.';
@@ -921,7 +927,7 @@ export const renderProductForm = ({
             draft.prices = answer.prices;
             const whom = which.value === '' ? 'every combination' : `every ${value}`;
             bulkSaid = answer.changed
-                ? `${answer.changed} ${answer.changed === 1 ? 'price' : 'prices'} changed (${whom}). Save product to keep ${answer.changed === 1 ? 'it' : 'them'}.`
+                ? `${answer.changed} ${answer.changed === 1 ? 'price' : 'prices'} changed (${whom}). Save ${thing} to keep ${answer.changed === 1 ? 'it' : 'them'}.`
                 : `Nothing to change: ${whom} already ${how.value === 'off' ? 'is not sold' : how.value === 'on' ? 'is sold' : 'has that price'}.`;
             drawPrices();
             optionsPart.querySelector('.le-product-bulk-go')?.focus();
@@ -1025,7 +1031,7 @@ export const renderProductForm = ({
                         if (!price) { box.note.hidden = false; box.note.classList.add('le-hint--warn'); box.note.textContent = 'Type the price first, like 150,000.'; box.box.focus(); return; }
                         const before = Object.fromEntries(mine.map((combination) => [combination, draft.prices[combination] ? { ...draft.prices[combination] } : null]));
                         for (const combination of mine) draft.prices[combination] = { ...(draft.prices[combination] ?? { sku: '' }), price };
-                        lastSet = { group, before, said: `${mine.length} prices set to ${price}. Save product to keep them.` };
+                        lastSet = { group, before, said: `${mine.length} prices set to ${price}. Save ${thing} to keep them.` };
                         drawPrices();
                         [...optionsList.querySelectorAll('.le-product-value-undo')].find((one) => one.dataset.group === group)?.focus();
                     });
@@ -1184,7 +1190,7 @@ export const renderProductForm = ({
 
     /* ---------------- Save, delete ---------------- */
     const foot = el('div', 'le-row le-product-foot');
-    const saveButton = button('le-btn le-product-save', 'Save product');
+    const saveButton = button('le-btn le-product-save', `Save ${thing}`);
     const saveNow = async () => {
         // every size named and priced: a size with no price would sell at another's
         const unpriced = sizesPart.hidden ? null : sizes.find((size) => size.name.trim() && !readsAsAPrice(size.price.trim()));
@@ -1194,7 +1200,7 @@ export const renderProductForm = ({
             // the card's own parts (an extra with no price), said before anything is saved
             : more?.check?.() ? { error: more.check() }
             : madeFrom?.check() ? { error: madeFrom.check() }
-            : productToSave(madeFrom ? { ...draft, parts: madeFrom.partsNow() } : draft, { join, limits });
+            : productToSave(madeFrom ? { ...draft, parts: madeFrom.partsNow() } : draft, { join, limits, thing });
         if (answer.error) {
             said.textContent = answer.error;
             said.hidden = false;
@@ -1235,11 +1241,11 @@ export const renderProductForm = ({
     saveButton.addEventListener('click', () => { void saveNow(); });
     foot.append(saveButton);
     if (remove) {
-        const gone = button('le-btn-danger le-product-delete', 'Delete product');
+        const gone = button('le-btn-danger le-product-delete', `Delete ${thing}`);
         gone.addEventListener('click', async () => {
-            const name = draft.name || start.name || 'this product';
+            const name = draft.name || start.name || `this ${thing}`;
             const yes = ask
-                ? await ask({ title: `Delete ${name}?`, subtitle: card ? 'Its card leaves your website. Undo brings it back.' : 'It leaves your shop: its page, its cards and every category. Undo brings it back.', yes: 'Delete product', no: 'Keep it', danger: true })
+                ? await ask({ title: `Delete ${name}?`, subtitle: card ? 'Its card leaves your website. Undo brings it back.' : 'It leaves your shop: its page, its cards and every category. Undo brings it back.', yes: `Delete ${thing}`, no: 'Keep it', danger: true })
                 : (doc.defaultView ?? window).confirm(`Delete ${name}? It leaves your shop: its page, its cards and every category.`);
             if (!yes) return;
             try {
@@ -1263,6 +1269,7 @@ export const renderProductForm = ({
         products: others,
         parts: draft.parts ?? [],
         lines: onCard ? onCard.lines : null,
+        thing: partThing,
         most: onCard?.most ?? null,
         priceNow: () => draft.price ?? '',
         doc,
