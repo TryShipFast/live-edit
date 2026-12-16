@@ -633,9 +633,15 @@ return [
                 'burst' => ['max' => 120, 'seconds' => 60],
                 'sustained' => ['max' => 3000, 'seconds' => 3600],
             ],
+            // One change in the shop drawer is several saves (a product's
+            // name, price, photos, sizes and the cards that show it), so 40 a
+            // minute stopped an owner after two or three products and the
+            // editor then waited up to a minute ("Still copying") before
+            // carrying on. A save costs a few milliseconds, and the count is
+            // per editor, so one site's burst never slows another's.
             'write' => [
-                'burst' => ['max' => 40, 'seconds' => 60],
-                'sustained' => ['max' => 600, 'seconds' => 3600],
+                'burst' => ['max' => (int) env('LIVE_EDIT_API_WRITE_PER_MINUTE', 240), 'seconds' => 60],
+                'sustained' => ['max' => (int) env('LIVE_EDIT_API_WRITE_PER_HOUR', 6000), 'seconds' => 3600],
             ],
             // Minting a session is a server-to-server act that should happen
             // once per editor, not once per keystroke.
