@@ -44,7 +44,7 @@ import { LEAVE_QUESTION, guardLeaving } from './unsaved.js';
 import { insertionNear, sectionName, sectionUnder, shownSectionLists, shownSections } from './section-inserter.js';
 import { DETAIL_MODE, addressBeside, copiedItemSettings, copiedStyles, copyPageForCard, deletablePage, deletePage, detailAddress, detailFactTargets, keyMap, linksTo, linksWarning, showOnlyTheDetail } from './card-page.js';
 import { renderChoice, choiceKey as choiceKeyOf, choicesOf as choicesOfList, controlsFor, forgetChoicePages, optionsFor as optionsForChoice, pageAddressFor, pagesForChoices } from './choice.js';
-import { collectionItemOf, collectionPlaceOf, firstCollectionNameIn, freshCollection, keptCollectionsIn } from './collections-here.js';
+import { collectionItemOf, collectionPlaceOf, firstCollectionNameIn, freshCollection, keptCollectionsIn, offeredOnIn, shopGroupOf, shopHintOf, shopOrderOf, shopSectionOf, shopThingOf } from './collections-here.js';
 import { COL, COLUMNS, SKU_TAKEN, choosableCollections, collectionsCell, collectionsOfCell, collectionsSaid, gridRows, keepSizesInStep, keptRead, priceAsWritten, productsPlan, readProduct, readShownProduct, rowCells, sharedSkus, shownColumns, stockOfSize, watchedBy, stillHolds } from './products.js';
 import { SALE_HEADS, SALE_KINDS, STOCK_HEAD, amountOf, dayOf, endSaid, flashSalePlan, priceStyleOf, saleFor, writePrice, keepRowInStep, keptProduct, ownPriceOf, ownPricesAmong, readSale, saleLabel, saleLineOf, saleAsked, saleRow, sizeKey, sizesSummary, stockFor, stockPlan, todayIs, withWrites } from './sale.js';
 import { TYPES as FORM_TYPES, changeForm, definitionOf as formDefinitionOf, seedForm } from './forms.js';
@@ -1820,10 +1820,11 @@ const bootLiveEdit = () => {
             groupCollections: () => collectionsForTheShop().collections,
             // the places a page makes collections in once every one there is deleted (keptCollectionsIn)
             keptCollections: () => collectionsForTheShop().kept.map((one) => one.place),
+            // the same, with the Shop tab's section each is listed under (data-kit-shop-section), so an empty one still shows
+            keptSections: () => collectionsForTheShop().kept.map((one) => ({ place: one.place, ...shopWordsOf(one.template) })),
             // still being read from their own page: said, then the tab drawn again with them
             groupCollectionsReading: () => {
-                const at = collectionsPageElsewhere();
-                if (!at || collectionsAway?.at === at || collectionsAwayUnread === at) return false;
+                if (!collectionsAwayToRead().length) return false;
                 void readCollectionsAway().then((away) => { if (drawerTabs.Shop?.classList.contains('is-on')) renderShop(); return away; });
 
                 return true;
@@ -1831,7 +1832,7 @@ const bootLiveEdit = () => {
             groupCollectionActions: {
                 rename: (collection, title) => renameAGroupCollection(collection, title),
                 remove: (collection) => deleteAGroupCollection(collection).catch((error) => notify(error.message)),
-                create: (title, place = '') => newAGroupCollection(title, { place, root: collectionsForTheShop().root }),
+                create: (title, place = '') => newAGroupCollection(title, { place, root: rootForAPlace(place) }),
             },
             importProducts: window.liveEditPages?.catalogue ? openImport : null,
             undoImport: window.liveEditPages?.catalogue && (() => { try { return sessionStorage.getItem(UNDO_KEY); } catch { return null; } })() ? undoImport : null,
@@ -5935,6 +5936,8 @@ const bootLiveEdit = () => {
          * every product, data-kit-all, is not one) is a collection, and its products are the cards whose
          * data-kit-collection-name says its name. Renamed, added and deleted as the others are.
          */
+        // the Shop tab's section it is listed under and the template's words for what is in it (collections-here.js)
+        const shopWordsOf = (node) => ({ shopSection: shopSectionOf(node), thing: shopThingOf(node), groupWord: shopGroupOf(node), shopHint: shopHintOf(node), shopOrder: shopOrderOf(node) });
         const kindCollectionsIn = (node) => {
             const chips = node.querySelector('[data-kit-collection-chips]');
             const list = productListIn(node);
@@ -5948,11 +5951,11 @@ const bootLiveEdit = () => {
                     const card = child.matches('[data-kit-product]') ? child : child.querySelector('[data-kit-product]');
                     const says = wordsIn(child.querySelector('[data-kit-collection-name]'));
 
-                    return card && says.toLowerCase() === title.toLowerCase() ? { id: card.getAttribute('data-kit-product'), name: wordsIn(card.querySelector('[data-kit-name]')), item: child.dataset.editItem } : null;
+                    return card && says.toLowerCase() === title.toLowerCase() ? { id: card.getAttribute('data-kit-product'), name: wordsIn(card.querySelector('[data-kit-name]')), price: wordsIn(card.querySelector('[data-kit-price]')), item: child.dataset.editItem } : null;
                 }).filter(Boolean);
 
                 return { node, list, chips, chip, section: null, heading: words, products, kind: 'kind', key: `${list.dataset.editList}#${chip.dataset.editItem}`,
-                    title, headingKey: keyIn(words), removable: true, place: collectionPlaceOf(node) };
+                    title, headingKey: keyIn(words), removable: true, place: collectionPlaceOf(node), ...shopWordsOf(node) };
             });
         };
         const shopCollectionsOnThePage = (root = document) => [...root.querySelectorAll('main [data-kit-collection]')].flatMap((node) => {
@@ -5965,7 +5968,7 @@ const bootLiveEdit = () => {
             const products = list ? [...list.children].filter((child) => child.dataset?.editItem).map((child) => {
                 const card = child.matches('[data-kit-product]') ? child : child.querySelector('[data-kit-product]');
 
-                return card ? { id: card.getAttribute('data-kit-product'), name: (card.querySelector('[data-kit-name]')?.textContent ?? '').replace(/\s+/g, ' ').trim(), item: child.dataset.editItem } : null;
+                return card ? { id: card.getAttribute('data-kit-product'), name: wordsIn(card.querySelector('[data-kit-name]')), price: wordsIn(card.querySelector('[data-kit-price]')), item: child.dataset.editItem } : null;
             }).filter(Boolean) : [];
 
             return {
@@ -5976,6 +5979,7 @@ const bootLiveEdit = () => {
                 headingKey: keyIn(words),
                 removable: Boolean(section),
                 place: collectionPlaceOf(node),
+                ...shopWordsOf(node),
             };
         }).filter((one) => one?.list);
         /*
@@ -5984,47 +5988,88 @@ const bootLiveEdit = () => {
          * "the shop should allow the owner to setup their shop"). Listed, renamed, deleted and made from here, as on
          * their own page. Only a page the host says draws collections (TheShopTheyRun `collectionsOn`).
          */
-        let collectionsAway = null;
-        let collectionsAwayAsked = null;
-        // a page that could not be read: the tab offers the way to it instead of asking again and again
-        let collectionsAwayUnread = null;
-        const collectionsPageElsewhere = () => {
-            if (shopCollectionsOnThePage().length || keptCollectionsIn().length) return null;
-            const same = (at) => { try { return new URL(at, window.location.href).pathname.replace(/\/+$/, '') === window.location.pathname.replace(/\/+$/, ''); } catch { return true; } };
+        let collectionsAway = new Map();
+        let collectionsAwayAsked = new Map();
+        // pages that could not be read: the tab offers the way to them instead of asking again and again
+        let collectionsAwayUnread = new Set();
+        const sameAsThisPage = (at) => { try { return new URL(at, window.location.href).pathname.replace(/\/+$/, '') === window.location.pathname.replace(/\/+$/, ''); } catch { return true; } };
+        /*
+         * Every other page that draws the shop's collections (owner, 16 Dec 2026, choosing a Shop tab of Menu, Packages,
+         * Extras and Promos: "this is more prefeerable"): a kitchen's menu draws its courses and extras, its packages page
+         * its packages, and the tab lists them all from any page.
+         */
+        const collectionsPagesElsewhere = () => {
             const on = window.liveEditShop?.collectionsOn;
 
-            return (Array.isArray(on) ? on : []).find((at) => typeof at === 'string' && at && !same(at)) ?? null;
+            return [...new Set((Array.isArray(on) ? on : []).filter((at) => typeof at === 'string' && at && !sameAsThisPage(at)))];
         };
-        // read again (after a change made from here), then the Shop tab drawn with them; null where there is none
-        const readCollectionsAway = (fresh = false) => {
-            const at = collectionsPageElsewhere();
-            if (!at) { collectionsAway = null; return Promise.resolve(null); }
-            if (!fresh && collectionsAway?.at === at) return Promise.resolve(collectionsAway);
-            if (fresh) { collectionsAwayAsked = null; collectionsAwayUnread = null; }
-            collectionsAwayAsked ??= fetch(at, { credentials: 'same-origin', headers: { Accept: 'text/html' } })
-                .then(async (response) => {
-                    if (!response.ok) throw new Error('unread');
-                    collectionsAway = { at, root: new DOMParser().parseFromString(await response.text(), 'text/html') };
+        // the first of them, where this page draws none (the way to them when they cannot be read)
+        const collectionsPageElsewhere = () => (shopCollectionsOnThePage().length || keptCollectionsIn().length ? null : collectionsPagesElsewhere()[0] ?? null);
+        const readOneCollectionsPage = (at) => {
+            if (!collectionsAwayAsked.has(at)) {
+                collectionsAwayAsked.set(at, fetch(at, { credentials: 'same-origin', headers: { Accept: 'text/html' } })
+                    .then(async (response) => {
+                        if (!response.ok) throw new Error('unread');
+                        const away = { at, root: new DOMParser().parseFromString(await response.text(), 'text/html') };
+                        collectionsAway.set(at, away);
 
-                    return collectionsAway;
-                })
-                .catch(() => { collectionsAway = null; collectionsAwayUnread = at; return null; })
-                .finally(() => { collectionsAwayAsked = null; });
+                        return away;
+                    })
+                    .catch(() => { collectionsAway.delete(at); collectionsAwayUnread.add(at); return null; })
+                    .finally(() => { collectionsAwayAsked.delete(at); }));
+            }
 
-            return collectionsAwayAsked;
+            return collectionsAwayAsked.get(at);
         };
-        // the collections as the Shop tab lists them, here or on their own page (read first: readCollectionsAway)
+        // read again (after a change made from here), then the Shop tab drawn with them
+        const readCollectionsAway = async (fresh = false) => {
+            const pages = collectionsPagesElsewhere();
+            if (fresh) { collectionsAway = new Map(); collectionsAwayAsked = new Map(); collectionsAwayUnread = new Set(); }
+            for (const at of [...collectionsAway.keys()]) if (!pages.includes(at)) collectionsAway.delete(at);
+            await Promise.all(pages.filter((at) => !collectionsAway.has(at) && !collectionsAwayUnread.has(at)).map(readOneCollectionsPage));
+
+            return [...collectionsAway.values()];
+        };
+        // still to be read: none read yet and none known unreadable
+        const collectionsAwayToRead = () => collectionsPagesElsewhere().filter((at) => !collectionsAway.has(at) && !collectionsAwayUnread.has(at));
+        /*
+         * Which dishes and packages offer a group of extras (a list's data-kit-choices that takes its options from the
+         * group: the dishes' data-goes), read on every page the tab knows, so a group says where it is offered.
+         */
+        // the collections as the Shop tab lists them: this page's and every other page's that is read (readCollectionsAway)
         const collectionsForTheShop = () => {
-            const away = collectionsPageElsewhere() && collectionsAway?.at === collectionsPageElsewhere() ? collectionsAway : null;
-            if (!away) return { collections: shopCollectionsOnThePage(), kept: keptCollectionsIn(), root: document, at: null };
+            const away = collectionsPagesElsewhere().map((at) => collectionsAway.get(at)).filter(Boolean);
+            const here = shopCollectionsOnThePage().map((one) => ({ ...one, root: document }));
+            const there = away.flatMap((page) => shopCollectionsOnThePage(page.root).map((one) => ({ ...one, where: page.at, root: page.root })));
+            const roots = [document, ...away.map((page) => page.root)];
+            const collections = [...here, ...there].map((one) => (one.kind === 'group' ? { ...one, offeredOn: offeredOnIn(one.node, roots, choicesOfList) } : one));
+            const kept = [...keptCollectionsIn().map((one) => ({ ...one, root: document })), ...away.flatMap((page) => keptCollectionsIn(page.root).map((one) => ({ ...one, root: page.root })))];
+            // where this page draws none, the page they are on (as before: a new one is made there)
+            const first = here.length || keptCollectionsIn().length ? null : away[0] ?? null;
 
-            return { collections: shopCollectionsOnThePage(away.root).map((one) => ({ ...one, where: away.at })), kept: keptCollectionsIn(away.root), root: away.root, at: away.at };
+            return { collections, kept, root: first?.root ?? document, at: first?.at ?? null };
+        };
+        // the page a new collection is made on: the one that shows the place chosen for it
+        const rootForAPlace = (place = '') => {
+            const shop = collectionsForTheShop();
+            const named = String(place).trim().toLowerCase();
+            if (!named) return shop.root;
+
+            return shop.collections.find((one) => one.removable && (one.place ?? '').toLowerCase() === named)?.root
+                ?? shop.kept.find((one) => (one.place ?? '').toLowerCase() === named)?.root
+                ?? shop.root;
+        };
+        // a part of a sectioned Shop tab shown, where it is behind another chip (shop.js showOneSectionAtATime)
+        const revealInTheShop = (node) => {
+            const part = node?.closest?.('.le-shop-section');
+            if (part?.hidden && part.dataset.shopIn) drawer.querySelector(`.le-shop-chip[data-shop-chip="${CSS.escape(part.dataset.shopIn)}"]`)?.click();
         };
         // the Shop tab's Collections, at the one named (pressed on a course button or tile)
         const showTheCollection = (name) => {
             const rows = [...(drawer.querySelectorAll('.le-shop-collections-here > li') ?? [])];
             const row = rows.find((one) => (one.querySelector('.le-shop-name')?.textContent ?? '').trim().toLowerCase() === String(name ?? '').trim().toLowerCase())
                 ?? drawer.querySelector('[data-shop-part="categories"]');
+            revealInTheShop(row);
             row?.scrollIntoView?.({ block: 'center' });
             row?.classList.add('le-flash');
             setTimeout(() => row?.classList.remove('le-flash'), 1600);
@@ -12510,6 +12555,7 @@ const bootLiveEdit = () => {
                     window.setTimeout(() => {
                         const input = [...drawer.querySelectorAll('[data-shop-keys]')].find((box) => key && box.dataset.shopKeys.split(' ').includes(key));
                         const part = drawer.querySelector(term.matches('[data-kit-deal-code], [data-kit-deal-percent]') ? '[data-shop-part="offers"]' : '[data-shop-part="delivery"]');
+                        revealInTheShop(input ?? part);
                         (input ?? part)?.scrollIntoView?.({ block: 'center' });
                         input?.focus();
                     }, 0);
@@ -14859,6 +14905,7 @@ const bootLiveEdit = () => {
                         openDrawer();
                         window.setTimeout(() => {
                             const box = [...drawer.querySelectorAll('[data-shop-keys]')].find((input) => sample.keys.some((key) => input.dataset.shopKeys.split(' ').includes(key)));
+                            revealInTheShop(box);
                             box?.scrollIntoView?.({ block: 'center' });
                             box?.focus();
                         }, 0);

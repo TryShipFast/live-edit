@@ -44,6 +44,7 @@
  * the shop can hold them. Adding and removing one is the same write Import products makes (catalogue.js).
  */
 import { readRows } from './catalogue.js';
+import { withArticle } from './collections-here.js';
 import { amountOf } from './sale.js';
 import { uploadWidget } from './upload.js';
 
@@ -241,7 +242,7 @@ export const renderShopPanel = ({
     categories = [], newCategory = null, renameCategory = null, deleteCategory = null, startEmpty = null, deleteListed = null, categoryProducts = null, importProducts = null, undoImport = null,
     catalogue = null, upload = null, taken = [], flashSale = null, ask = null, products = null, knownSkus = async () => [],
     attachFile = null, productAdded = null, openProduct = null, addCard = null, addsCardsAnywhere = false, cardGroups = () => [], cardGroupsEverywhere = null,
-    groupCollections = () => [], groupCollectionActions = null, keptCollections = () => [], groupCollectionsReading = () => false,
+    groupCollections = () => [], groupCollectionActions = null, keptCollections = () => [], keptSections = () => [], groupCollectionsReading = () => false,
 }) => {
     /*
      * Examples in the shop's own currency (owner, 15 Dec 2026, on Ann's Kitchen: "“Lagos, 1 to 2 days” ₦3,000 ...
@@ -292,6 +293,55 @@ export const renderShopPanel = ({
         box.append(el('h3', 'le-shop-heading', title));
         if (hint) box.append(el('p', 'le-hint', hint));
         return box;
+    };
+    /*
+     * A sectioned tab shows one section at a time, chosen from a row of chips at its top (owner, 16 Dec 2026, choosing
+     * the drawer drawn as Menu, Packages, Extras and Promos; the Go Live dashboard's "one item at a time let the user
+     * click what they want next"): each section of collections, then Promos (sale and stock, offers) and Shop settings
+     * (products, layout, currency, delivery, payment). Start afresh stays above them. The one last open comes back open.
+     */
+    const SHOWN_KEY = 'le-shop-section-shown';
+    const showOneSectionAtATime = (all, saveRow) => {
+        const ofSections = all.filter((part) => part.dataset.shopSection);
+        const promos = all.filter((part) => ['flash-sale', 'offers'].includes(part.dataset.shopPart));
+        const settings = all.filter((part) => !ofSections.includes(part) && !promos.includes(part) && part.dataset.shopPart !== 'afresh');
+        const chips = [
+            ...ofSections.map((part) => ({ name: part.dataset.shopSection, parts: [part] })),
+            ...(promos.length ? [{ name: 'Promos', parts: promos }] : []),
+            ...(settings.length ? [{ name: 'Shop settings', parts: settings }] : []),
+        ];
+        if (chips.length < 2) return;
+        const row = el('div', 'le-shop-chips');
+        row.setAttribute('role', 'tablist');
+        row.setAttribute('aria-label', 'Parts of your shop');
+        const win = doc.defaultView ?? window;
+        let wanted = '';
+        try { wanted = win.sessionStorage.getItem(SHOWN_KEY) ?? ''; } catch { wanted = ''; }
+        const show = (chip) => {
+            for (const one of chips) {
+                const on = one === chip;
+                one.button.classList.toggle('is-on', on);
+                one.button.setAttribute('aria-selected', String(on));
+                for (const part of one.parts) {
+                    part.hidden = !on;
+                    part.dataset.shopIn = one.name;
+                }
+            }
+            // Save shop details only where there is a field it saves
+            saveRow.hidden = !chip.parts.some((part) => inputs.some(({ input: box }) => part.contains(box)));
+            try { win.sessionStorage.setItem(SHOWN_KEY, chip.name); } catch { /* a convenience */ }
+        };
+        for (const chip of chips) {
+            chip.button = button('le-shop-chip', chip.name);
+            chip.button.setAttribute('role', 'tab');
+            chip.button.dataset.shopChip = chip.name;
+            chip.button.addEventListener('click', () => show(chip));
+            row.append(chip.button);
+        }
+        const afresh = all.find((part) => part.dataset.shopPart === 'afresh');
+        if (afresh) afresh.after(row);
+        else container.prepend(row);
+        show(chips.find((chip) => chip.name === wanted) ?? chips[0]);
     };
     const fields = (config?.fields ?? []).map((f) => ({ ...f, part: kindOf(f) }));
     const inputs = [];
@@ -542,7 +592,8 @@ export const renderShopPanel = ({
                     else { form.hidden = true; add.setAttribute('aria-expanded', 'false'); }
                 });
                 part.append(add, form);
-                openAddCard = (key) => {
+                openAddCard = (key, at = null) => {
+                    if (at) at.append(form);
                     open();
                     form.chooseGroup(key);
                     form.scrollIntoView?.({ block: 'center' });
@@ -623,7 +674,8 @@ export const renderShopPanel = ({
             });
             part.append(add, ...(form ? [form] : []));
             if (form) {
-                openAddCard = (key) => {
+                openAddCard = (key, at = null) => {
+                    if (at) at.append(form);
                     form.hidden = false;
                     add.setAttribute('aria-expanded', 'true');
                     const choice = form.querySelector('select.le-shop-card-group');
@@ -768,7 +820,8 @@ export const renderShopPanel = ({
         return (Array.isArray(config?.collectionsOn) ? config.collectionsOn : []).find((at) => at && !same(at)) ?? null;
     })() : null;
     // read from the page they are on, for the tab to list them here (live-edit.js collectionsForTheShop)
-    const reading = collectionsAt && groupCollectionsReading();
+    // every other page that draws them is read too (a kitchen's menu and its packages page), the tab drawn again once read
+    const reading = groupCollectionActions && !groups && groupCollectionsReading() && Boolean(collectionsAt);
     if (reading) {
         const away = section('Collections', 'How your products are grouped for customers, like the courses of a menu.', 'categories');
         away.append(el('p', 'le-hint le-shop-collections-reading', 'Reading your collections…'));
@@ -784,146 +837,219 @@ export const renderShopPanel = ({
         away.append(go);
         parts.push(away);
     }
-    if (onThePage.length || keptPlaces.length) {
+    /*
+     * One collection's card (the Collections list and each section of a sectioned tab): its name, what is in it, a pencil
+     * to rename it, a bin to delete one the owner can add to, + Add to fill it, and the way to it on its page. In a
+     * section (listed) each product is listed with its price, and a group of extras says what offers it (owner, 16 Dec
+     * 2026, on the dish form's extras: "nothing helps novice to understand"; "can i add extras without going through
+     * products").
+     */
+    const collectionCard = (collection, { manyPlaces = false, listed = false } = {}) => {
+        const li = el('li', 'le-shop-row le-shop-category le-category-card');
+        li.dataset.collection = collection.key;
+        const head = el('div', 'le-category-head');
+        const titled = el('div', 'le-category-title');
+        const count = collection.products.length;
+        const thing = collection.thing || 'product';
+        if (manyPlaces && collection.place) titled.append(el('span', 'le-shop-place', collection.place));
+        titled.append(el('span', 'le-shop-name', collection.title));
+        if (!listed) {
+            titled.append(el('span', 'le-hint le-shop-count', count ? `${count} ${count === 1 ? 'product' : 'products'}: ${collection.products.map((one) => one.name).filter(Boolean).slice(0, 4).join(', ')}${count > 4 ? ', …' : ''}` : 'No products yet'));
+        }
+        const icons = el('span', 'le-category-icons');
+        head.append(titled, icons);
+        li.append(head);
+        if (listed) {
+            if (count) {
+                const things = el('ul', 'le-shop-things');
+                for (const product of collection.products) {
+                    const row = el('li', 'le-shop-thing');
+                    row.append(el('span', 'le-shop-thing-name', product.name || 'Untitled'), el('span', 'le-shop-thing-price', product.price || ''));
+                    things.append(row);
+                }
+                li.append(things);
+            } else {
+                li.append(el('p', 'le-hint le-shop-count', `Nothing in ${collection.title} yet. Add the first with + Add ${withArticle(thing)}.`));
+            }
+            // a group of extras: the dishes and packages that offer it (the dishes' ticks, live-edit.js offeredOnIn)
+            if (Array.isArray(collection.offeredOn)) {
+                const offered = collection.offeredOn;
+                li.append(el('p', 'le-hint le-shop-offered-on', offered.length
+                    ? `Offered with: ${offered.slice(0, 6).join(', ')}${offered.length > 6 ? `, and ${offered.length - 6} more` : ''}.`
+                    : `Not offered with anything yet. Open what should offer ${collection.title} and tick it there.`));
+            }
+        }
+        if (collection.headingKey) {
+            const rename = iconButton('le-category-rename', 'pencil', `Rename ${collection.title}`);
+            rename.addEventListener('click', () => {
+                const input = el('input', 'le-input le-category-name');
+                input.value = collection.title;
+                input.maxLength = 120;
+                input.setAttribute('aria-label', `New name for ${collection.title}`);
+                const keep = button('le-btn le-category-rename-save', 'Save');
+                const cancel = button('le-link-btn', 'Cancel');
+                const before = [...head.childNodes];
+                cancel.addEventListener('click', () => head.replaceChildren(...before));
+                keep.addEventListener('click', async () => {
+                    const title = input.value.trim();
+                    if (!title) { notify('Give it a name.'); input.focus(); return; }
+                    if (title === collection.title) { head.replaceChildren(...before); return; }
+                    keep.disabled = true;
+                    keep.textContent = 'Saving…';
+                    try {
+                        await groupCollectionActions.rename(collection, title);
+                    } catch (error) {
+                        notify(error?.message || 'The name could not be saved.');
+                        keep.disabled = false;
+                        keep.textContent = 'Save';
+                    }
+                });
+                input.addEventListener('keydown', (event) => { if (event.key === 'Enter') keep.click(); if (event.key === 'Escape') cancel.click(); });
+                const row = el('span', 'le-shop-actions');
+                row.append(keep, cancel);
+                head.replaceChildren(input, row);
+                input.focus();
+                input.select();
+            });
+            icons.append(rename);
+        }
+        if (collection.removable) {
+            const remove = iconButton('le-icon-btn--danger le-category-delete', 'bin', `Delete ${collection.title}`);
+            remove.addEventListener('click', () => groupCollectionActions.remove(collection));
+            icons.append(remove);
+        }
+        const actions = el('span', 'le-shop-actions le-category-actions');
+        if (openAddCard) {
+            const words = listed ? `+ Add ${withArticle(thing)}` : '+ Add a product';
+            const fill = button('le-link-btn le-collection-add', words, `${words.slice(2)} to ${collection.title}`);
+            // the form opens under this card in a section, where the owner is looking; in the list, where it is drawn
+            fill.addEventListener('click', () => openAddCard(collection.key, listed ? li : null));
+            actions.append(fill);
+        }
+        // on the page it is drawn on: shown there; from another page, that page opened at it
+        const show = button('le-link-btn le-category-open', collection.where ? 'Open its page' : 'Show on the page', collection.where ? `Open the page ${collection.title} is on` : `Show ${collection.title} on the page`);
+        show.addEventListener('click', () => {
+            if (!collection.where) { collection.node?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }); return; }
+            const win = doc.defaultView ?? window;
+            try { win.sessionStorage.setItem('le-open-tab', 'Shop'); win.sessionStorage.setItem('le-show-collection', collection.title); } catch { /* a convenience */ }
+            win.location.assign(collection.where);
+        });
+        actions.append(show);
+        li.append(actions);
+
+        return li;
+    };
+    /*
+     * + New collection and its form: its name, and where it shows when there is more than one place for it (Ann's
+     * Kitchen's menu: the menu itself, and the extras on Build your plate; owner, 15 Dec 2026: "Ask when it is made").
+     * In a section it is named as the template names one there (+ New course, + New group of extras).
+     */
+    const newCollectionForm = (places, { word = 'collection', placeholder = 'For example: Desserts' } = {}) => {
+        const Word = word.charAt(0).toUpperCase() + word.slice(1);
+        const add = button('le-btn-outline le-wide le-new-category-btn', `+ New ${word}`);
+        const form = el('form', 'le-shop-new-collection');
+        form.hidden = true;
+        const name = el('input', 'le-input');
+        name.id = `le-shop-new-collection-name-${word.replace(/\W+/g, '-')}`;
+        name.type = 'text';
+        name.maxLength = 120;
+        name.placeholder = placeholder;
+        const label = el('label', 'le-label', `${Word} name`);
+        label.htmlFor = name.id;
+        const go = el('button', 'le-btn le-shop-new-collection-go', `Add ${word}`);
+        go.type = 'submit';
+        // label over its box, spaced as every field of the Shop tab is (owner, 15 Dec 2026: "the label very close to
+        // the textfield")
+        const field = el('div', 'le-field');
+        field.append(label, name);
+        form.append(field);
+        const where = { value: places[0] ?? '' };
+        if (places.length > 1) {
+            const choose = el('fieldset', 'le-field le-shop-new-collection-place');
+            choose.append(el('legend', 'le-label', 'Show it on'));
+            for (const [n, place] of places.entries()) {
+                const row = el('label', 'le-check');
+                const radio = el('input');
+                radio.type = 'radio';
+                radio.name = `le-shop-new-collection-place-${word.replace(/\W+/g, '-')}`;
+                radio.value = place;
+                radio.checked = n === 0;
+                radio.addEventListener('change', () => { if (radio.checked) where.value = place; });
+                row.append(radio, doc.createTextNode(` ${place}`));
+                choose.append(row);
+            }
+            form.append(choose);
+        }
+        form.append(go);
+        add.setAttribute('aria-expanded', 'false');
+        add.addEventListener('click', () => {
+            form.hidden = !form.hidden;
+            add.setAttribute('aria-expanded', String(!form.hidden));
+            if (!form.hidden) name.focus();
+        });
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const title = name.value.trim();
+            if (!title) { notify(`Give the ${word} a name.`); name.focus(); return; }
+            if (onThePage.some((one) => one.title.toLowerCase() === title.toLowerCase())) { notify(`You already have one called “${title}”.`); name.focus(); return; }
+            go.disabled = true;
+            go.textContent = 'Adding…';
+            try {
+                await groupCollectionActions.create(title, places.length > 1 ? where.value : (places[0] ?? ''));
+            } catch (error) {
+                notify(error?.message || `The ${word} could not be added.`);
+                go.disabled = false;
+                go.textContent = `Add ${word}`;
+            }
+        });
+
+        return [add, form];
+    };
+    /*
+     * A sectioned Shop tab (owner, 16 Dec 2026, shown a drawer of Menu, Packages, Extras and Promos: "this is more
+     * prefeerable"): where the template names the section each collection is listed under (data-kit-shop-section), each
+     * section is its own part, with its own add buttons in the template's words, wherever in the website it is drawn.
+     */
+    const sectioned = onThePage.some((one) => one.shopSection);
+    if (sectioned) {
+        const buckets = new Map();
+        const bucketFor = (one, seen) => {
+            const name = one.shopSection || 'Collections';
+            if (!buckets.has(name)) buckets.set(name, { name, order: one.shopOrder ?? 99, seen, hint: one.shopHint || '', group: one.groupWord || 'collection', collections: [], places: [] });
+
+            return buckets.get(name);
+        };
+        onThePage.forEach((one, n) => {
+            const bucket = bucketFor(one, n);
+            bucket.collections.push(one);
+            if (one.removable && one.place && !bucket.places.includes(one.place)) bucket.places.push(one.place);
+        });
+        keptSections().forEach((one, n) => {
+            const bucket = bucketFor(one, onThePage.length + n);
+            if (one.place && !bucket.places.includes(one.place)) bucket.places.push(one.place);
+        });
+        for (const bucket of [...buckets.values()].sort((a, b) => a.order - b.order || a.seen - b.seen)) {
+            const part = section(bucket.name, bucket.hint, `section:${bucket.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
+            part.dataset.shopSection = bucket.name;
+            const rows = el('ul', 'le-shop-list le-shop-categories le-shop-collections-here');
+            const manyPlaces = new Set(bucket.collections.map((one) => one.place)).size > 1;
+            for (const collection of bucket.collections) rows.append(collectionCard(collection, { manyPlaces, listed: true }));
+            if (!bucket.collections.length) rows.append(el('li', 'le-hint le-shop-no-collections', `Nothing here yet. Make the first with + New ${bucket.group}.`));
+            part.append(rows);
+            if (bucket.places.length) part.append(...newCollectionForm(bucket.places, { word: bucket.group, placeholder: bucket.group === 'collection' ? 'For example: Desserts' : `Name the new ${bucket.group}` }));
+            parts.push(part);
+        }
+    } else if (onThePage.length || keptPlaces.length) {
         groups = section('Collections', 'How your products are grouped for customers, like the courses of a menu. Add products to a collection, rename it, or make a new one.', 'categories');
         const rows = el('ul', 'le-shop-list le-shop-categories le-shop-collections-here');
         // where each shows, said where a page has more than one place for them (the menu, the extras on Build your plate)
         const manyPlaces = new Set(onThePage.map((one) => one.place)).size > 1;
-        for (const collection of onThePage) {
-            const li = el('li', 'le-shop-row le-shop-category le-category-card');
-            li.dataset.collection = collection.key;
-            const head = el('div', 'le-category-head');
-            const titled = el('div', 'le-category-title');
-            const count = collection.products.length;
-            if (manyPlaces && collection.place) titled.append(el('span', 'le-shop-place', collection.place));
-            titled.append(el('span', 'le-shop-name', collection.title),
-                el('span', 'le-hint le-shop-count', count ? `${count} ${count === 1 ? 'product' : 'products'}: ${collection.products.map((one) => one.name).filter(Boolean).slice(0, 4).join(', ')}${count > 4 ? ', …' : ''}` : 'No products yet'));
-            const icons = el('span', 'le-category-icons');
-            head.append(titled, icons);
-            li.append(head);
-            if (collection.headingKey) {
-                const rename = iconButton('le-category-rename', 'pencil', `Rename ${collection.title}`);
-                rename.addEventListener('click', () => {
-                    const input = el('input', 'le-input le-category-name');
-                    input.value = collection.title;
-                    input.maxLength = 120;
-                    input.setAttribute('aria-label', `New name for ${collection.title}`);
-                    const keep = button('le-btn le-category-rename-save', 'Save');
-                    const cancel = button('le-link-btn', 'Cancel');
-                    const before = [...head.childNodes];
-                    cancel.addEventListener('click', () => head.replaceChildren(...before));
-                    keep.addEventListener('click', async () => {
-                        const title = input.value.trim();
-                        if (!title) { notify('Give the collection a name.'); input.focus(); return; }
-                        if (title === collection.title) { head.replaceChildren(...before); return; }
-                        keep.disabled = true;
-                        keep.textContent = 'Saving…';
-                        try {
-                            await groupCollectionActions.rename(collection, title);
-                        } catch (error) {
-                            notify(error?.message || 'The collection name could not be saved.');
-                            keep.disabled = false;
-                            keep.textContent = 'Save';
-                        }
-                    });
-                    input.addEventListener('keydown', (event) => { if (event.key === 'Enter') keep.click(); if (event.key === 'Escape') cancel.click(); });
-                    const row = el('span', 'le-shop-actions');
-                    row.append(keep, cancel);
-                    head.replaceChildren(input, row);
-                    input.focus();
-                    input.select();
-                });
-                icons.append(rename);
-            }
-            if (collection.removable) {
-                const remove = iconButton('le-icon-btn--danger le-category-delete', 'bin', `Delete ${collection.title}`);
-                remove.addEventListener('click', () => groupCollectionActions.remove(collection));
-                icons.append(remove);
-            }
-            const actions = el('span', 'le-shop-actions le-category-actions');
-            if (openAddCard) {
-                const fill = button('le-link-btn le-collection-add', '+ Add a product', `Add a product to ${collection.title}`);
-                fill.addEventListener('click', () => openAddCard(collection.key));
-                actions.append(fill);
-            }
-            // on the page it is drawn on: shown there; from another page, that page opened at it
-            const show = button('le-link-btn le-category-open', collection.where ? 'Open its page' : 'Show on the page', collection.where ? `Open the page ${collection.title} is on` : `Show ${collection.title} on the page`);
-            show.addEventListener('click', () => {
-                if (!collection.where) { collection.node?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }); return; }
-                const win = doc.defaultView ?? window;
-                try { win.sessionStorage.setItem('le-open-tab', 'Shop'); win.sessionStorage.setItem('le-show-collection', collection.title); } catch { /* a convenience */ }
-                win.location.assign(collection.where);
-            });
-            actions.append(show);
-            li.append(actions);
-            rows.append(li);
-        }
+        for (const collection of onThePage) rows.append(collectionCard(collection, { manyPlaces }));
         if (!onThePage.length) rows.append(el('li', 'le-hint le-shop-no-collections', 'No collections yet. Make your first with + New collection.'));
         groups.append(rows);
         if (onThePage.some((one) => one.removable) || keptPlaces.length) {
-            const add = button('le-btn-outline le-wide le-new-category-btn', '+ New collection');
-            const form = el('form', 'le-shop-new-collection');
-            form.hidden = true;
-            const name = el('input', 'le-input');
-            name.id = 'le-shop-new-collection-name';
-            name.type = 'text';
-            name.maxLength = 120;
-            name.placeholder = 'For example: Desserts';
-            const label = el('label', 'le-label', 'Collection name');
-            label.htmlFor = name.id;
-            const go = el('button', 'le-btn le-shop-new-collection-go', 'Add collection');
-            go.type = 'submit';
-            // label over its box, spaced as every field of the Shop tab is (owner, 15 Dec 2026: "the label very close to
-            // the textfield")
-            const field = el('div', 'le-field');
-            field.append(label, name);
-            form.append(field);
-            /*
-             * Where it shows, asked when it is made where the page has more than one place for collections (Ann's
-             * Kitchen's menu: the menu itself, and the extras on Build your plate; owner, 15 Dec 2026: "Ask when it is
-             * made"). One place: nothing to ask.
-             */
             const places = [...new Set([...onThePage.filter((one) => one.removable).map((one) => one.place), ...keptPlaces].filter(Boolean))];
-            const where = { value: places[0] ?? '' };
-            if (places.length > 1) {
-                const field = el('fieldset', 'le-field le-shop-new-collection-place');
-                field.append(el('legend', 'le-label', 'Show it on'));
-                for (const [n, place] of places.entries()) {
-                    const row = el('label', 'le-check');
-                    const radio = el('input');
-                    radio.type = 'radio';
-                    radio.name = 'le-shop-new-collection-place';
-                    radio.value = place;
-                    radio.checked = n === 0;
-                    radio.addEventListener('change', () => { if (radio.checked) where.value = place; });
-                    row.append(radio, document.createTextNode(` ${place}`));
-                    field.append(row);
-                }
-                form.append(field);
-            }
-            form.append(go);
-            add.setAttribute('aria-expanded', 'false');
-            add.addEventListener('click', () => {
-                form.hidden = !form.hidden;
-                add.setAttribute('aria-expanded', String(!form.hidden));
-                if (!form.hidden) name.focus();
-            });
-            form.addEventListener('submit', async (event) => {
-                event.preventDefault();
-                const title = name.value.trim();
-                if (!title) { notify('Give the collection a name.'); name.focus(); return; }
-                if (onThePage.some((one) => one.title.toLowerCase() === title.toLowerCase())) { notify(`You already have a collection called “${title}”.`); name.focus(); return; }
-                go.disabled = true;
-                go.textContent = 'Adding…';
-                try {
-                    await groupCollectionActions.create(title, places.length > 1 ? where.value : '');
-                } catch (error) {
-                    notify(error?.message || 'The collection could not be added.');
-                    go.disabled = false;
-                    go.textContent = 'Add collection';
-                }
-            });
-            groups.append(add, form);
+            groups.append(...newCollectionForm(places));
         }
         parts.push(groups);
     }
@@ -1187,6 +1313,7 @@ export const renderShopPanel = ({
     const saveButton = button('le-btn', 'Save shop details');
     actions.append(saveButton);
     container.append(...parts, ...(inputs.length ? [actions] : []));
+    if (sectioned) showOneSectionAtATime(parts, actions);
 
     saveButton.addEventListener('click', async () => {
         const changed = inputs.filter(({ input: box, start }) => box.value.trim() !== start.trim());

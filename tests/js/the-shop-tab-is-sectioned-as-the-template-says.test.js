@@ -1,0 +1,115 @@
+import { describe, expect, it } from 'vitest';
+import { renderShopPanel } from '../../resources/js/shop.js';
+import { offeredOnIn, shopGroupOf, shopSectionOf, shopThingOf, withArticle } from '../../resources/js/collections-here.js';
+import { choicesOf } from '../../resources/js/choice.js';
+
+/*
+ * Owner, 16 Dec 2026, shown a Shop drawer of Menu, Packages, Extras and Promos: "this is more prefeerable"; before it,
+ * "this is restuarant or food, so a novice should understand and very easy to setup shops", "can i add extras without
+ * going through products", "is collection same as packages and how are paxkages created". Where the template names the
+ * section each collection is listed under, the Shop tab shows one section at a time, chosen from chips, each with its
+ * own add buttons in the template's words; extras say what offers them.
+ */
+const config = { products: [{ id: 'jollof', name: 'Jollof rice', price: 'CA$18.00' }] };
+const menu = (more = {}) => ({ key: 'menu.dishes', title: 'Rice meals', kind: 'course', removable: true, headingKey: 'menu.rice.title', place: 'The menu',
+    products: [{ id: 'jollof', name: 'Jollof rice', price: 'CA$18.00' }], shopSection: 'Menu', thing: 'dish', groupWord: 'course', shopOrder: 1, ...more });
+const extras = (more = {}) => ({ key: 'menu.sides', title: 'Sides', kind: 'group', removable: true, headingKey: 'menu.sides.title', place: 'Extras on Build your plate',
+    products: [{ id: 'extra-plantain', name: 'Fried plantain', price: 'CA$4.00' }], shopSection: 'Extras', thing: 'extra', groupWord: 'group of extras', shopOrder: 3,
+    offeredOn: ['Jollof rice'], ...more });
+const packs = (more = {}) => ({ key: 'packs#t1', title: 'Family packages', kind: 'kind', removable: true, headingKey: 'packs.t1', place: 'Packages', where: '/packages/',
+    products: [{ id: 'feast', name: 'Family feast', price: 'CA$60.00' }], shopSection: 'Packages', thing: 'package', groupWord: 'collection of packages', shopOrder: 2, ...more });
+const panel = (more = {}) => {
+    const container = document.createElement('div');
+    const made = [];
+    renderShopPanel({
+        container, config, save: async () => {}, notify: () => {},
+        flashSale: () => {}, groupCollections: () => [menu(), extras(), packs()],
+        groupCollectionActions: { rename: async () => {}, remove: () => {}, create: async (title, place) => { made.push({ title, place }); } },
+        ...more,
+    });
+
+    return { container, made };
+};
+const shown = (container) => [...container.querySelectorAll('.le-shop-section')].filter((part) => !part.hidden).map((part) => part.querySelector('.le-shop-heading').textContent);
+
+describe('a Shop tab the template sections', () => {
+    it('has a chip for each section, in the template order, then Promos and Shop settings', () => {
+        const { container } = panel();
+        expect([...container.querySelectorAll('.le-shop-chip')].map((chip) => chip.textContent)).toEqual(['Menu', 'Packages', 'Extras', 'Promos', 'Shop settings']);
+    });
+
+    it('shows one section at a time, and the chip pressed shows its own', () => {
+        const { container } = panel();
+        container.querySelector('[data-shop-chip="Menu"]').click();
+        expect(shown(container)).toEqual(['Menu']);
+        container.querySelector('[data-shop-chip="Extras"]').click();
+        expect(shown(container)).toEqual(['Extras']);
+        container.querySelector('[data-shop-chip="Promos"]').click();
+        expect(shown(container)).toContain('Sale and stock');
+    });
+
+    it('lists each dish with its price, in the words of the menu', () => {
+        const { container } = panel();
+        container.querySelector('[data-shop-chip="Menu"]').click();
+        const part = container.querySelector('[data-shop-section="Menu"]');
+        expect(part.querySelector('.le-shop-thing').textContent).toContain('Jollof rice');
+        expect(part.querySelector('.le-shop-thing-price').textContent).toBe('CA$18.00');
+        expect(part.querySelector('.le-new-category-btn').textContent).toBe('+ New course');
+    });
+
+    it('says which dishes offer a group of extras, and when none does', () => {
+        const { container } = panel({ groupCollections: () => [menu(), extras(), extras({ key: 'menu.drinks', title: 'Drinks', offeredOn: [] })] });
+        const part = container.querySelector('[data-shop-section="Extras"]');
+        const [sides, drinks] = part.querySelectorAll('.le-shop-offered-on');
+        expect(sides.textContent).toBe('Offered with: Jollof rice.');
+        expect(drinks.textContent).toContain('Not offered with anything yet');
+    });
+
+    it('makes a new group of extras where extras show', async () => {
+        const { container, made } = panel();
+        const part = container.querySelector('[data-shop-section="Extras"]');
+        part.querySelector('.le-new-category-btn').click();
+        part.querySelector('.le-shop-new-collection input').value = 'Desserts';
+        part.querySelector('.le-shop-new-collection').dispatchEvent(new Event('submit', { cancelable: true }));
+        await Promise.resolve();
+        expect(made).toEqual([{ title: 'Desserts', place: 'Extras on Build your plate' }]);
+    });
+
+    it('keeps a section whose every collection was deleted, to make one again', () => {
+        const { container } = panel({ groupCollections: () => [menu()], keptSections: () => [{ place: 'Extras on Build your plate', shopSection: 'Extras', groupWord: 'group of extras', shopOrder: 3 }] });
+        const part = container.querySelector('[data-shop-section="Extras"]');
+        expect(part.textContent).toContain('Nothing here yet');
+        expect(part.querySelector('.le-new-category-btn').textContent).toBe('+ New group of extras');
+    });
+
+    it('stays one Collections list where the template names no sections', () => {
+        const plain = { ...menu(), shopSection: '' };
+        const { container } = panel({ groupCollections: () => [plain] });
+        expect(container.querySelector('.le-shop-chips')).toBeNull();
+        expect(container.querySelector('[data-shop-part="categories"]')).not.toBeNull();
+        expect(container.querySelector('.le-collection-add')).toBeNull();
+    });
+});
+
+describe('the words a template gives its Shop tab', () => {
+    it('are read where the collections are placed, with plain defaults', () => {
+        document.body.innerHTML = '<main><div data-kit-shop-section="Extras" data-kit-shop-thing="extra" data-kit-shop-group="group of extras"><section id="sides" data-extras="sides"></section></div><section id="plain"></section></main>';
+        expect(shopSectionOf(document.getElementById('sides'))).toBe('Extras');
+        expect(shopThingOf(document.getElementById('sides'))).toBe('extra');
+        expect(shopGroupOf(document.getElementById('sides'))).toBe('group of extras');
+        expect(shopSectionOf(document.getElementById('plain'))).toBe('');
+        expect(shopThingOf(document.getElementById('plain'))).toBe('product');
+        expect(withArticle('extra')).toBe('an extra');
+        expect(withArticle('dish')).toBe('a dish');
+    });
+
+    it('find the dishes that offer a group of extras', () => {
+        const settings = JSON.stringify([{ attr: 'data-goes', label: 'Extras', many: true, from: '[data-extras]', value: 'id', named: '[data-extras-name]' }]).replace(/"/g, '&quot;');
+        document.body.innerHTML = `<main><section id="sides" data-extras="sides"></section>
+            <ul data-edit-list="dishes" data-edit-choices="${settings}">
+              <li data-edit-item="d1" data-goes="sides drinks"><span data-kit-name>Jollof rice</span></li>
+              <li data-edit-item="d2" data-goes="drinks"><span data-kit-name>Egusi</span></li>
+            </ul></main>`;
+        expect(offeredOnIn(document.getElementById('sides'), [document], choicesOf)).toEqual(['Jollof rice']);
+    });
+});

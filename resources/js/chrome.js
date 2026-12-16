@@ -1216,6 +1216,19 @@ fieldset.le-post-status > legend { padding: 0; margin-bottom: 8px; font-weight: 
 .le-shop-category { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--le-line); }
 .le-shop-category:last-child { border-bottom: 0; }
 .le-shop-category.le-category-card { display: block; }
+/* a sectioned Shop tab: one section at a time, chosen from chips (shop.js showOneSectionAtATime) */
+.le-shop-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+.le-shop-chip { min-height: 40px; padding: 0 16px; border: 1px solid var(--le-line); border-radius: 999px; background: #fff; color: var(--le-ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.le-shop-chip:hover { border-color: var(--le-ink); }
+.le-shop-chip.is-on { background: var(--le-ink); border-color: var(--le-ink); color: #fff; }
+.le-shop-chip:focus-visible { outline: 2px solid var(--le-accent, #1b6ef3); outline-offset: 2px; }
+/* each product in a section's collection, with its price */
+.le-shop-things { list-style: none; margin: 8px 0 4px; padding: 0; display: grid; gap: 2px; }
+.le-shop-thing { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--le-line); font-size: 14px; }
+.le-shop-thing:first-child { border-top: 0; }
+.le-shop-thing-name { min-width: 0; overflow-wrap: anywhere; }
+.le-shop-thing-price { color: var(--le-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.le-shop-offered-on { margin: 6px 0 0; }
 .le-shop-category.le-flash { outline: 2px solid var(--le-accent, #1a73e8); outline-offset: 2px; border-radius: 10px; transition: outline-color .4s; }
 .le-shop-product > .le-shop-name { flex: 1 1 0; min-width: 0; }
 .le-shop-product > .le-shop-unlisted { flex-basis: 100%; }
