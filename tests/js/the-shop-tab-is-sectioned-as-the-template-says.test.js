@@ -202,3 +202,16 @@ describe('a sectioned Shop tab with fields drawn as groups', () => {
         expect(open.getAttribute('aria-expanded')).toBe('false');
     });
 });
+
+/* Owner, 16 Dec 2026: "people are familiar with category in ecommerce than course"; asked whether the engine's own
+   word should be category too: "yes please". A template that names no word gets category, not collection. */
+describe('the engine says category where a template names no word', () => {
+    it('defaults the word for one group to category, and explains it', async () => {
+        const { shopGroupOf, whatANewOneIs } = await import('../../resources/js/collections-here.js');
+        const node = document.createElement('section');
+        expect(shopGroupOf(node)).toBe('category');
+        node.setAttribute('data-kit-shop-group', 'group of extras');
+        expect(shopGroupOf(node)).toBe('group of extras');
+        expect(whatANewOneIs()).toBe('A category puts products together under one name customers see, like a heading in your shop.');
+    });
+});

@@ -1488,7 +1488,7 @@ export const firstLike = (categories = []) => {
 export async function makeCategory({ config, like, title, products = [], menu = true, save, discard = null }) {
     const id = slugFor(title);
     const taken = config.taken ?? [];
-    const missing = !String(title ?? '').trim() ? 'Give the collection a name.'
+    const missing = !String(title ?? '').trim() ? 'Give the category a name.'
         : (id ? addressProblem(id, taken) : null) ?? whyNotYet({ title, address: id, chosen: like?.copies, taken });
     if (missing) throw new Error(missing);
     const saved = [];
@@ -1515,14 +1515,14 @@ export function renderNewCategory({ ui, config, from = null, save, discard = nul
     const taken = config.taken ?? [];
     let like = from ?? firstLike(categories);
     if (!like) {
-        notify('This design has no collection to start one like.');
+        notify('This design has no category to start one like.');
         ui.close?.();
 
         return null;
     }
 
-    ui.title(from ? `Duplicate ${from.title}` : 'New collection');
-    ui.subtitle(from ? 'A copy of this collection, with its products, under a new name.' : 'A page for a group of your products, linked from your menu.');
+    ui.title(from ? `Duplicate ${from.title}` : 'New category');
+    ui.subtitle(from ? 'A copy of this category, with its products, under a new name.' : 'A page for a group of your products, linked from your menu.');
 
     const form = el('div', 'le-name-page le-new-category');
     const nameField = el('label', 'le-field', 'Name');
@@ -1571,7 +1571,7 @@ export function renderNewCategory({ ui, config, from = null, save, discard = nul
     ui.body.replaceChildren(form);
 
     const waiting = el('span', 'le-modal-note le-create-waiting');
-    const create = el('button', 'le-btn-publish le-create-category', from ? 'Duplicate collection' : 'Create collection');
+    const create = el('button', 'le-btn-publish le-create-category', from ? 'Duplicate category' : 'Create category');
     create.type = 'button';
 
     function address() { return slugFor(name.value); }
@@ -1584,9 +1584,9 @@ export function renderNewCategory({ ui, config, from = null, save, discard = nul
         // none to copy, and "a copy of Car care shop, with its products" told a novice otherwise)
         starts.textContent = from
             ? `It starts as a copy of ${like.title}, with its products: change or remove them on the new page.`
-            : picker ? 'Tick its products now, or none and add them later from each product’s Collections.'
-                : `${pick ? `It looks like ${like.title} and starts` : 'It starts'} empty. Add products to it from each product’s Collections, now or later.`;
-        const missing = !name.value.trim() ? 'Give the collection a name.'
+            : picker ? 'Tick its products now, or none and add them later from each product’s Categories.'
+                : `${pick ? `It looks like ${like.title} and starts` : 'It starts'} empty. Add products to it from each product’s Categories, now or later.`;
+        const missing = !name.value.trim() ? 'Give the category a name.'
             : whyNotYet({ title: name.value, address: id, chosen: like.copies, taken });
         create.disabled = Boolean(missing);
         waiting.textContent = missing ?? '';
@@ -1609,7 +1609,7 @@ export function renderNewCategory({ ui, config, from = null, save, discard = nul
         } catch (error) {
             ui.allowDismiss?.(true);
             notify(error.message);
-            create.textContent = from ? 'Duplicate collection' : 'Create collection';
+            create.textContent = from ? 'Duplicate category' : 'Create category';
             refresh();
         }
     });
@@ -1697,7 +1697,7 @@ export function productPicker({ products = [], ticked = [], onChange = () => {} 
  */
 export function renderCategoryProducts({ ui, category, products = [], save, done, notify }) {
     ui.title(`Products in ${category.title}`);
-    ui.subtitle('Tick the products this collection shows. A product left out stays in your shop.');
+    ui.subtitle('Tick the products this category shows. A product left out stays in your shop.');
     const picker = productPicker({ products, ticked: category.has ?? [], onChange: () => refresh() });
     ui.body.replaceChildren(picker.node);
 

@@ -163,7 +163,7 @@ export const productChangeSaid = (change) => {
         ...(c.add_choices ?? []).map((set) => `${list(set.values)} added`),
         ...(c.remove_choices ?? []).map((set) => `${list(set.values)} taken out`),
         ...(c.choices ?? []).map((set) => [set.choice, set.price, set.sku ? `SKU ${set.sku}` : null, set.sell === false ? 'no longer sold' : set.sell === true ? 'sold again' : null].filter(Boolean).join(' ')),
-        c.collections ? (c.collections.length ? `in ${list(c.collections)}` : 'in no collection') : null,
+        c.collections ? (c.collections.length ? `in ${list(c.collections)}` : 'in no category') : null,
         c.on_home_page === true ? 'on your home page' : c.on_home_page === false ? 'off your home page' : null,
         change.attachment ? (c.photo_as === 'added' ? 'your photo added after the others' : 'your photo first') : null,
         c.main_photo ? `photo ${c.main_photo} now first, on its cards` : null,
@@ -323,18 +323,18 @@ export function createChat({ shadow, request, showSaved, openPhoto, openPublish,
             } else if (change.type === 'start_afresh') {
                 item.append(el('b', '', `${change.label}: `), document.createTextNode('the template\u2019s samples removed, ready for your own'));
             } else if (change.type === 'collection_here_add') {
-                item.append(el('b', '', `${change.label}: `), document.createTextNode('a new collection, empty for now'));
+                item.append(el('b', '', `${change.label}: `), document.createTextNode('a new category, empty for now'));
             } else if (change.type === 'collection_rename') {
                 item.append(el('b', '', `${change.label}: `), document.createTextNode(`renamed \u201C${change.name}\u201D`));
             } else if (change.type === 'collection_delete') {
-                item.append(el('b', '', `${change.label}: `), document.createTextNode('collection deleted'));
+                item.append(el('b', '', `${change.label}: `), document.createTextNode('category deleted'));
             } else if (change.type === 'collection_move') {
                 item.append(el('b', '', `${change.label}: `), document.createTextNode(`moved to ${change.to}`));
             } else if (change.type === 'product_add' && change.collection) {
                 item.append(el('b', '', `${change.label}: `), document.createTextNode(`added to ${change.collection} at ${change.price}`));
             } else if (change.type === 'collection_add') {
                 const count = change.products?.length ?? 0;
-                item.append(el('b', '', `${change.label}: `), document.createTextNode(`a new collection, ${count ? `${count} product${count === 1 ? '' : 's'} in it` : 'empty for now'}`));
+                item.append(el('b', '', `${change.label}: `), document.createTextNode(`a new category, ${count ? `${count} product${count === 1 ? '' : 's'} in it` : 'empty for now'}`));
             } else if (change.type === 'product_change') {
                 item.append(el('b', '', `${change.label}: `), document.createTextNode(productChangeSaid(change)));
             } else if (change.type === 'delete') {

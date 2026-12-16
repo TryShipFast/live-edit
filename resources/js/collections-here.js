@@ -31,7 +31,7 @@ export const collectionPlaceOf = (node) => {
     if (said) return said;
     const kind = node?.dataset?.kitCollection;
 
-    return kind === 'group' ? 'Groups of extras' : kind === 'kinds' ? 'Kinds' : 'Collections';
+    return kind === 'group' ? 'Groups of extras' : kind === 'kinds' ? 'Kinds' : 'Categories';
 };
 
 /*
@@ -46,7 +46,7 @@ export const keptCollectionsIn = (root = document) => [...root.querySelectorAll(
     const own = (node.closest('[data-kit-collection-place]')?.getAttribute('data-kit-collection-place') ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
     const place = own || collectionPlaceOf(template) || collectionPlaceOf(node);
 
-    return { template, item, list: template.parentElement, place: place === 'Collections' && node.dataset.kitCollection === 'group' ? 'Groups of extras' : place, kind: node.dataset.kitCollection === 'course' ? 'course' : 'group' };
+    return { template, item, list: template.parentElement, place: place === 'Categories' && node.dataset.kitCollection === 'group' ? 'Groups of extras' : place, kind: node.dataset.kitCollection === 'course' ? 'course' : 'group' };
 }).filter(Boolean);
 
 /*
@@ -56,7 +56,7 @@ export const keptCollectionsIn = (root = document) => [...root.querySelectorAll(
  */
 export const firstCollectionNameIn = (root = document) => {
     const place = (keptCollectionsIn(root).find((one) => one.kind === 'course')?.place ?? '').replace(/^the\s+/i, '').trim();
-    const plain = place && !/^(collections?|groups of extras)$/i.test(place) ? place : 'Products';
+    const plain = place && !/^(collections?|categor(y|ies)|groups of extras)$/i.test(place) ? place : 'Products';
 
     return plain.charAt(0).toUpperCase() + plain.slice(1);
 };
@@ -106,7 +106,7 @@ export const freshCollection = (copy, { title, headingKey = '', listKey = '' }, 
 const saidOn = (node, attr, most = 40) => (node?.closest?.(`[${attr}]`)?.getAttribute(attr) ?? '').replace(/\s+/g, ' ').trim().slice(0, most);
 export const shopSectionOf = (node) => saidOn(node, 'data-kit-shop-section');
 export const shopThingOf = (node) => saidOn(node, 'data-kit-shop-thing') || 'product';
-export const shopGroupOf = (node) => saidOn(node, 'data-kit-shop-group') || 'collection';
+export const shopGroupOf = (node) => saidOn(node, 'data-kit-shop-group') || 'category';
 /** A line under the section's heading, in the template's words (data-kit-shop-hint), and where it comes in the tab (data-kit-shop-order). */
 export const shopHintOf = (node) => saidOn(node, 'data-kit-shop-hint', 160);
 export const shopOrderOf = (node) => {
@@ -121,7 +121,7 @@ export const shopOrderOf = (node) => {
 export const shopNewHintOf = (node) => saidOn(node, 'data-kit-shop-new-hint', 160);
 /** "dishes", "extras": a thing's word for many. */
 export const many = (word) => (/(s|sh|ch|x|z)$/i.test(word) ? `${word}es` : /[^aeiou]y$/i.test(word) ? `${word.slice(0, -1)}ies` : `${word}s`);
-export const whatANewOneIs = ({ group = 'collection', thing = 'product', said = '' } = {}) => said || `A ${group} puts ${many(thing)} together under one name customers see, like a heading in your shop.`;
+export const whatANewOneIs = ({ group = 'category', thing = 'product', said = '' } = {}) => said || `A ${group} puts ${many(thing)} together under one name customers see, like a heading in your shop.`;
 /** "a dish", "an extra": the word with its article, for + Add a dish. */
 export const withArticle = (word) => `${/^[aeiou]/i.test(word) && !/^(one|uni|use|eu)/i.test(word) ? 'an' : 'a'} ${word}`;
 

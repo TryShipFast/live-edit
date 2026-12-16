@@ -161,7 +161,7 @@ export const COLUMNS = [
     { id: 'name', head: 'Name', kind: 'text', always: true },
     { id: 'price', head: 'Price', kind: 'text' },
     { id: 'sku', head: 'SKU', kind: 'text' },
-    { id: 'collections', head: 'Collections', kind: 'read' },
+    { id: 'collections', head: 'Categories', kind: 'read' },
     { id: 'featured', head: 'Featured', kind: 'tick' },
     { id: 'stock', head: 'Stock', kind: 'count' },
     { id: 'options', head: 'Options', kind: 'read', always: true },

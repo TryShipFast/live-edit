@@ -221,14 +221,14 @@ describe('the Shop tab: products, collections, pay on delivery and discount code
         ],
     };
 
-    it('opens every product in one grid, and calls them collections', () => {
+    it('opens every product in one grid, and calls them categories', () => {
         const container = document.createElement('div');
         let opened = 0;
         renderShopPanel({ container, config: { products: [{ id: 'kemi', name: 'Kemi', href: '/k' }], fields: [] }, save: async () => {}, products: () => { opened += 1; }, categories: collections, newCategory: () => {} });
         container.querySelector('.le-shop-products-grid').click();
         expect(opened).toBe(1);
-        expect(container.querySelector('[data-shop-part="categories"] h3').textContent).toBe('Collections');
-        expect(container.querySelector('.le-new-category-btn').textContent).toBe('+ New collection');
+        expect(container.querySelector('[data-shop-part="categories"] h3').textContent).toBe('Categories');
+        expect(container.querySelector('.le-new-category-btn').textContent).toBe('+ New category');
     });
 
     it('lists products sold as cards on a shared page, each Edit opening that page, with no grid that cannot read them', () => {
