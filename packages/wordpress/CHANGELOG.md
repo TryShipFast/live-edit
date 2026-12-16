@@ -1,5 +1,16 @@
 # ShipFast Live Edit for WordPress
 
+## 0.25.5 (16 Dec 2026)
+
+- A product added from the home page is never a package (owner: "it still find a way to internal redirect and create
+  it as a package"). The home page's packages, copied from Packages, were the first collection Add a product offered
+  there until the other pages had been read; rice pressed in before then went in as a package. That list is never
+  offered now, Add waits until the menu's collections are found, and a package section whose kinds cannot be read is
+  never a plain collection.
+- Add a product saves without leaving the page (owner: "why should adding a product reloads that's a bad UX in
+  itself"). A product whose collection is on another page is added there from where the owner is, and the page and
+  the Shop tab are brought up to date in place, with no reload.
+
 ## 0.25.4 (15 Dec 2026)
 
 - A product never becomes a package unless its collection was chosen (owner: "the fact that a prdct redirects to

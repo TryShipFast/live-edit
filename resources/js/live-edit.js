@@ -32,7 +32,7 @@ import { computedOf, computedKind } from './computed.js';
 import { uploadWidget } from './upload.js';
 import { renderSeoPanel } from './seo.js';
 import { productCardsSaid } from './product-cards-said.js';
-import { attachADownload, downloadAttachedWords, mainShopCollection, priceLike, renderShopPanel, shopPriceSample, withWhatsappNumber } from './shop.js';
+import { attachADownload, downloadAttachedWords, jsonObjectAt, mainShopCollection, priceLike, renderShopPanel, shopPriceSample, withWhatsappNumber } from './shop.js';
 import { productChanged, renderProductForm, renderProductsList } from './product-form.js';
 import { cardOf as productCardOf, cardSettingsChanged, listsOf as listsInCard, renderCardParts } from './card-parts.js';
 import { renderCsvImport, renderNewCollection, renderSearchPanel, renderTableEditor } from './collections-panel.js';
@@ -1784,8 +1784,9 @@ const bootLiveEdit = () => {
             notify,
             // "Save shop details": the page brought up to date in place and the tab drawn again from what was saved;
             // adding or removing a delivery choice or a product changes the checkout's lists, so those still reload
-            done: async (message, { inPlace = false } = {}) => {
-                if (inPlace && await refreshInPlace()) {
+            done: async (message, { inPlace = false, shopChanged = false } = {}) => {
+                // a product added: the page and the tab's own list brought up to date, nothing reloaded
+                if (inPlace && await refreshInPlace() && (!shopChanged || await shopAsTheHostHasItNow())) {
                     renderShop();
                     ui.toast(message);
 
@@ -1818,7 +1819,8 @@ const bootLiveEdit = () => {
             } : null,
             categoryProducts: window.liveEditPages && window.liveEditShop?.products?.length ? openCategoryProducts : null,
             // a shop of cards with no page each (Ann's Kitchen's dishes): Add a product adds a card (shop.js addCardForm)
-            addCard: (spec) => addACard(spec),
+            addCard: (spec) => addACardWhereItGoes(spec),
+            addsCardsAnywhere: true,
             cardGroups: () => groupsOfCards(),
             cardGroupsEverywhere: () => groupsOnEveryPage(),
             // a shop's collections drawn on its page (data-kit-collection): listed, renamed, deleted, made and filled
@@ -5833,6 +5835,9 @@ const bootLiveEdit = () => {
                         const kinds = kindCollectionsIn(collection);
                         // a collection of kinds (a kitchen's packages): offered only when chosen, never by itself
                         if (kinds.length) return kinds.map((one) => ({ key: one.key, label: one.title, kinds: true, ...full }));
+                        // its kinds not found (no chip left, or not read): never a plain collection, where a product added
+                        // took the first package's kind (owner, 16 Dec 2026: "where the hell is Meal packages added")
+                        return [];
                     }
 
                     // a copy of products set up on another page (a kitchen's home page packages, drawn from Packages)
@@ -6310,10 +6315,11 @@ const bootLiveEdit = () => {
             const settings = choicesOfList(list.closest('[data-edit-choices]') ?? list);
             if (choiceKey && settings.length) await patiently(() => saveSetting(choiceKey, JSON.stringify(Object.fromEntries(settings.map((one) => [one.attr, '']))), said));
         };
-        const addACard = async ({ name, price, line = '', group, kind, collectionName = '' }) => {
+        // `root`: the page it is added on, this one or another read as the editor draws it (addACardWhereItGoes)
+        const addACard = async ({ name, price, line = '', group, kind, collectionName = '', root = document }) => {
             // a bare figure written like the shop's own prices ("10" in a CA$14.00 shop is CA$10.00), or, in a shop
             // emptied of its products, like its delivery prices and free-delivery figure
-            const priced = [...document.querySelectorAll('main [data-kit-price], [data-kit-rate], [data-kit-free-over]')].map((node) => node.textContent.trim()).find((words) => /\d/.test(words))
+            const priced = [...root.querySelectorAll('main [data-kit-price], [data-kit-rate], [data-kit-free-over]'), ...(root === document ? [] : document.querySelectorAll('main [data-kit-price], [data-kit-rate], [data-kit-free-over]'))].map((node) => node.textContent.trim()).find((words) => /\d/.test(words))
                 ?? (window.liveEditShop?.products ?? []).map((one) => String(one?.price ?? '').trim()).find((words) => /\d/.test(words)) ?? '';
             price = priceLike(price, priced);
             if (kind) {
@@ -6323,12 +6329,12 @@ const bootLiveEdit = () => {
             }
             // a kind of a shop whose collections are kinds (`<list>#<its chip>`): added to the list, saying the kind
             if (String(group ?? '').includes('#')) {
-                const kindOf = shopCollectionsOnThePage().find((one) => one.key === group);
+                const kindOf = shopCollectionsOnThePage(root).find((one) => one.key === group);
                 if (!kindOf) throw new Error('That collection is not on this page any more. Reload the page and try again.');
                 collectionName = kindOf.title;
                 group = kindOf.list.dataset.editList;
             }
-            const list = [...document.querySelectorAll('main [data-edit-list]')].find((one) => one.dataset.editList === group);
+            const list = [...root.querySelectorAll('main [data-edit-list]')].find((one) => one.dataset.editList === group);
             const items = list ? [...list.children].filter((child) => child.dataset.editItem) : [];
             const source = items.find(soldWhereItStands);
             const designedCard = list ? designedCardOf(list) : null;
@@ -6401,6 +6407,52 @@ const bootLiveEdit = () => {
             const sourceProduct = (source.matches('[data-kit-product]') ? source : source.querySelector('[data-kit-product]'))?.getAttribute('data-kit-product')?.split('--')[0] ?? null;
 
             return { id, product: sourceProduct ? `${sourceProduct}--${id}` : null };
+        };
+
+        /*
+         * Added where its collection is, without leaving this page (owner, 16 Dec 2026: "why should adding a product
+         * reloads that's a bad UX in itself"; chose "Add without leaving"): a collection on another page is read as the
+         * editor draws it (drafts over published, as groupsOnEveryPage reads it) and the card is added there.
+         */
+        const addACardWhereItGoes = async ({ where = null, ...spec }) => {
+            const away = (() => { try { return Boolean(where) && new URL(where, window.location.href).pathname.replace(/\/+$/, '') !== window.location.pathname.replace(/\/+$/, ''); } catch { return false; } })();
+            let root = document;
+            if (away) {
+                const response = await fetch(where, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
+                if (!response.ok) throw new Error('The page that collection is on could not be opened. Reload the page and try again.');
+                root = new DOMParser().parseFromString(await response.text(), 'text/html');
+            }
+            const made = await addACard({ ...spec, root });
+            // its page has one more product now: read again the next time the form asks
+            groupsElsewhere = null;
+
+            return made;
+        };
+        /*
+         * The Shop tab's facts as the host hands them now (window.liveEditShop, written into the page it serves), so a
+         * product added is listed without reloading. False where they cannot be read: the caller reloads then.
+         */
+        const shopAsTheHostHasItNow = async () => {
+            try {
+                const response = await fetch(window.location.href, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
+                if (!response.ok) return false;
+                const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+                const marker = 'window.liveEditShop=';
+                for (const script of doc.querySelectorAll('script:not([src])')) {
+                    const text = script.textContent ?? '';
+                    const at = text.indexOf(marker);
+                    if (at < 0) continue;
+                    const json = jsonObjectAt(text, at + marker.length);
+                    if (json === null) return false;
+                    window.liveEditShop = JSON.parse(json);
+
+                    return true;
+                }
+
+                return false;
+            } catch {
+                return false;
+            }
         };
 
         /** A list's order saved as its value (and its partner's, for tabs and their panels). */
