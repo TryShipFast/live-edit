@@ -1783,6 +1783,8 @@ const bootLiveEdit = () => {
             done: async (message, { inPlace = false, shopChanged = false } = {}) => {
                 // a product added: the page and the tab's own list brought up to date, nothing reloaded
                 if (inPlace && await refreshInPlace() && (!shopChanged || await shopAsTheHostHasItNow())) {
+                    // a product added on another page (a package from the menu page) is listed with it at once
+                    if (shopChanged) { groupsElsewhere = null; await readCollectionsAway(true); }
                     renderShop();
                     ui.toast(message);
 
@@ -6592,9 +6594,20 @@ const bootLiveEdit = () => {
                 // the collection it is in, where a shop's collections are its kinds (data-kit-collection-name)
                 if (collectionName && designedCard.inCollection) for (const key of keysOf(designedCard.inCollection)) put(key, collectionName, `“${name}”: in “${collectionName}”`);
                 await Promise.all(saving);
+                /*
+                 * The list emptied before this page was opened (every package deleted) has no card to draw the new one
+                 * from: the design's card, kept out of sight in it as an emptied list keeps one, so it is drawn at once
+                 * (owner, 16 Dec 2026: "a new package disseappears too after creating it").
+                 */
+                if (designedCard.html && !list.querySelector(':scope > template[data-le-kept-item]')) {
+                    const kept = list.ownerDocument.createElement('template');
+                    kept.setAttribute('data-le-kept-item', '');
+                    kept.innerHTML = designedCard.html;
+                    if (kept.content.firstElementChild?.hasAttribute('data-edit-item')) list.append(kept);
+                }
                 await saveListOrder(list, [...keep, id], `${groupLabel}: Added “${name}”`);
 
-                return { id, product: designedCard.product ? `${designedCard.product}--${id}` : null };
+                return { id, list: list.dataset.editList, product: designedCard.product ? `${designedCard.product}--${id}` : null };
             }
             const { copyOfItem } = await import('./content.js');
             const id = copyId(source.dataset.editItem);
@@ -6630,7 +6643,7 @@ const bootLiveEdit = () => {
             // the copy's product, as the host names it: the design's product it was copied from, then the copy's id
             const sourceProduct = (source.matches('[data-kit-product]') ? source : source.querySelector('[data-kit-product]'))?.getAttribute('data-kit-product')?.split('--')[0] ?? null;
 
-            return { id, product: sourceProduct ? `${sourceProduct}--${id}` : null };
+            return { id, list: list.dataset.editList, product: sourceProduct ? `${sourceProduct}--${id}` : null };
         };
 
         /*
@@ -6657,11 +6670,54 @@ const bootLiveEdit = () => {
                 root = await readAsTheEditorDrawsIt(away ? where : window.location.href);
                 spec = { ...spec, group: list };
             }
-            const made = await addACard({ ...spec, root });
+            const { photo = null, items = [], ...card } = spec;
+            const made = await addACard({ ...card, root });
             // its page has one more product now: read again the next time the form asks
             groupsElsewhere = null;
+            if (made?.list && made?.id && (photo || items.length)) {
+                // the card as it is drawn now: on this page, in place; on another, that page as the host serves it now
+                const drawnRoot = away ? await readAsTheEditorDrawsIt(where) : (await refreshInPlace(), document);
+                await fillTheNewCard(drawnRoot, made, { photo, items, name: card.name ?? '' }).catch((error) => console.warn('[live-edit] the new card was added; its photo or lines were not:', error.message));
+            }
 
             return made;
+        };
+        /*
+         * A package added with its photo and what is in it (owner, 16 Dec 2026: "Packages needs a photos too"; "and items
+         * in the package"): saved on its card as its form saves them, the photo as the card's picture, the lines as its
+         * "What's in it" (card-parts.js, made-from.js).
+         */
+        const fillTheNewCard = async (root, made, { photo = null, items = [], name = '' } = {}) => {
+            const list = [...root.querySelectorAll('main [data-edit-list]')].find((one) => one.dataset.editList === made.list);
+            const card = list?.querySelector(`:scope > [data-edit-item="${CSS.escape(made.id)}"]`);
+            // not drawn yet: added all the same, its photo and lines left to its form (its pencil), never added twice
+            if (!card) return false;
+            if (photo) {
+                const picture = card.querySelector('img[data-edit-img]');
+                const key = (picture?.getAttribute('data-edit-img') ?? '').replace(/^setting:/, '');
+                if (key) {
+                    await patiently(() => saveSetting(key, photo, `“${name}”: its photo`));
+                    await patiently(() => saveSetting(`${key}Alt`, name, `“${name}”: its photo's description`));
+                }
+            }
+            const lines = items.map((one) => String(one ?? '').trim()).filter(Boolean);
+            if (lines.length && card.querySelector('[data-kit-made-from]')) {
+                const { copyOfItem } = await import('./content.js');
+                const more = renderCardParts({
+                    card,
+                    root,
+                    record: {},
+                    copyOf: copyOfItem,
+                    newId: (source) => copyId(source),
+                    save: (key, value, what) => patiently(() => saveSetting(key, value, `${what} of ${name}`)),
+                });
+                if (more?.madeFrom) {
+                    more.madeFrom.setLines(lines);
+                    await more.save();
+                }
+            }
+
+            return true;
         };
         /*
          * A dish's groups of extras set up in its own form (extras-in-form.js; owner, 16 Dec 2026: "still no way to add
@@ -11920,7 +11976,13 @@ const bootLiveEdit = () => {
                 const pressed = node.closest('a, button, li') ?? node;
                 const name = ((pressed.querySelector?.('[data-kit-collection-label]') ?? pressed).textContent ?? '').replace(/\s+/g, ' ').trim();
 
-                return { element: opensCollections, kind: 'collections', focus: name, page: pressed.closest('a[href]')?.href ?? null, box: opensCollections, label: 'Categories: press to change them' };
+                // its page in the editor (data-editor-href, or worked out as the host does), never the address the browser makes of
+                // a relative link: on the home page at .../edit, "menu/#rice" is .../menu/, a page nothing answers (owner,
+                // 16 Dec 2026: "this happens when you go to the honmpage and clkc on group of categeries")
+                const link = pressed.closest('a[href]');
+                const page = link ? (link.dataset.editorHref || window.liveEditEditorAddress?.(link.getAttribute('href')) || link.href) : null;
+
+                return { element: opensCollections, kind: 'collections', focus: name, page, box: opensCollections, label: 'Categories: press to change them' };
             }
             const embed = embedOf(node);
             if (embed) return { element: embed.element, kind: embed.kind, box: embed.element, label: embed.kind === 'video' ? 'Video: press to change it' : 'Map: press to change it' };

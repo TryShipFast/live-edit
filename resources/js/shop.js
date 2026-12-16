@@ -903,6 +903,23 @@ export const renderShopPanel = ({
                 for (const product of collection.products) {
                     const row = el('li', 'le-shop-thing');
                     row.append(el('span', 'le-shop-thing-name', product.name || 'Untitled'), el('span', 'le-shop-thing-price', product.price || ''));
+                    /*
+                     * Edit and Delete on each, as Your products has them (owner, 16 Dec 2026: "there must be a way to edit
+                     * packae"; "right now it has no delete or edit"): Edit opens its form, with its photos and what is in it.
+                     */
+                    const known = designed.find((one) => String(one?.id) === String(product.id)) ?? null;
+                    const tools = el('span', 'le-shop-thing-tools');
+                    if (openProduct && product.id) {
+                        const edit = iconButton('le-shop-edit le-shop-thing-edit', 'pencil', `Edit ${product.name || 'this product'}`);
+                        edit.addEventListener('click', () => openProduct(String(product.id)));
+                        tools.append(edit);
+                    }
+                    if (deleteListed && known && (known.href || known.copy)) {
+                        const bin = iconButton('le-icon-btn--danger le-shop-thing-delete', 'bin', `Delete ${product.name || 'this product'}`);
+                        bin.addEventListener('click', () => deleteListed({ ...known, name: product.name || known.name }));
+                        tools.append(bin);
+                    }
+                    if (tools.childElementCount) row.append(tools);
                     things.append(row);
                 }
                 li.append(things);
@@ -1943,8 +1960,68 @@ export const renderShopPanel = ({
             kind.append(option);
         }
         if (kinds.length) form.append(labelled(kind, 'What are you adding?', 'It is listed with the others of its kind, with a page of its own like theirs.'));
-        form.append(labelled(name, 'Product name'), labelled(price, 'Price', sample ? `Type the amount: it is shown like your other prices, ${sample}.` : `With its figure, as customers read it: ${example(15000)}.`),
-            labelled(line, 'A line about it (optional)', 'What customers read under its name.'));
+        const nameField = labelled(name, 'Product name');
+        form.append(nameField, labelled(price, 'Price', sample ? `Type the amount: it is shown like your other prices, ${sample}.` : `With its figure, as customers read it: ${example(15000)}.`),
+            labelled(line, 'Short description (optional)', 'A sentence customers see under its name.'));
+        /*
+         * A package is asked for as one, with its photo and what is in it, in this same form (owner, 16 Dec 2026: "it says
+         * product name" "instead of package name"; "Packages needs a photos too"; "and items in the package").
+         */
+        const packFields = el('div', 'le-shop-pack-fields');
+        packFields.hidden = true;
+        let packPhoto = null;
+        let uploading = false;
+        if (upload) {
+            const wrap = el('div', 'le-field le-shop-pack-photo');
+            wrap.append(el('p', 'le-label', 'Photo'));
+            const row = el('div', 'le-category-photo-row');
+            const thumb = el('img', 'le-category-photo-thumb');
+            thumb.alt = '';
+            thumb.hidden = true;
+            const choose = button('le-btn-outline le-shop-pack-photo-choose', '+ Add a photo');
+            const box = el('input');
+            box.type = 'file';
+            box.accept = 'image/*';
+            box.hidden = true;
+            choose.addEventListener('click', () => box.click());
+            box.addEventListener('change', async () => {
+                const file = box.files?.[0];
+                box.value = '';
+                if (!file) return;
+                uploading = true;
+                choose.disabled = true;
+                choose.textContent = 'Uploading the photo\u2026';
+                try {
+                    packPhoto = await upload(file);
+                    thumb.src = packPhoto;
+                    thumb.hidden = false;
+                    choose.textContent = 'Change photo';
+                } catch (error) {
+                    notify(error?.message || 'That photo did not upload. Please try again.');
+                    choose.textContent = packPhoto ? 'Change photo' : '+ Add a photo';
+                } finally {
+                    uploading = false;
+                    choose.disabled = false;
+                }
+            });
+            row.append(thumb, choose, box);
+            wrap.append(row, el('p', 'le-hint', 'Shown on its card.'));
+            packFields.append(wrap);
+        }
+        const has = el('textarea', 'le-input le-shop-pack-has');
+        has.id = 'le-shop-card-has';
+        has.rows = 4;
+        has.placeholder = 'Jollof rice\nGrilled chicken\nA drink';
+        packFields.append(labelled(has, 'What\u2019s in it', 'One thing on each line.'));
+        form.append(packFields);
+        let packing = false;
+        const packMode = (on) => {
+            packing = Boolean(on);
+            packFields.hidden = !packing;
+            nameField.querySelector('label').textContent = packing ? 'Package name' : 'Product name';
+            name.placeholder = packing ? 'For example: Lunch combo' : (designed[0]?.name ? `For example: ${designed[0].name}` : 'Product name');
+            form.querySelector('.le-shop-new-go')?.replaceChildren(packing ? 'Add this package' : 'Add this product');
+        };
         /*
          * Not asked (owner, 15 Dec 2026: "anns kitchen is still asking for collection when you're creating a product";
          * chose "Don't ask, put it on the menu"): a new product goes in the first collection with room on the page that
@@ -1991,6 +2068,7 @@ export const renderShopPanel = ({
                 return;
             }
             const one = groups.find((g) => g.key === group.value);
+            packMode(one?.kinds);
             goesIn.textContent = one?.makesFirst ? `Your shop has no category yet, so it goes in a new one called \u201c${one.label}\u201d${one.page ? ` on ${one.page}` : ''}. Rename it any time under Categories.`
                 : one ? `It goes in \u201c${one.label}\u201d${one.page ? ` on ${one.page}` : ''}.`
                 : groups.length ? 'Your menu has no category to add it to. Add one under Categories on your menu page first, then add the product.' : '';
@@ -2052,7 +2130,8 @@ export const renderShopPanel = ({
         form.addEventListener('submit', async (event) => {
             event.preventDefault();
             if (loading) return notify('One moment: the categories on your menu are still being found.');
-            if (!name.value.trim()) return notify('Give the product a name.');
+            if (!name.value.trim()) return notify(packing ? 'Give the package a name.' : 'Give the product a name.');
+            if (uploading) return notify('One moment: the photo is still uploading.');
             if (!/\d/.test(price.value)) return notify(`Give it a price, with its figure: ${example(15000)}.`);
             const same = (one) => String(one ?? '').trim().toLowerCase() === name.value.trim().toLowerCase();
             const twin = designed.find((one) => same(one.name));
@@ -2094,12 +2173,13 @@ export const renderShopPanel = ({
             // leaves this page (owner, 16 Dec 2026: chose "Add without leaving")
             if (addsCardsAnywhere) {
                 try {
-                    await addCard({ name: name.value.trim(), price: price.value.trim(), line: line.value.trim(), group: chosen.key, ...(chosen.where ? { where: chosen.where } : {}), ...(chosen.makesFirst ? { makesFirst: chosen.label } : {}) });
+                    const filled = packing ? { ...(packPhoto ? { photo: packPhoto } : {}), items: has.value.split('\n').map((one) => one.trim()).filter(Boolean) } : {};
+                    await addCard({ name: name.value.trim(), price: price.value.trim(), line: line.value.trim(), group: chosen.key, ...(chosen.where ? { where: chosen.where } : {}), ...(chosen.makesFirst ? { makesFirst: chosen.label } : {}), ...filled });
                     done?.(`${name.value.trim()} is added to ${chosen.label}${chosen.where && chosen.page ? ` on ${chosen.page}` : ''}.`, { inPlace: true, shopChanged: true });
                 } catch (error) {
                     notify(error.message);
                     go.disabled = false;
-                    go.textContent = 'Add this product';
+                    go.textContent = packing ? 'Add this package' : 'Add this product';
                 }
 
                 return;
