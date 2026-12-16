@@ -35,6 +35,7 @@ import { renderSeoPanel } from './seo.js';
 import { productCardsSaid } from './product-cards-said.js';
 import { attachADownload, downloadAttachedWords, jsonObjectAt, mainShopCollection, priceLike, renderShopPanel, shopPriceSample, withWhatsappNumber } from './shop.js';
 import { PRODUCT_VIDEO_BYTES, productChanged, renderProductForm, renderProductsList } from './product-form.js';
+import { showTheSavedPhotos } from './saved-photos.js';
 import { cardOf as productCardOf, cardSettingsChanged, listsOf as listsInCard, renderCardParts } from './card-parts.js';
 import { lineForPart, rowsFrom } from './made-from.js';
 import { renderCsvImport, renderNewCollection, renderSearchPanel, renderTableEditor } from './collections-panel.js';
@@ -6884,7 +6885,7 @@ const bootLiveEdit = () => {
          * `back` is where: the Shop tab, Your products, the Search tab, or a function that draws the view again.
          * False, and nothing shown, where the page cannot be read: the caller reloads then.
          */
-        const inPlaceAfterTheDrawer = async (message, back = 'Shop') => {
+        const inPlaceAfterTheDrawer = async (message, back = 'Shop', after = null) => {
             if (window.__liveEditReact) return false;
             const fresh = await pageAsTheHostHasItNow();
             // a page that could not be read is still brought up to date with the saved words, never reloaded for it
@@ -6894,6 +6895,8 @@ const bootLiveEdit = () => {
                 for (const name of ['liveEditShop', 'liveEditPages', 'liveEditCollections', 'liveEditLists']) if (window[name]) factsIn(fresh, name);
             }
             if (!await refreshInPlace()) return false;
+            // what the host draws from a record when it serves the page (a card's photo), drawn here as it would
+            if (typeof after === 'function') try { after(); } catch { /* the next reload draws it */ }
             // the collections on their own page, as they are now, before the tab lists them again
             groupsElsewhere = null;
             await readCollectionsAway(true);
@@ -6916,8 +6919,8 @@ const bootLiveEdit = () => {
         // cards) is redrawn in place like any other words.
         const saleDrawnByTheDesign = () => [...document.querySelectorAll('[data-kit-sale]')].some((line) => !line.closest('[data-kit-sale-redraws]'));
         /* The same, reloading where it cannot be done in place (no content API, a React host, the page unread). */
-        const backAfterTheDrawer = async (message, back = 'Shop') => {
-            if (await inPlaceAfterTheDrawer(message, back)) return;
+        const backAfterTheDrawer = async (message, back = 'Shop', after = null) => {
+            if (await inPlaceAfterTheDrawer(message, back, after)) return;
             sessionStorage.setItem('tb_editing', '1');
             if (typeof back === 'string') try { sessionStorage.setItem('le-open-tab', back); } catch { /* a convenience */ }
             reloadWithToast(message);
@@ -10167,6 +10170,8 @@ const bootLiveEdit = () => {
             const holder = el('div', 'le-product-holder');
             const builder = window.liveEditPages;
             const saved = [];
+            // the record as Save wrote it, for its photos on the page
+            let savedRecord = null;
             /*
              * A product sold by its card alone: the rest of its card in the form too (card-parts.js), what it serves,
              * what is in it, the extras it takes, read from the card on this page (owner, 14 Dec 2026, Ann's Kitchen:
@@ -10271,6 +10276,7 @@ const bootLiveEdit = () => {
                 save: async (key, value) => {
                     await saveSetting(key, value, product.record?.name ?? 'the product');
                     saved.push(key);
+                    if (key === product.key) try { savedRecord = JSON.parse(value); } catch { /* not a record */ }
                     await theShopListSays(key, value);
                 },
                 upload: async (file) => {
@@ -10296,7 +10302,10 @@ const bootLiveEdit = () => {
                     savedTogether([...new Set(saved)], 'Product');
                     // in place where the design draws nothing of a sale itself as the page loads (owner, 16 Dec 2026:
                     // "nothing done on the drawer should reload for better UX")
-                    if (!saleDrawnByTheDesign()) { void backAfterTheDrawer(message, from); return; }
+                    // its photo on its cards straight away, as the host draws it from the record (owner, 17 Dec 2026:
+                    // "while editing dish upload a photo needs publush to show and always asking for reloading")
+                    const photosShown = () => showTheSavedPhotos(document, productId, savedRecord?.photos, answer.photoBase ?? '');
+                    if (!saleDrawnByTheDesign()) { void backAfterTheDrawer(message, from, photosShown); return; }
                     sessionStorage.setItem('tb_editing', '1');
                     if (from) try { sessionStorage.setItem('le-open-tab', from); } catch { /* a convenience */ }
                     reloadWithToast(message);

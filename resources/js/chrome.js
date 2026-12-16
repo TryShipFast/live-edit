@@ -632,10 +632,12 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-product-form .le-product-photo { position: relative; display: grid; gap: 6px; padding: 0; }
 .le-product-form .le-product-photo img { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 10px; border: 1px solid var(--le-line); background: var(--le-soft); }
 .le-product-photo-first { position: absolute; top: 6px; left: 6px; padding: 2px 8px; border-radius: 999px; background: var(--le-ink); color: #fff; font-size: 11px; font-weight: 600; }
-.le-product-photo-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.le-product-photo-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; align-items: stretch; }
 .le-product-photo-tools .le-product-photo-replace { grid-column: 1 / -1; order: 1; }
-.le-product-photo-tools .le-chip-btn { min-height: 36px; min-width: 0; padding: 0 4px; }
+.le-product-photo-tools .le-chip-btn { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 36px; min-height: 36px; min-width: 0; margin: 0; padding: 0; line-height: 1; border-radius: 10px; }
+.le-product-photo-tools .le-product-photo-tool svg { display: block; width: 16px; height: 16px; flex: none; }
 .le-product-photo-remove { color: var(--le-danger); }
+.le-product-photo-tools .le-product-photo-remove:not(:disabled) { border-color: rgba(225,29,72,.35); }
 .le-product-no-photo, .le-product-uploading { grid-column: 1 / -1; margin: 0; }
 .le-product-options-list { display: grid; gap: 12px; }
 .le-product-form .le-product-option { display: grid; gap: 8px; margin: 0; padding: 12px; border: 1px solid var(--le-line); border-radius: 12px; min-width: 0; }
