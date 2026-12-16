@@ -73,23 +73,41 @@ export const choicesOf = (list) => {
         }));
 };
 
+/*
+ * The controls a setting takes its choices from, on this page or the one it names (pagesForChoices), and the page they
+ * were read on: { controls, doc, read }. `read` is false where they could not be looked for (no page read yet, a bad
+ * selector): the template's own options stand then. An empty list that was read means none is left there.
+ */
+export const controlsFor = (choice, root = document) => {
+    if (!choice.from) return { controls: [], doc: null, read: false };
+    try {
+        const here = [...root.querySelectorAll(choice.from)];
+        if (here.length) return { controls: here, doc: root, read: true };
+        // on another page (pagesForChoices): the owner's own there, the ones they added and renamed included
+        if (choice.page && fetched.has(pageKey(choice.page))) {
+            const away = fetched.get(pageKey(choice.page));
+
+            return { controls: [...away.querySelectorAll(choice.from)], doc: away, read: true };
+        }
+    } catch {
+        return { controls: [], doc: null, read: false };
+    }
+
+    return { controls: [], doc: null, read: false };
+};
+/** Pages read for choices, forgotten once the owner changed what they offer (a group of extras made in a dish's form). */
+export const forgetChoicePages = () => {
+    fetched.clear();
+    asked.clear();
+};
+
 /** The choices on offer for one setting, in the filter's order: [{ value, label }]. */
 export const optionsFor = (choice, root = document) => {
     if (!choice.from) return choice.options ?? [];
-    let controls = [];
-    try {
-        controls = [...root.querySelectorAll(choice.from)];
-        // on another page (pagesForChoices): the owner's own there, the ones they added and renamed included
-        if (!controls.length && choice.page && fetched.has(pageKey(choice.page))) {
-            controls = [...fetched.get(pageKey(choice.page)).querySelectorAll(choice.from)];
-            // read there and none left (the owner deleted every group of extras): none offered, never the design's own
-            // (owner, 15 Dec 2026: "they have been deleted before", of Sides, Swallow, Proteins and Drinks on a new package)
-            if (!controls.length) return [];
-        }
-    } catch {
-        return choice.options ?? [];
-    }
-    if (!controls.length) return choice.options ?? [];
+    const { controls, read } = controlsFor(choice, root);
+    // read there and none left (the owner deleted every group of extras): none offered, never the design's own
+    // (owner, 15 Dec 2026: "they have been deleted before", of Sides, Swallow, Proteins and Drinks on a new package)
+    if (!controls.length) return read && choice.page ? [] : (choice.options ?? []);
     const seen = new Set();
     const out = [];
     for (const control of controls) {
@@ -129,12 +147,17 @@ export const pagesForChoices = async (doc = document) => {
 /** Whether a choice's options wait on another page not read yet (a panel opened before pagesForChoices finished). */
 const waitsOnPage = (choice, doc) => Boolean(choice.page && choice.from && !doc.querySelector(choice.from) && !fetched.has(pageKey(choice.page))
     && !(asked.has(pageKey(choice.page)) && asked.get(pageKey(choice.page)).done));
+/** The address a setting's page is opened at in the editor: its own link's editor address where the host adds one. */
+export const pageAddressFor = (page, doc = document) => {
+    const target = new URL(page, doc.baseURI).pathname.replace(/index\.html$/, '');
+    const link = [...doc.querySelectorAll('a[href]')].find((a) => new URL(a.href, doc.baseURI).pathname.replace(/index\.html$/, '') === target);
+
+    return link?.dataset?.editorHref || link?.href || new URL(page, doc.baseURI).href;
+};
 const readPage = (doc, page, key) => {
     const reading = (async () => {
         // the page's own link on this page carries the editor's address (data-editor-href) where the host adds one
-        const target = new URL(page, doc.baseURI).pathname.replace(/index\.html$/, '');
-        const link = [...doc.querySelectorAll('a[href]')].find((a) => new URL(a.href, doc.baseURI).pathname.replace(/index\.html$/, '') === target);
-        const address = link?.dataset?.editorHref || link?.href || new URL(page, doc.baseURI).href;
+        const address = pageAddressFor(page, doc);
         try {
             const answer = await fetch(address, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
             if (!answer.ok) return;

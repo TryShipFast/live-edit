@@ -1,5 +1,16 @@
 # ShipFast Live Edit for WordPress
 
+## 0.25.9 (16 Dec 2026)
+
+- A dish's extras and their prices are set up in its own form, as food ordering apps do it (owner: "still no way to
+  add extras and prices"; "is there a way we can simplify this, this is difficult for novices"; "if there are certain
+  ways a thing is done, we can copy it and improve it"). Where "Paid extras offered with it" was a row of ticks, each
+  group of extras now shows with its tick and, once ticked, its extras as rows of a name and a price, with × to take
+  one out and + Add an extra under it. + New group makes a group there, ticked on the dish. A group's name is changed
+  where it is. Save product keeps it all, says first what is missing (an extra with no price, a new group with no
+  name), and the page is drawn again in place. A group is the same on every dish that offers it, so an extra and its
+  price are typed once. Where the shop cannot make groups from the form, the ticks stay as they were.
+
 ## 0.25.8 (16 Dec 2026)
 
 - Nothing done in the drawer reloads the page (owner: "edit collection still reloads the page"; "nothing done on the
