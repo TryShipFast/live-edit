@@ -417,10 +417,10 @@ export const renderShopPanel = ({
     if (startEmpty && (samples.length || categories.some((category) => !category.made) || sampleCode)) {
         const fresh = el('section', 'le-shop-section le-shop-afresh');
         fresh.dataset.shopPart = 'afresh';
-        fresh.append(el('p', 'le-shop-afresh-say', 'The products and categories you see are the template\u2019s samples. They show the design; they are not yours to edit.'));
+        fresh.append(el('p', 'le-shop-afresh-say', 'These products and categories are samples that show the design. Swap them for your own.'));
         const go = button('le-btn le-wide le-shop-start-empty', 'Start afresh');
         go.addEventListener('click', () => startEmpty());
-        fresh.append(go, el('p', 'le-hint', 'Removes every sample product and category in one go, so you add your own. Anything you added stays.'));
+        fresh.append(go, el('p', 'le-hint', 'Clears all the samples so you can add your own. Anything you added stays.'));
         parts.push(fresh);
     }
 
@@ -432,8 +432,8 @@ export const renderShopPanel = ({
     if (designed.length || own.length || catalogue || importProducts || Object.keys(config?.lists ?? {}).length) {
         const total = designed.length + own.length;
         const part = section(`Your products (${total})`, openProduct
-            ? 'What your shop sells. The pencil opens a product: its photos, name, price, options and categories, in one place. The bin deletes it.'
-            : 'What your shop sells. Edit opens the page a product is on: change its name, price, photos and description there by clicking them.', 'products');
+            ? 'What your shop sells. Press the pencil to change a product, or the bin to delete it.'
+            : 'What your shop sells. Press Edit to open a product\u2019s page, then click its name, price or photos to change them.', 'products');
         // the grid reads one product per page: a product sold as a card on a shared page (`shown`) is edited there
         if (products && (designed.some((product) => product.href || (openProduct && product.shown)) || own.length)) {
             const grid = button('le-btn le-wide le-shop-products-grid', 'Edit products');
@@ -749,7 +749,10 @@ export const renderShopPanel = ({
     // 2. Categories.
     let groups = null;
     if (newCategory && categories.length) {
-        groups = section('Categories', 'Groups of products, each a page your customers can open. Choose products picks which products a category shows; nothing is deleted.', 'categories');
+        // plain words, with one of the shop's own categories as the example (owner, 16 Dec 2026: "make sure it's in a layman
+        // terms and not AI jargons")
+        const example = categories.find((one) => one.title?.trim())?.title.trim();
+        groups = section('Categories', `Each category is a page of products${example ? `, like ${example}` : ''}. Press Choose products to pick what it shows.`, 'categories');
         const rows = el('ul', 'le-shop-list le-shop-categories');
         for (const category of categories) {
             /*
