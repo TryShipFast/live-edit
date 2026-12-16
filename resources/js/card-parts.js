@@ -109,8 +109,30 @@ export const renderCardParts = ({ card, record = {}, save, copyOf, newId, doc = 
         if (focusOn && (focusOn === one.node || one.node.contains(focusOn))) focus = box;
     }
 
+    /*
+     * The list that says what the product holds (data-kit-made-from: a package's "What's in it"): drawn by the product
+     * form with its Made from (made-from.js), one list of products and typed lines, here only kept in its place.
+     */
+    let madeFrom = null;
     // each list: rows of its lines, as the form's sizes are drawn
     const rowsOf = lists.map((one) => {
+        if (!madeFrom && one.list.matches('[data-kit-made-from]')) {
+            const slot = el('div', 'le-card-made-from');
+            part.append(slot);
+            const state = { ...one, rows: one.items.map((row) => ({ ...row, now: row.was })), madeFrom: true };
+            madeFrom = {
+                label: one.label,
+                most: Number.isFinite(one.most) && one.most > 0 ? one.most : null,
+                lines: one.items.map((row) => row.was).filter(Boolean),
+                slot,
+                // the lines to write on Save product: kept on the card's own items where it has them, in order
+                setLines: (lines) => {
+                    state.rows = lines.map((now, n) => (n < state.items.length ? { ...state.items[n], now } : { id: null, item: null, key: null, was: '', now }));
+                },
+            };
+
+            return state;
+        }
         const holder = el('div', 'le-field le-card-list');
         holder.append(el('p', 'le-label', one.label));
         const rows = el('div', 'le-product-sizes');
@@ -213,7 +235,7 @@ export const renderCardParts = ({ card, record = {}, save, copyOf, newId, doc = 
      */
     const drawn = [...card.querySelectorAll('[data-kit-computed]')].find((node) => node.closest('[data-edit-item]') === card && !node.hasAttribute('data-kit-from-page'));
     const next = drawn ? boxes.find((one) => drawn.compareDocumentPosition(one.node) & 4) : null;
-    const before = next?.box.closest('.le-card-part') ?? (drawn && rowsOf.length ? part.querySelector('.le-card-list') : null);
+    const before = next?.box.closest('.le-card-part') ?? (drawn && rowsOf.length ? part.querySelector('.le-card-list, .le-card-made-from') : null);
     for (const field of settingFields) part.insertBefore(field, before ?? null);
 
     if (elsewhere.length) {
@@ -253,7 +275,8 @@ export const renderCardParts = ({ card, record = {}, save, copyOf, newId, doc = 
                     continue;
                 }
                 // a new line: a copy of the list's first, its own words saved under the copy's key first
-                const source = state.items[0].item;
+                const source = state.items[0]?.item;
+                if (!source) continue;
                 const id = newId(source.dataset.editItem);
                 const copy = copyOf(source, id);
                 const words = copy.matches(WORDS) ? copy : copy.querySelector(WORDS);
@@ -278,7 +301,7 @@ export const renderCardParts = ({ card, record = {}, save, copyOf, newId, doc = 
         for (const [attribute, value] of Object.entries(settingsBefore)) card.setAttribute(attribute, value);
     };
 
-    return { part, isChanged, check, save: saveAll, restore, focus: () => focus?.focus() };
+    return { part, isChanged, check, save: saveAll, restore, focus: () => focus?.focus(), madeFrom };
 };
 
 /** The card a product is sold by on this page: the one pressed, else its first card in main; null when none. */

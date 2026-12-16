@@ -1,5 +1,22 @@
 # ShipFast Live Edit for WordPress
 
+## 0.26.0 (16 Dec 2026)
+
+- A package is built from the shop's own products (owner: "the thing is we have discounts and we have packages"; "how
+  can the current form build packages"; "i should be able to type whats in a package"; "a general shop that would work
+  for all ecommerce"). Where a card's list says what is in it (`data-kit-made-from`), its form shows one list: each
+  line one of the shop's products with how many (− and +), or words typed in, with + Add a product and + Type a line.
+  Under it: what the products cost bought separately, and what the package's price saves. The products picked are
+  its Made from, so its stock is counted from theirs; the card's lines are written from them ("2 × Jollof Rice"),
+  keeping the typed ones. Made from changed by chat rewrites the card's lines the same way.
+- A sale on any product, even one sold by its card. A sale line inside a card (`data-kit-sale`) is read and written
+  by Sale and stock like a product page's, from this page or the card's own page. A design that draws its sales
+  itself as the words change says so (`data-kit-sale-redraws`), and the drawer then saves without reloading.
+- A dish's extras say what they are (owner, of the dish form: "nothing helps novice to understand"). Every group of
+  extras shows its extras and prices, offered on the dish or not; the tick reads "Offer Sides with this dish"; the
+  form says extras are things a customer adds to the dish for a price; each group says a change shows on every dish
+  that offers it; + New group is now + Add a group of extras, like Drinks.
+
 ## 0.25.9 (16 Dec 2026)
 
 - A dish's extras and their prices are set up in its own form, as food ordering apps do it (owner: "still no way to

@@ -68,9 +68,9 @@ export const renderExtrasEditor = ({ choice, controls, ticked, host, doc = docum
 
     const field = el('div', 'le-field le-card-setting le-extras');
     field.append(el('p', 'le-label', choice.label));
-    field.append(el('p', 'le-hint', 'Tick each group this dish offers. A group and its prices are the same on every dish that offers it.'));
+    field.append(el('p', 'le-hint', 'Things a customer can add to this dish for a price, like a side or a drink. They choose them when they put the dish in their cart.'));
     const holder = el('div', 'le-extras-groups');
-    const newGroup = el('button', 'le-btn-outline le-wide le-extras-new-group', '+ New group');
+    const newGroup = el('button', 'le-btn-outline le-wide le-extras-new-group', '+ Add a group of extras, like Drinks');
     newGroup.type = 'button';
     field.append(holder, newGroup);
     const sample = host.sample || '';
@@ -82,18 +82,13 @@ export const renderExtrasEditor = ({ choice, controls, ticked, host, doc = docum
         groups.forEach((group, g) => {
             const box = el('div', `le-extras-group${group.on ? ' is-on' : ''}`);
             const head = el('div', 'le-row le-extras-head');
-            const tick = el('input', 'le-extras-tick');
-            tick.type = 'checkbox';
-            tick.checked = group.on;
-            tick.setAttribute('aria-label', `Offer ${group.nameNow || 'this group'} with this dish`);
-            tick.addEventListener('change', () => { group.on = tick.checked; draw(); });
             const name = el('input', 'le-input le-extras-group-name');
             name.type = 'text';
             name.value = group.nameNow;
-            name.placeholder = 'Group name, like Proteins';
+            name.placeholder = 'Group name, like Sides';
             name.setAttribute('aria-label', 'Name of this group of extras');
-            name.addEventListener('input', () => { group.nameNow = name.value; });
-            head.append(tick, name);
+            name.addEventListener('input', () => { group.nameNow = name.value; offerWords.textContent = offerSaid(); });
+            head.append(name);
             if (group.isNew) {
                 const drop = el('button', 'le-chip-x', '×');
                 drop.type = 'button';
@@ -101,51 +96,59 @@ export const renderExtrasEditor = ({ choice, controls, ticked, host, doc = docum
                 drop.addEventListener('click', () => { groups.splice(g, 1); draw(); });
                 head.append(drop);
             }
-            box.append(head);
-            if (group.on) {
-                const rows = el('div', 'le-extras-rows');
-                group.rows.forEach((row, r) => {
-                    const line = el('div', 'le-row le-extras-row');
-                    const rowName = el('input', 'le-input le-extras-name');
-                    rowName.type = 'text';
-                    rowName.value = row.nameNow;
-                    rowName.placeholder = 'Extra, like Fried plantain';
-                    rowName.setAttribute('aria-label', `${group.nameNow || 'Group'}: extra ${r + 1}`);
-                    rowName.addEventListener('input', () => { row.nameNow = rowName.value; });
-                    const rowPrice = el('input', 'le-input le-extras-price');
-                    rowPrice.type = 'text';
-                    rowPrice.inputMode = 'decimal';
-                    rowPrice.value = row.priceNow;
-                    rowPrice.placeholder = sample ? `Price, like ${sample}` : 'Price';
-                    rowPrice.setAttribute('aria-label', `Price of ${row.nameNow || `extra ${r + 1}`}`);
-                    rowPrice.addEventListener('input', () => { row.priceNow = rowPrice.value; });
-                    const gone = el('button', 'le-chip-x', '×');
-                    gone.type = 'button';
-                    gone.setAttribute('aria-label', `Take out ${row.nameNow || `extra ${r + 1}`}`);
-                    gone.addEventListener('click', () => {
-                        if (!row.isNew) group.removed.push(row.id);
-                        group.rows.splice(r, 1);
-                        draw();
-                    });
-                    line.append(rowName, rowPrice, gone);
-                    rows.append(line);
-                });
-                if (!group.rows.length) rows.append(el('p', 'le-hint', 'No extras in this group yet.'));
-                const add = el('button', 'le-link-btn le-extras-add', '+ Add an extra');
-                add.type = 'button';
-                const full = group.most !== null && group.rows.length >= group.most;
-                add.disabled = full;
-                if (full) add.title = `A group holds ${group.most} extras at most.`;
-                add.addEventListener('click', () => {
-                    group.rows.push({ id: null, nameNow: '', priceNow: '', isNew: true });
+            // the tick says what it does, in words beside it
+            const offer = el('label', 'le-extras-offer');
+            const tick = el('input', 'le-extras-tick');
+            tick.type = 'checkbox';
+            tick.checked = group.on;
+            const offerSaid = () => `Offer ${group.nameNow.trim() || 'this group'} with this dish`;
+            const offerWords = el('span', '', offerSaid());
+            tick.addEventListener('change', () => { group.on = tick.checked; box.classList.toggle('is-on', group.on); });
+            offer.append(tick, offerWords);
+            box.append(head, offer);
+            const rows = el('div', 'le-extras-rows');
+            group.rows.forEach((row, r) => {
+                const line = el('div', 'le-row le-extras-row');
+                const rowName = el('input', 'le-input le-extras-name');
+                rowName.type = 'text';
+                rowName.value = row.nameNow;
+                rowName.placeholder = 'Extra, like Fried plantain';
+                rowName.setAttribute('aria-label', `${group.nameNow || 'Group'}: extra ${r + 1}`);
+                rowName.addEventListener('input', () => { row.nameNow = rowName.value; });
+                const rowPrice = el('input', 'le-input le-extras-price');
+                rowPrice.type = 'text';
+                rowPrice.inputMode = 'decimal';
+                rowPrice.value = row.priceNow;
+                rowPrice.placeholder = sample ? `Price, like ${sample}` : 'Price';
+                rowPrice.setAttribute('aria-label', `Price of ${row.nameNow || `extra ${r + 1}`}`);
+                rowPrice.addEventListener('input', () => { row.priceNow = rowPrice.value; });
+                const gone = el('button', 'le-chip-x', '×');
+                gone.type = 'button';
+                gone.setAttribute('aria-label', `Take out ${row.nameNow || `extra ${r + 1}`}`);
+                gone.addEventListener('click', () => {
+                    if (!row.isNew) group.removed.push(row.id);
+                    group.rows.splice(r, 1);
                     draw();
-                    box.querySelector('.le-extras-row:last-of-type .le-extras-name')?.focus();
                 });
-                box.append(rows, add);
-            }
+                line.append(rowName, rowPrice, gone);
+                rows.append(line);
+            });
+            if (!group.rows.length) rows.append(el('p', 'le-hint', 'No extras in this group yet. Add each one with its price.'));
+            const add = el('button', 'le-link-btn le-extras-add', '+ Add an extra');
+            add.type = 'button';
+            const full = group.most !== null && group.rows.length >= group.most;
+            add.disabled = full;
+            if (full) add.title = `A group holds ${group.most} extras at most.`;
+            add.addEventListener('click', () => {
+                group.rows.push({ id: null, nameNow: '', priceNow: '', isNew: true });
+                draw();
+                box.querySelector('.le-extras-row:last-of-type .le-extras-name')?.focus();
+            });
+            box.append(rows, add);
+            if (!group.isNew) box.append(el('p', 'le-hint le-extras-shared', `A change here shows on every dish that offers ${group.nameNow.trim() || 'this group'}.`));
             holder.append(box);
         });
-        if (!groups.length) holder.append(el('p', 'le-hint', 'No groups of extras yet. Make the first one here.'));
+        if (!groups.length) holder.append(el('p', 'le-hint', 'No extras yet. Add a group, like Sides, then each extra in it with its price.'));
         newGroup.disabled = !roomForGroups();
         newGroup.title = newGroup.disabled ? `This design shows ${mostGroups} groups at most.` : '';
     };
