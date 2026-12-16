@@ -234,3 +234,16 @@ describe('the grid', () => {
         expect(grid.querySelector('button.le-btn-primary').disabled).toBe(false);
     });
 });
+
+describe('a product sold by its card has its stock in the grid, from any page (16 Dec 2026)', () => {
+    it('finds the count the host keeps as "menu#rice" for the card product "rice"', () => {
+        const stock = [
+            { product: 'menu#rice', name: 'Rice', size: '', quantity: 12 },
+            { product: '#jollof-lunch-combo', name: 'Jollof Lunch Combo', size: '', quantity: null },
+            { product: 'products/kemi', name: 'Kemi', size: '', quantity: 3 },
+        ];
+        expect(stockFor({ id: 'rice', name: 'Rice', path: '' }, stock).own.quantity).toBe(12);
+        expect(stockFor({ id: 'jollof-lunch-combo', name: 'Jollof Lunch Combo', path: '' }, stock).own.product).toBe('#jollof-lunch-combo');
+        expect(stockFor({ id: 'beans', name: 'Beans', path: '' }, stock).own).toBeNull();
+    });
+});

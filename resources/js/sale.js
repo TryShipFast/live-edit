@@ -266,7 +266,10 @@ export const STOCK_HEAD = 'In stock';
 export const stockOf = (product, stock = []) => {
     const path = String(product.path ?? '').replace(/^\/+|\/+$/g, '');
 
-    return stock.filter((row) => row.product === product.id || (path && (path === row.product || path.endsWith(`/${row.product}`))) || (!row.product && row.name === product.name));
+    // a product sold by its card on a shared page is counted as "menu#rice" (the host's TheStockAShopKeeps): its own id after "#"
+    const cardId = (row) => (String(row.product ?? '').includes('#') ? String(row.product).split('#').pop() : null);
+
+    return stock.filter((row) => row.product === product.id || (product.id && cardId(row) === product.id) || (path && (path === row.product || path.endsWith(`/${row.product}`))) || (!row.product && row.name === product.name));
 };
 
 /** A product's stock as the host keeps it: its own count (no sizes), or one count for each size. */

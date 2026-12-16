@@ -21,8 +21,14 @@ const WORDS = '[data-edit^="setting:"]';
 const keyOf = (node, attribute = 'data-edit') => String(node?.getAttribute?.(attribute) ?? '').replace(/^setting:/, '');
 const said = (node) => String(node?.getAttribute?.('data-edit-value') ?? node?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
+/*
+ * A label the design puts before a part ("Goes with:", "Allergens:"): the design's own words, changed on the page if at
+ * all, never a box in a product's form (owner, 16 Dec 2026, on Rice's form: "Before the extras / Goes with:").
+ */
+const isLabel = (node) => node.matches('b, strong, dt, label') || /^before\b/i.test(node.getAttribute('data-edit-label') ?? '');
+
 /** The parts of `card` its form holds already, or that are not the owner's to type. */
-const notHere = (node, card, record) => node.closest('[data-kit-computed], button, [data-kit-action], select, textarea, [data-kit-sale], [data-kit-variant], [data-variant-row]')
+const notHere = (node, card, record) => isLabel(node) || node.closest('[data-kit-computed], button, [data-kit-action], select, textarea, [data-kit-sale], [data-kit-variant], [data-variant-row]')
     || node.matches('img, picture, [data-kit-name], [data-kit-price]')
     || (record.sku && node.matches('[data-kit-sku]'))
     || (record.desc && node.matches('[data-kit-about]'))
@@ -54,7 +60,7 @@ export const partsOf = (card, record = {}) => [...card.querySelectorAll(WORDS)]
  * draws for an item added as a copy of `item` (content.js copyOfItem); `newId(source)` mints the copy's id.
  * Answers { part, isChanged(), save(), restore() }, or null when the card has nothing more than the form holds.
  */
-export const renderCardParts = ({ card, record = {}, save, copyOf, newId, doc = document, focusOn = null, pageOf = () => null }) => {
+export const renderCardParts = ({ card, record = {}, save, copyOf, newId, doc = document, root = doc, focusOn = null, pageOf = () => null }) => {
     const el = (tag, className, text) => {
         const node = doc.createElement(tag);
         if (className) node.className = className;
@@ -63,14 +69,18 @@ export const renderCardParts = ({ card, record = {}, save, copyOf, newId, doc = 
     };
     const parts = partsOf(card, record);
     const lists = listsOf(card);
-    const choices = choiceKey(card) ? choicesOf(card.closest('[data-edit-choices]')).map((choice) => ({ choice, options: optionsFor(choice, doc) })).filter((one) => one.options.length) : [];
+    // its settings, offered from the page they are on (`root`: the card's own page, when it is not this one)
+    const declared = choiceKey(card) ? choicesOf(card.closest('[data-edit-choices]')).map((choice) => ({ choice, options: optionsFor(choice, root) })) : [];
+    const choices = declared.filter((one) => one.options.length);
+    // offered from the website and none left there (every group of extras deleted): said, with where to make one
+    const noneYet = declared.filter((one) => !one.options.length && one.choice.from);
     // parts drawn from another page (a home page's package, from Packages): said, with where to change them
     const elsewhere = [...card.querySelectorAll('[data-kit-computed][data-kit-from-page]')].filter((node) => node.closest('[data-edit-item]') === card);
-    if (!parts.length && !lists.length && !choices.length && !elsewhere.length) return null;
+    if (!parts.length && !lists.length && !choices.length && !noneYet.length && !elsewhere.length) return null;
 
     const part = el('section', 'le-product-part le-product-part-card');
     part.append(el('h3', 'le-shop-heading', 'Details'));
-    if (parts.length || lists.length || choices.length) part.append(el('p', 'le-hint', 'What its card says. Save product to keep it.'));
+    if (parts.length || lists.length || choices.length || noneYet.length) part.append(el('p', 'le-hint', 'What its card says. Save product to keep it.'));
     const boxes = [];
     let focus = null;
 
@@ -131,6 +141,12 @@ export const renderCardParts = ({ card, record = {}, save, copyOf, newId, doc = 
     // the card's settings: kept here until Save product, like the rest of the form
     const settings = {};
     const settingsBefore = {};
+    const settingFields = [];
+    for (const { choice } of noneYet) {
+        const field = el('div', 'le-field le-card-setting le-card-setting-none');
+        field.append(el('p', 'le-label', choice.label), el('p', 'le-hint le-hint--warn', 'Nothing to choose from yet. Make one in the Shop tab, under Collections, then tick it here.'));
+        settingFields.push(field);
+    }
     for (const { choice, options } of choices) {
         settingsBefore[choice.attr] = card.getAttribute(choice.attr) ?? '';
         settings[choice.attr] = chosen(card, choice);
@@ -170,8 +186,17 @@ export const renderCardParts = ({ card, record = {}, save, copyOf, newId, doc = 
             });
             field.append(pick);
         }
-        part.append(field);
+        settingFields.push(field);
     }
+    /*
+     * Where the card says them (Ann's Kitchen: "Goes with: Sides, Proteins", worked out from these ticks), not at the
+     * foot of the form (owner, 16 Dec 2026: "where is the place to add the extras and all"): before the first part
+     * the card shows after the words these settings draw, else last.
+     */
+    const drawn = [...card.querySelectorAll('[data-kit-computed]')].find((node) => node.closest('[data-edit-item]') === card && !node.hasAttribute('data-kit-from-page'));
+    const next = drawn ? boxes.find((one) => drawn.compareDocumentPosition(one.node) & 4) : null;
+    const before = next?.box.closest('.le-card-part') ?? (drawn && rowsOf.length ? part.querySelector('.le-card-list') : null);
+    for (const field of settingFields) part.insertBefore(field, before ?? null);
 
     if (elsewhere.length) {
         const page = pageOf(elsewhere[0].getAttribute('data-kit-from-page'));

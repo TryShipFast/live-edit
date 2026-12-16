@@ -1,5 +1,24 @@
 # ShipFast Live Edit for WordPress
 
+## 0.25.8 (16 Dec 2026)
+
+- Nothing done in the drawer reloads the page (owner: "edit collection still reloads the page"; "nothing done on the
+  drawer should reload for better UX"). Renaming, deleting or making a collection, moving or removing a product,
+  importing products, starting with an empty shop, saving a product's form and saving the products or sale grids now
+  save, redraw the page in place and keep the drawer where it was. Only where the design's own script draws a sale as
+  the page loads does a product's form or the sale grid still reload, so the sale shows.
+- A shop is a shop on every page (owner: "a shop is a shop irrespective of which page i'm on"). The Shop tab lists
+  the shop's collections, with Rename, Delete and + Add a product, on a page that does not draw them (Ann's Kitchen's
+  home page: its courses are on the menu), read from the page they are on; Open its page opens it there. A product's
+  form opened from another page reads its card, and the extras it offers, from the card's own page.
+- A product's extras are ticked where its card says them (owner, of Rice's form: "where is the place to add the
+  extras and all"). The ticks stand where "Goes with" is, not at the foot of the form; the design's labels ("Goes
+  with:", "Allergens:") are no longer boxes in the form; and where the website has no groups of extras left, the form
+  says so and where to make one.
+- Sale and stock lists every product, dishes sold by their card included, from any page (owner: "None of your
+  products can be put on sale here: their pages have no sale price"). A product whose card has no sale price in its
+  design says so and has its stock set there; where nothing can go on sale, the grid is Stock alone.
+
 ## 0.25.7 (16 Dec 2026)
 
 - The first collection a product makes is named after where it shows, as a collection is called (Ann's Kitchen:
