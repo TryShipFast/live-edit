@@ -679,6 +679,17 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-money { position: relative; display: flex; align-items: center; min-width: 0; }
 .le-product-form .le-money .le-money-box { width: 100%; min-width: 0; box-sizing: border-box; padding-left: calc(var(--le-sign, 1) * 1ch + 18px); font-variant-numeric: tabular-nums; }
 .le-product-form .le-money--percent .le-money-box { padding-left: 12px; padding-right: 28px; }
+.le-rich { display: flex; flex-direction: column; border: 1px solid var(--le-line, #d6d3cc); border-radius: 8px; overflow: hidden; background: #fff; }
+.le-rich-bar { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px; border-bottom: 1px solid var(--le-line, #d6d3cc); background: var(--le-soft, #f6f5f2); }
+.le-rich-btn { font: inherit; font-size: 13px; line-height: 1; padding: 7px 9px; min-height: 32px; border: 0; border-radius: 6px; background: transparent; color: var(--le-ink, #1f1d1a); cursor: pointer; }
+.le-rich-btn:hover, .le-rich-btn:focus-visible { background: #fff; }
+.le-rich-btn--bold { font-weight: 700; }
+.le-rich-btn--italic { font-style: italic; }
+.le-rich .le-rich-area { border: 0; border-radius: 0; min-height: 120px; max-height: 320px; overflow: auto; padding: 10px 12px; outline: none; white-space: normal; line-height: 1.5; }
+.le-rich .le-rich-area:focus { box-shadow: inset 0 0 0 2px var(--le-accent, #2563eb); }
+.le-rich-area ul, .le-rich-area ol { margin: 4px 0; padding-left: 22px; }
+.le-rich-area a { color: var(--le-accent, #2563eb); text-decoration: underline; }
+.le-rich-area--empty::before { content: attr(data-placeholder); color: var(--le-body, #8a857c); pointer-events: none; }
 .le-money-sign { position: absolute; left: 10px; color: var(--le-body); font-size: 14px; pointer-events: none; }
 .le-money-sign--after { left: auto; right: 10px; }
 .le-money-sign[hidden] { display: none; }

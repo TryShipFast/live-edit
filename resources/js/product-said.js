@@ -8,6 +8,8 @@
  * struck through, over "Price 3,500".
  */
 
+import { plainWords } from './rich-desc.js';
+
 const PRODUCT_KEY = /^shop\.product:/;
 
 export const isAProductKey = (key) => PRODUCT_KEY.test(String(key ?? ''));
@@ -39,7 +41,7 @@ const PARTS = [
     ['Name', (record) => (record.name ? `“${words(record.name)}”` : null)],
     ['Price', (record) => (record.price ? String(record.price) : null)],
     ['SKU', (record) => (record.sku ? String(record.sku) : null)],
-    ['Description', (record) => (record.desc ? `“${words(record.desc)}”` : null)],
+    ['Description', (record) => (record.desc ? `“${words(plainWords(record.desc))}”` : null)],
     ['Photos', (record) => {
         const photos = Array.isArray(record.photos) ? record.photos.filter(Boolean) : [];
 
