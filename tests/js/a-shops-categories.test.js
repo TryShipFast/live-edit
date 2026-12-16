@@ -84,7 +84,7 @@ describe("a shop's categories", () => {
         let went = null;
         renderNewCategory({ ui, config, save: async (key, value) => saved.push([key, value]), go: (href) => (went = href), notify: () => {} });
 
-        expect(ui.said.title).toBe('New collection');
+        expect(ui.said.title).toBe('New category');
         const create = ui.foot.querySelector('.le-create-category');
         expect(create.disabled).toBe(true);
 
@@ -116,7 +116,7 @@ describe("a shop's categories", () => {
         expect(saved[1][1]).toEqual(['wax', 'shine']);
         expect(saved[2][1].at(-1)).toEqual({ id: 'winter-care', title: 'Winter care', menu: true });
         await expect(makeCategory({ config, like: categories[2], title: 'About', save })).rejects.toThrow();
-        await expect(makeCategory({ config, like: categories[2], title: '  ', save })).rejects.toThrow('Give the collection a name.');
+        await expect(makeCategory({ config, like: categories[2], title: '  ', save })).rejects.toThrow('Give the category a name.');
     });
 
     /* Owner's open list, 10 Dec 2026: a New collection the plan refused left its sections and its products saved. */

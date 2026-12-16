@@ -17,7 +17,7 @@ const panel = (more = {}) => {
 describe('the Shop tab on a page that does not draw the collections', () => {
     it('says it is reading them while the page they are on is read', () => {
         const container = panel({ groupCollectionsReading: () => true });
-        expect(container.textContent).toContain('Reading your collections');
+        expect(container.textContent).toContain('Reading your categories');
         expect(container.querySelector('.le-open-collections')).toBeNull();
     });
 

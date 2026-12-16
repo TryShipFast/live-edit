@@ -1012,7 +1012,7 @@ export const renderProductForm = ({
     const wherePart = section('Where it shows', null, 'where');
     if (collections.length) {
         const box = el('fieldset', 'le-product-collections');
-        box.append(el('legend', 'le-label', 'Collections'));
+        box.append(el('legend', 'le-label', 'Categories'));
         for (const collection of collections) {
             const line = el('label', 'le-check');
             const tick = el('input');
@@ -1092,8 +1092,8 @@ export const renderProductForm = ({
         gone.addEventListener('click', async () => {
             const name = draft.name || start.name || 'this product';
             const yes = ask
-                ? await ask({ title: `Delete ${name}?`, subtitle: card ? 'Its card leaves your website. Undo brings it back.' : 'It leaves your shop: its page, its cards and every collection. Undo brings it back.', yes: 'Delete product', no: 'Keep it', danger: true })
-                : (doc.defaultView ?? window).confirm(`Delete ${name}? It leaves your shop: its page, its cards and every collection.`);
+                ? await ask({ title: `Delete ${name}?`, subtitle: card ? 'Its card leaves your website. Undo brings it back.' : 'It leaves your shop: its page, its cards and every category. Undo brings it back.', yes: 'Delete product', no: 'Keep it', danger: true })
+                : (doc.defaultView ?? window).confirm(`Delete ${name}? It leaves your shop: its page, its cards and every category.`);
             if (!yes) return;
             try {
                 await remove();
@@ -1165,7 +1165,7 @@ export const renderProductsList = ({ container, products, open, add = null, alik
     };
     container.replaceChildren();
     const box = el('div', 'le-products-list');
-    box.append(el('p', 'le-hint', 'Press a product to change its photos, name, price, options and collections.'));
+    box.append(el('p', 'le-hint', 'Press a product to change its photos, name, price, options and categories.'));
     for (const ids of alike) {
         const names = ids.map((id) => products.find((product) => product.id === id)?.record?.name).filter(Boolean);
         if (names.length) box.append(el('p', 'le-hint le-hint--warn', `“${names[0]}” is in your shop ${ids.length} times. Open each and delete the one you do not want.`));

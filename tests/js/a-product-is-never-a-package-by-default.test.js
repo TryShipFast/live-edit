@@ -37,12 +37,12 @@ describe('a product is never a package by default', () => {
     it('waits for the collections, and adds nothing pressed in before then', async () => {
         let answer;
         const { form, addCard, notify } = draw({ cardGroupsEverywhere: () => new Promise((resolve) => { answer = resolve; }) });
-        expect(form.querySelector('.le-shop-card-goes-in').textContent).toBe('Finding the collections on your menu…');
+        expect(form.querySelector('.le-shop-card-goes-in').textContent).toBe('Finding the categories on your menu…');
         expect(form.querySelector('.le-shop-new-go').disabled).toBe(true);
         fill(form);
         form.dispatchEvent(new Event('submit', { cancelable: true }));
         expect(addCard).not.toHaveBeenCalled();
-        expect(notify).toHaveBeenCalledWith('One moment: the collections on your menu are still being found.');
+        expect(notify).toHaveBeenCalledWith('One moment: the categories on your menu are still being found.');
         answer([{ ...homePacks, where: null, page: 'Home' }, ...menu]);
         await vi.waitFor(() => expect(form.querySelector('.le-shop-card-goes-in').textContent).toBe('It goes in “Rice meals” on The menu.'));
         expect(form.querySelector('.le-shop-new-go').disabled).toBe(false);
@@ -87,7 +87,7 @@ describe('a product added to a shop with no collection', () => {
 
     it('says it makes the first collection, and Add works', async () => {
         const { form } = draw({ addsCardsAnywhere: true, cardGroupsEverywhere: async () => [first] });
-        await vi.waitFor(() => expect(form.querySelector('.le-shop-card-goes-in').textContent).toBe('Your shop has no collection yet, so it goes in a new one called “Menu” on Menu. Rename it any time under Collections.'));
+        await vi.waitFor(() => expect(form.querySelector('.le-shop-card-goes-in').textContent).toBe('Your shop has no category yet, so it goes in a new one called “Menu” on Menu. Rename it any time under Categories.'));
         expect(form.querySelector('.le-shop-new-go').disabled).toBe(false);
         expect(form.querySelector('.le-shop-no-groups')).toBeNull();
     });

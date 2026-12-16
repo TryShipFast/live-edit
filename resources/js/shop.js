@@ -417,10 +417,10 @@ export const renderShopPanel = ({
     if (startEmpty && (samples.length || categories.some((category) => !category.made) || sampleCode)) {
         const fresh = el('section', 'le-shop-section le-shop-afresh');
         fresh.dataset.shopPart = 'afresh';
-        fresh.append(el('p', 'le-shop-afresh-say', 'The products and collections you see are the template\u2019s samples. They show the design; they are not yours to edit.'));
+        fresh.append(el('p', 'le-shop-afresh-say', 'The products and categories you see are the template\u2019s samples. They show the design; they are not yours to edit.'));
         const go = button('le-btn le-wide le-shop-start-empty', 'Start afresh');
         go.addEventListener('click', () => startEmpty());
-        fresh.append(go, el('p', 'le-hint', 'Removes every sample product and collection in one go, so you add your own. Anything you added stays.'));
+        fresh.append(go, el('p', 'le-hint', 'Removes every sample product and category in one go, so you add your own. Anything you added stays.'));
         parts.push(fresh);
     }
 
@@ -432,7 +432,7 @@ export const renderShopPanel = ({
     if (designed.length || own.length || catalogue || importProducts || Object.keys(config?.lists ?? {}).length) {
         const total = designed.length + own.length;
         const part = section(`Your products (${total})`, openProduct
-            ? 'What your shop sells. The pencil opens a product: its photos, name, price, options and collections, in one place. The bin deletes it.'
+            ? 'What your shop sells. The pencil opens a product: its photos, name, price, options and categories, in one place. The bin deletes it.'
             : 'What your shop sells. Edit opens the page a product is on: change its name, price, photos and description there by clicking them.', 'products');
         // the grid reads one product per page: a product sold as a card on a shared page (`shown`) is edited there
         if (products && (designed.some((product) => product.href || (openProduct && product.shown)) || own.length)) {
@@ -440,7 +440,7 @@ export const renderShopPanel = ({
             grid.addEventListener('click', () => products());
             part.append(grid, el('p', 'le-hint', openProduct
                 ? 'Every product with its photo and price: press one to change it.'
-                : 'Every product and size in one grid: price, SKU, collections, featured and stock.'));
+                : 'Every product and size in one grid: price, SKU, categories, featured and stock.'));
         }
         const ul = el('ul', 'le-shop-list le-shop-products');
         const row = (name, href, extra = [], id = null) => {
@@ -749,7 +749,7 @@ export const renderShopPanel = ({
     // 2. Categories.
     let groups = null;
     if (newCategory && categories.length) {
-        groups = section('Collections', 'Groups of products, each a page your customers can open. Choose products picks which products a collection shows; nothing is deleted.', 'categories');
+        groups = section('Categories', 'Groups of products, each a page your customers can open. Choose products picks which products a category shows; nothing is deleted.', 'categories');
         const rows = el('ul', 'le-shop-list le-shop-categories');
         for (const category of categories) {
             /*
@@ -775,7 +775,7 @@ export const renderShopPanel = ({
                 actions.append(choose);
             }
             if ((category.copies ?? []).length) {
-                const copy = button('le-link-btn le-category-duplicate', 'Copy', `Make a new collection like ${category.title}`);
+                const copy = button('le-link-btn le-category-duplicate', 'Copy', `Make a new category like ${category.title}`);
                 copy.addEventListener('click', () => newCategory(category));
                 actions.append(copy);
             }
@@ -798,14 +798,14 @@ export const renderShopPanel = ({
                     const back = () => head.replaceChildren(...shownBefore);
                     keep.addEventListener('click', async () => {
                         const title = input.value.trim();
-                        if (!title) { notify('Give the collection a name.'); input.focus(); return; }
+                        if (!title) { notify('Give the category a name.'); input.focus(); return; }
                         if (title === category.title) { back(); return; }
                         keep.disabled = true;
                         keep.textContent = 'Saving…';
                         try {
                             await renameCategory(category, title);
                         } catch (error) {
-                            notify(error?.message || 'The collection name could not be saved.');
+                            notify(error?.message || 'The category name could not be saved.');
                             keep.disabled = false;
                             keep.textContent = 'Save';
                         }
@@ -828,7 +828,7 @@ export const renderShopPanel = ({
             li.append(actions);
             rows.append(li);
         }
-        const add = button('le-btn-outline le-wide le-new-category-btn', '+ New collection');
+        const add = button('le-btn-outline le-wide le-new-category-btn', '+ New category');
         add.addEventListener('click', () => newCategory(null));
         groups.append(rows, add);
         parts.push(groups);
@@ -858,12 +858,12 @@ export const renderShopPanel = ({
     // every other page that draws them is read too (a kitchen's menu and its packages page), the tab drawn again once read
     const reading = groupCollectionActions && !groups && groupCollectionsReading() && Boolean(collectionsAt);
     if (reading) {
-        const away = section('Collections', 'How your products are grouped for customers, like the courses of a menu.', 'categories');
-        away.append(el('p', 'le-hint le-shop-collections-reading', 'Reading your collections…'));
+        const away = section('Categories', 'How your products are grouped for customers, like the sections of a menu.', 'categories');
+        away.append(el('p', 'le-hint le-shop-collections-reading', 'Reading your categories…'));
         parts.push(away);
     } else if (collectionsAt) {
-        const away = section('Collections', 'Your collections, like the courses of a menu, are on another page of your website. Open it to add, rename or fill them.', 'categories');
-        const go = button('le-btn-outline le-wide le-open-collections', 'Open your collections');
+        const away = section('Categories', 'Your categories, like the sections of a menu, are on another page of your website. Open it to add, rename or fill them.', 'categories');
+        const go = button('le-btn-outline le-wide le-open-collections', 'Open your categories');
         go.addEventListener('click', () => {
             const win = doc.defaultView ?? window;
             try { win.sessionStorage.setItem('le-open-tab', 'Shop'); } catch { /* one more press */ }
@@ -979,7 +979,7 @@ export const renderShopPanel = ({
      * Kitchen's menu: the menu itself, and the extras on Build your plate; owner, 15 Dec 2026: "Ask when it is made").
      * In a section it is named as the template names one there (+ New course, + New group of extras).
      */
-    const newCollectionForm = (places, { word = 'collection', placeholder = 'For example: Desserts', thing = 'product', said = '' } = {}) => {
+    const newCollectionForm = (places, { word = 'category', placeholder = 'For example: Desserts', thing = 'product', said = '' } = {}) => {
         const Word = word.charAt(0).toUpperCase() + word.slice(1);
         const add = button('le-btn-outline le-wide le-new-category-btn', `+ New ${word}`);
         const form = el('form', 'le-shop-new-collection');
@@ -1054,8 +1054,8 @@ export const renderShopPanel = ({
     if (sectioned) {
         const buckets = new Map();
         const bucketFor = (one, seen) => {
-            const name = one.shopSection || 'Collections';
-            if (!buckets.has(name)) buckets.set(name, { name, order: one.shopOrder ?? 99, seen, hint: one.shopHint || '', group: one.groupWord || 'collection', thing: one.thing || 'product', newHint: one.newHint || '', collections: [], places: [] });
+            const name = one.shopSection || 'Categories';
+            if (!buckets.has(name)) buckets.set(name, { name, order: one.shopOrder ?? 99, seen, hint: one.shopHint || '', group: one.groupWord || 'category', thing: one.thing || 'product', newHint: one.newHint || '', collections: [], places: [] });
 
             return buckets.get(name);
         };
@@ -1079,16 +1079,16 @@ export const renderShopPanel = ({
             if (!bucket.collections.length && bucket.whole) rows.append(collectionCard({ ...bucket.whole, thing: bucket.thing, removable: false, headingKey: '' }, { listed: true }));
             else if (!bucket.collections.length) rows.append(el('li', 'le-hint le-shop-no-collections', `Nothing here yet. Make the first with + New ${bucket.group}.`));
             part.append(rows);
-            if (bucket.places.length) part.append(...newCollectionForm(bucket.places, { word: bucket.group, thing: bucket.thing, said: bucket.newHint, placeholder: bucket.group === 'collection' ? 'For example: Desserts' : `Name the new ${bucket.group}` }));
+            if (bucket.places.length) part.append(...newCollectionForm(bucket.places, { word: bucket.group, thing: bucket.thing, said: bucket.newHint, placeholder: bucket.group === 'category' ? 'For example: Desserts' : `Name the new ${bucket.group}` }));
             parts.push(part);
         }
     } else if (onThePage.length || keptPlaces.length) {
-        groups = section('Collections', 'How your products are grouped for customers, like the courses of a menu. Add products to a collection, rename it, or make a new one.', 'categories');
+        groups = section('Categories', 'How your products are grouped for customers, like the sections of a menu. Add products to a category, rename it, or make a new one.', 'categories');
         const rows = el('ul', 'le-shop-list le-shop-categories le-shop-collections-here');
         // where each shows, said where a page has more than one place for them (the menu, the extras on Build your plate)
         const manyPlaces = new Set(onThePage.map((one) => one.place)).size > 1;
         for (const collection of onThePage) rows.append(collectionCard(collection, { manyPlaces }));
-        if (!onThePage.length) rows.append(el('li', 'le-hint le-shop-no-collections', 'No collections yet. Make your first with + New collection.'));
+        if (!onThePage.length) rows.append(el('li', 'le-hint le-shop-no-collections', 'No categories yet. Make your first with + New category.'));
         groups.append(rows);
         if (onThePage.some((one) => one.removable) || keptPlaces.length) {
             const places = [...new Set([...onThePage.filter((one) => one.removable).map((one) => one.place), ...keptPlaces].filter(Boolean))];
@@ -1651,7 +1651,7 @@ export const renderShopPanel = ({
         let known = [];
         try { known = await knownSkus(); } catch { known = []; }
         const chosen = (collections ?? []).map((value) => categories.find((category) => category.id === value || category.title === value)?.title).filter(Boolean);
-        if (chosen.length !== (collections ?? []).length) throw new Error('Choose a collection from this shop.');
+        if (chosen.length !== (collections ?? []).length) throw new Error('Choose a category from this shop.');
         if (!chosen.length) {
             const main = mainShopCollection(categories);
             if (main) chosen.push(main.title);
@@ -1747,7 +1747,7 @@ export const renderShopPanel = ({
         const ticks = [];
         if (choosable.length) {
             const box = el('fieldset', 'le-shop-new-categories');
-            box.append(el('legend', 'le-label', 'Show it in these collections'));
+            box.append(el('legend', 'le-label', 'Show it in these categories'));
             for (const category of choosable) {
                 const tag = el('label', 'le-check');
                 const tick = el('input');
@@ -1759,7 +1759,7 @@ export const renderShopPanel = ({
                 box.append(tag);
             }
             // named as the shop names it (it said "Shop" where Oxbow Hem's collection of everything is "All clothes")
-            form.append(box, el('p', 'le-hint', `New products appear in ${mainShop?.title ? `“${mainShop.title}”` : 'your shop'} automatically. Choose any other collections here too.`));
+            form.append(box, el('p', 'le-hint', `New products appear in ${mainShop?.title ? `“${mainShop.title}”` : 'your shop'} automatically. Choose any other categories here too.`));
         }
 
         const go = el('button', 'le-btn le-shop-new-go', 'Add this product');
@@ -1875,7 +1875,7 @@ export const renderShopPanel = ({
         let loading = everywhere;
         const sayWhere = () => {
             if (loading) {
-                goesIn.textContent = 'Finding the collections on your menu\u2026';
+                goesIn.textContent = 'Finding the categories on your menu\u2026';
                 goesIn.hidden = false;
                 goesIn.classList.remove('le-hint--warn');
                 form.querySelector('.le-shop-new-go')?.toggleAttribute('disabled', true);
@@ -1883,9 +1883,9 @@ export const renderShopPanel = ({
                 return;
             }
             const one = groups.find((g) => g.key === group.value);
-            goesIn.textContent = one?.makesFirst ? `Your shop has no collection yet, so it goes in a new one called \u201c${one.label}\u201d${one.page ? ` on ${one.page}` : ''}. Rename it any time under Collections.`
+            goesIn.textContent = one?.makesFirst ? `Your shop has no category yet, so it goes in a new one called \u201c${one.label}\u201d${one.page ? ` on ${one.page}` : ''}. Rename it any time under Categories.`
                 : one ? `It goes in \u201c${one.label}\u201d${one.page ? ` on ${one.page}` : ''}.`
-                : groups.length ? 'Your menu has no collection to add it to. Add one under Collections on your menu page first, then add the product.' : '';
+                : groups.length ? 'Your menu has no category to add it to. Add one under Categories on your menu page first, then add the product.' : '';
             goesIn.classList.toggle('le-hint--warn', !one && groups.length > 0);
             // nothing to say: no empty line between the last field and what follows (owner, 16 Dec 2026: "too much between")
             goesIn.hidden = !goesIn.textContent;
@@ -1898,7 +1898,7 @@ export const renderShopPanel = ({
             sayWhere();
         };
         if (everywhere) form.append(goesIn);
-        else if (groups.length > 1) form.append(labelled(group, 'Collection', 'The collection it is listed in. Change it later in the product\u2019s form.'));
+        else if (groups.length > 1) form.append(labelled(group, 'Category', 'The category it is listed in. Change it later in the product\u2019s form.'));
         const go = el('button', 'le-btn le-shop-new-go', 'Add this product');
         go.type = 'submit';
         /*
@@ -1928,8 +1928,8 @@ export const renderShopPanel = ({
             form.querySelector('.le-shop-groups-full')?.remove();
             form.querySelector('.le-shop-no-groups')?.remove();
             go.disabled = !roomy || (everywhere && !group.value);
-            if (!every.length) form.insertBefore(el('p', 'le-hint le-hint--warn le-shop-no-groups', 'Your shop has no collection to add a product to. Make one under Collections first.'), go.parentElement === form ? go : go.parentElement);
-            else if (!roomy) form.insertBefore(el('p', 'le-hint le-hint--warn le-shop-groups-full', 'Every collection is full. Delete a product from one first, then add yours.'), go.parentElement === form ? go : go.parentElement);
+            if (!every.length) form.insertBefore(el('p', 'le-hint le-hint--warn le-shop-no-groups', 'Your shop has no category to add a product to. Make one under Categories first.'), go.parentElement === form ? go : go.parentElement);
+            else if (!roomy) form.insertBefore(el('p', 'le-hint le-hint--warn le-shop-groups-full', 'Every category is full. Delete a product from one first, then add yours.'), go.parentElement === form ? go : go.parentElement);
         };
         // every group full: said before the owner types, not after they press Add
         const allFull = groups.length > 0 && !roomy;
@@ -1943,7 +1943,7 @@ export const renderShopPanel = ({
         cancelBeside(form, go);
         form.addEventListener('submit', async (event) => {
             event.preventDefault();
-            if (loading) return notify('One moment: the collections on your menu are still being found.');
+            if (loading) return notify('One moment: the categories on your menu are still being found.');
             if (!name.value.trim()) return notify('Give the product a name.');
             if (!/\d/.test(price.value)) return notify(`Give it a price, with its figure: ${example(15000)}.`);
             const same = (one) => String(one ?? '').trim().toLowerCase() === name.value.trim().toLowerCase();
@@ -1979,7 +1979,7 @@ export const renderShopPanel = ({
             }
             // where the form says it goes and nowhere else: with nothing said, nothing is added (never a package by default)
             const chosen = groups.find((one) => one.key === group.value) ?? (everywhere ? null : roomy ?? groups[0]);
-            if (!chosen) return notify('Choose the collection it goes in.');
+            if (!chosen) return notify('Choose the category it goes in.');
             go.disabled = true;
             go.textContent = 'Adding…';
             // added where its collection is, from this page, and the tab drawn again with it: nothing reloads, nothing

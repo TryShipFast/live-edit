@@ -68,7 +68,9 @@ export const renderExtrasEditor = ({ choice, controls, ticked, host, doc = docum
 
     const field = el('div', 'le-field le-card-setting le-extras');
     field.append(el('p', 'le-label', choice.label));
-    field.append(el('p', 'le-hint', 'Things a customer can add to this dish for a price, like a side or a drink. They choose them when they put the dish in their cart.'));
+    // the template's own words where it gives them, plain words where it doesn't (owner, 16 Dec 2026: "make sure it's in
+    // a layman terms")
+    field.append(el('p', 'le-hint', choice.hint || 'Things customers can add to this dish and pay for, like a side or a drink.'));
     const holder = el('div', 'le-extras-groups');
     const newGroup = el('button', 'le-btn-outline le-wide le-extras-new-group', '+ Add a group of extras, like Drinks');
     newGroup.type = 'button';

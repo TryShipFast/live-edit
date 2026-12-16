@@ -1,5 +1,16 @@
 # ShipFast Live Edit for WordPress
 
+## 0.26.3 (16 Dec 2026)
+
+- The editor says category where it said collection (owner: "people are familiar with category in ecommerce than
+  course"; asked whether the engine's own word should be category too: "yes please"). The Shop tab's Categories,
+  + New category, Manage categories, the product form's Categories and every message about one. A template's own word
+  (`data-kit-shop-group`) still wins. Search collections (lists of records a visitor searches) keep their name. Ask AI's
+  actions keep their names (add_collection and the rest).
+- A setting's heading in the product form sits close to its words (owner: "too much space between header and title"),
+  and the extras field says what extras are in plain words, or in the template's own words where it gives a hint
+  (owner: "make sure it's in a layman terms and not AI jargons").
+
 ## 0.26.2 (16 Dec 2026)
 
 - The sectioned Shop tab's parts are a tab bar (owner, of the chips Menu, Extras, Promos and Shop settings: "i prefer

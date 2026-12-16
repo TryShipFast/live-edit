@@ -596,7 +596,7 @@ const kindCollectionsOf = (node) => {
     const cards = [...list.children].filter((child) => child.dataset?.editItem);
 
     return [...chips.children].filter((chip) => chip.dataset?.editItem && !chip.matches('[data-kit-all]') && !chip.querySelector('[data-kit-all]')).map((chip) => {
-        const name = wordsOf(chip) || 'Collection';
+        const name = wordsOf(chip) || 'Category';
         const products = cards.filter((child) => wordsOf(child.querySelector('[data-kit-collection-name]')).toLowerCase() === name.toLowerCase()).map((child) => {
             const card = child.matches('[data-kit-product]') ? child : child.querySelector('[data-kit-product]');
 
@@ -619,7 +619,7 @@ export const pageCollectionsOf = (root) => [...root.querySelectorAll('[data-kit-
 
     return {
         key: cut(list.dataset.editList, 200),
-        name: cut((heading?.textContent ?? list.dataset.editListLabel ?? '').replace(/\s+/g, ' ').trim() || 'Collection', 120),
+        name: cut((heading?.textContent ?? list.dataset.editListLabel ?? '').replace(/\s+/g, ' ').trim() || 'Category', 120),
         products,
         place: collectionPlaceOf(node),
         can_delete: Boolean(collectionItemOf(node)),

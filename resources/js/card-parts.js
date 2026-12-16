@@ -184,7 +184,7 @@ export const renderCardParts = ({ card, record = {}, save, copyOf, newId, doc = 
     }
     for (const { choice } of noneYet) {
         const field = el('div', 'le-field le-card-setting le-card-setting-none');
-        field.append(el('p', 'le-label', choice.label), el('p', 'le-hint le-hint--warn', 'Nothing to choose from yet. Make one in the Shop tab, under Collections, then tick it here.'));
+        field.append(el('p', 'le-label', choice.label), el('p', 'le-hint le-hint--warn', 'Nothing to choose from yet. Make one in the Shop tab, under Categories, then tick it here.'));
         settingFields.push(field);
     }
     for (const { choice, options } of choices) {

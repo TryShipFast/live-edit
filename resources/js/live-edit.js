@@ -1570,7 +1570,7 @@ const bootLiveEdit = () => {
         const openNewCategory = (from = null, { including = null } = {}) => {
             if (!window.liveEditPages) return null;
             closeDrawer(true);
-            const handle = ui.modal({ title: 'New collection', size: 'is-medium' });
+            const handle = ui.modal({ title: 'New category', size: 'is-medium' });
             renderNewCategory({
                 ui: handle,
                 config: window.liveEditPages,
@@ -1799,7 +1799,7 @@ const bootLiveEdit = () => {
             startEmpty: window.liveEditPages ? () => askToStartWithAnEmptyShop() : null,
             deleteListed: window.liveEditPages ? async (product) => {
                 const name = product.name || 'this product';
-                if (!await askTo({ title: `Delete “${name}”?`, subtitle: 'It leaves your shop: its page, its cards and every collection. Nothing changes on your live website until you publish.', yes: 'Delete product', no: 'Keep it' })) return;
+                if (!await askTo({ title: `Delete “${name}”?`, subtitle: 'It leaves your shop: its page, its cards and every category. Nothing changes on your live website until you publish.', yes: 'Delete product', no: 'Keep it' })) return;
                 try {
                     await deleteProduct(product);
                 } catch (error) {
@@ -5952,7 +5952,7 @@ const bootLiveEdit = () => {
             const cards = [...list.children].filter((child) => child.dataset?.editItem);
 
             return [...chips.children].filter((chip) => chip.dataset?.editItem && !chip.querySelector('[data-kit-all]') && !chip.matches('[data-kit-all]')).map((chip) => {
-                const title = wordsIn(chip) || 'Collection';
+                const title = wordsIn(chip) || 'Category';
                 const words = chip.matches(EDITED) ? chip : chip.querySelector(EDITED);
                 const products = cards.map((child) => {
                     const card = child.matches('[data-kit-product]') ? child : child.querySelector('[data-kit-product]');
@@ -5982,7 +5982,7 @@ const bootLiveEdit = () => {
                 node, list, section, heading, products,
                 kind: node.dataset.kitCollection === 'course' ? 'course' : 'group',
                 key: list?.dataset.editList ?? '',
-                title: (heading?.textContent ?? list?.dataset.editListLabel ?? '').replace(/\s+/g, ' ').trim() || 'Collection',
+                title: (heading?.textContent ?? list?.dataset.editListLabel ?? '').replace(/\s+/g, ' ').trim() || 'Category',
                 headingKey: keyIn(words),
                 removable: Boolean(section),
                 place: collectionPlaceOf(node),
@@ -6127,8 +6127,8 @@ const bootLiveEdit = () => {
         const backToTheShop = (message) => backAfterTheDrawer(message, 'Shop');
         // each also done by Ask AI (chat: true), which draws the page again itself once its answer is shown
         const renameAGroupCollection = async (collection, title, { chat = false } = {}) => {
-            if (!collection.headingKey) throw new Error('This collection is renamed on the page: click its heading and type its new name.');
-            await saveSetting(collection.headingKey, title, `Collection renamed: “${collection.title}” is now “${title}”`);
+            if (!collection.headingKey) throw new Error('This category is renamed on the page: click its heading and type its new name.');
+            await saveSetting(collection.headingKey, title, `Category renamed: “${collection.title}” is now “${title}”`);
             // a kind: every product in it says its new name
             if (collection.kind === 'kind') {
                 for (const product of collection.products) {
@@ -6143,17 +6143,17 @@ const bootLiveEdit = () => {
             if (!collection.removable) throw new Error(`“${collection.title}” is part of this design: rename it or fill it instead.`);
             const many = collection.products.length;
             if (collection.kind === 'kind') {
-                if (!await askTo({ title: `Delete the “${collection.title}” collection?`, subtitle: many ? `Its ${many} ${many === 1 ? 'product stays' : 'products stay'} in your shop, under All. Undo brings it back.` : 'Undo brings it back.', yes: 'Delete collection', no: 'Keep it' })) return false;
+                if (!await askTo({ title: `Delete the “${collection.title}” category?`, subtitle: many ? `Its ${many} ${many === 1 ? 'product stays' : 'products stay'} in your shop, under All. Undo brings it back.` : 'Undo brings it back.', yes: 'Delete category', no: 'Keep it' })) return false;
                 const ids = [...collection.chips.children].filter((child) => child.dataset.editItem).map((child) => child.dataset.editItem).filter((id) => id !== collection.chip.dataset.editItem);
-                await saveListOrder(collection.chips, ids, `Collection deleted: “${collection.title}”`);
+                await saveListOrder(collection.chips, ids, `Category deleted: “${collection.title}”`);
                 if (!chat) backToTheShop(`“${collection.title}” is deleted.`);
 
                 return true;
             }
-            if (!await askTo({ title: `Delete the “${collection.title}” collection?`, subtitle: many ? `Its ${many} ${many === 1 ? 'product goes' : 'products go'} from the page too. Undo brings it back.` : 'Undo brings it back.', yes: 'Delete collection', no: 'Keep it' })) return false;
+            if (!await askTo({ title: `Delete the “${collection.title}” category?`, subtitle: many ? `Its ${many} ${many === 1 ? 'product goes' : 'products go'} from the page too. Undo brings it back.` : 'Undo brings it back.', yes: 'Delete category', no: 'Keep it' })) return false;
             const sections = collection.section.parentElement;
             const ids = [...sections.children].filter((child) => child.dataset.editItem).map((child) => child.dataset.editItem).filter((id) => id !== collection.section.dataset.editItem);
-            await saveListOrder(sections, ids, `Collection deleted: “${collection.title}”`);
+            await saveListOrder(sections, ids, `Category deleted: “${collection.title}”`);
             if (!chat) backToTheShop(`“${collection.title}” is deleted.`);
 
             return true;
@@ -6164,24 +6164,24 @@ const bootLiveEdit = () => {
             const addable = shopCollectionsOnThePage(root).filter((one) => one.removable);
             const there = place ? addable.filter((one) => one.place.toLowerCase() === String(place).trim().toLowerCase()) : addable;
             const keptPlaces = keptCollectionsIn(root).map((one) => one.place.toLowerCase());
-            if (place && !there.length && addable.length && !keptPlaces.includes(String(place).trim().toLowerCase())) throw new Error(`New collections show on ${[...new Set(addable.map((one) => one.place))].join(' or ')}.`);
+            if (place && !there.length && addable.length && !keptPlaces.includes(String(place).trim().toLowerCase())) throw new Error(`New categories show on ${[...new Set(addable.map((one) => one.place))].join(' or ')}.`);
             let from = there.pop();
             // every one deleted: the design's own, kept out of sight where it stood (keptCollectionsIn)
             const kept = from ? null : keptCollectionsIn(root).find((one) => !place || one.place.toLowerCase() === String(place).trim().toLowerCase()) ?? null;
             if (kept) from = { kind: kept.kind, section: kept.item, kept };
-            if (!from) throw new Error('This design keeps its collections as they are: rename them and fill them instead.');
+            if (!from) throw new Error('This design keeps its categories as they are: rename them and fill them instead.');
             const { copyOfItem } = await import('./content.js');
             // a kind: a chip like the last, saying its name
             if (from.kind === 'kind') {
                 const most = parseInt(from.chips.dataset.editListMax ?? '', 10);
                 const ids = [...from.chips.children].filter((child) => child.dataset.editItem).map((child) => child.dataset.editItem);
-                if (Number.isFinite(most) && most > 0 && ids.length >= most) throw new Error(`This design shows ${most - 1} collections at most. Delete one first, or rename one.`);
+                if (Number.isFinite(most) && most > 0 && ids.length >= most) throw new Error(`This design shows ${most - 1} categories at most. Delete one first, or rename one.`);
                 const id = copyId(from.chip.dataset.editItem);
                 const copy = copyOfItem(from.chip, id);
                 await storeTheCopysContent(from.chip, id);
                 const key = keyIn(copy.matches(EDITED) ? copy : copy.querySelector(EDITED));
-                if (key) await saveSetting(key, title, `Collection “${title}”: its name`);
-                await saveListOrder(from.chips, [...ids, id], `Collection added: “${title}”`);
+                if (key) await saveSetting(key, title, `Category “${title}”: its name`);
+                await saveListOrder(from.chips, [...ids, id], `Category added: “${title}”`);
                 if (!chat) backToTheShop(`“${title}” added ✓ Add its products from + Add a product.`);
 
                 return;
@@ -6193,7 +6193,7 @@ const bootLiveEdit = () => {
             // only its name: no words, products, settings or look of the one it is drawn from (collections-here.js)
             const said = { [theCopy?.headingKey]: 'its name', [theCopy?.key]: 'no products yet' };
             for (const [key, value] of freshCollection(copy, { title, headingKey: theCopy?.headingKey ?? '', listKey: theCopy?.key ?? '' }, root)) {
-                await patiently(() => saveSetting(key, value, `Collection “${title}”: ${said[key] ?? (value === '' ? 'its words, to type' : 'how customers choose from it')}`));
+                await patiently(() => saveSetting(key, value, `Category “${title}”: ${said[key] ?? (value === '' ? 'its words, to type' : 'how customers choose from it')}`));
             }
             const sections = from.kept ? from.kept.list : from.section.parentElement;
             const ids = [...sections.children].filter((child) => child.dataset.editItem).map((child) => child.dataset.editItem);
@@ -6202,7 +6202,7 @@ const bootLiveEdit = () => {
                 ? [...sections.children].filter((child) => child.dataset.editItem || child === from.kept.template).indexOf(from.kept.template)
                 : ids.indexOf(from.section.dataset.editItem) + 1;
             ids.splice(at, 0, id);
-            await saveListOrder(sections, ids, `Collection added: “${title}”`);
+            await saveListOrder(sections, ids, `Category added: “${title}”`);
             if (!chat) backToTheShop(`“${title}” added ✓ Add its products from + Add a product.`);
 
             // its list, for the product that made it
@@ -6225,7 +6225,7 @@ const bootLiveEdit = () => {
 
                 return { to: to.title };
             }
-            if (!to || !from) throw new Error('That collection is not on this page any more. Reload the page and try again.');
+            if (!to || !from) throw new Error('That category is not on this page any more. Reload the page and try again.');
             if (to === from) return;
             const card = from.products.find((product) => product.id === productId);
             // between kinds: the product says its new collection, where it is
@@ -6479,7 +6479,7 @@ const bootLiveEdit = () => {
             // a kind of a shop whose collections are kinds (`<list>#<its chip>`): added to the list, saying the kind
             if (String(group ?? '').includes('#')) {
                 const kindOf = shopCollectionsOnThePage(root).find((one) => one.key === group);
-                if (!kindOf) throw new Error('That collection is not on this page any more. Reload the page and try again.');
+                if (!kindOf) throw new Error('That category is not on this page any more. Reload the page and try again.');
                 collectionName = kindOf.title;
                 group = kindOf.list.dataset.editList;
             }
@@ -6569,7 +6569,7 @@ const bootLiveEdit = () => {
             where = where || window.location.href;
             const readAsTheEditorDrawsIt = async (address) => {
                 const response = await fetch(address, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
-                if (!response.ok) throw new Error('The page that collection is on could not be opened. Reload the page and try again.');
+                if (!response.ok) throw new Error('The page that category is on could not be opened. Reload the page and try again.');
 
                 return new DOMParser().parseFromString(await response.text(), 'text/html');
             };
@@ -6577,7 +6577,7 @@ const bootLiveEdit = () => {
             // the shop's first collection, made for this product, then the page read again with it drawn
             if (spec.group === FIRST_COLLECTION) {
                 const list = await newAGroupCollection(makesFirst || 'Products', { chat: true, root });
-                if (!list) throw new Error('A collection could not be made for it. Reload the page and try again.');
+                if (!list) throw new Error('A category could not be made for it. Reload the page and try again.');
                 groupsElsewhere = null;
                 root = await readAsTheEditorDrawsIt(away ? where : window.location.href);
                 spec = { ...spec, group: list };
@@ -9555,7 +9555,7 @@ const bootLiveEdit = () => {
         /** A new collection, made like the shop's own (pages.js renderNewCategory), asked first if the grid holds changes. */
         const newCollectionFrom = async (grid, including = null) => {
             if (grid?.isChanged?.()) {
-                const first = await askTo({ title: 'Save your changes first?', subtitle: 'A new collection opens its own page. Your changes in this grid are saved first, so nothing is lost.', yes: 'Save and continue', no: 'Keep editing', danger: false });
+                const first = await askTo({ title: 'Save your changes first?', subtitle: 'A new category opens its own page. Your changes in this grid are saved first, so nothing is lost.', yes: 'Save and continue', no: 'Keep editing', danger: false });
                 if (!first) return;
                 try { sessionStorage.setItem('le-then-new-collection', including ?? ''); } catch { /* opened from the Shop tab instead */ }
                 await grid.saveNow();
@@ -9579,23 +9579,23 @@ const bootLiveEdit = () => {
             const builder = window.liveEditPages;
             if (category.made) {
                 const next = (builder.made ?? []).map((page) => page.id === category.id ? { ...page, title } : page);
-                await saveSetting(builder.pagesKey, JSON.stringify(next), `the ${title} collection name`);
+                await saveSetting(builder.pagesKey, JSON.stringify(next), `the ${title} category name`);
                 builder.made = next;
             } else {
-                if (!builder.pageSlugsKey) throw new Error('Collection addresses cannot be updated on this page.');
+                if (!builder.pageSlugsKey) throw new Error('Category addresses cannot be updated on this page.');
                 const previous = builder.pageSlugs?.[category.id];
                 const currentId = previous?.to ?? category.id;
                 const occupied = (builder.taken ?? []).filter((id) => id !== category.id && id !== currentId);
                 const address = renamedPageAddress(category.id, title, occupied)
-                    ?? (currentId !== category.id ? { to: currentId } : renamedPageAddress(category.id, `${title} collection`, occupied));
-                if (!address) throw new Error('That collection name cannot be used as an address.');
+                    ?? (currentId !== category.id ? { to: currentId } : renamedPageAddress(category.id, `${title} category`, occupied));
+                if (!address) throw new Error('That category name cannot be used as an address.');
                 const nextId = address.to;
                 const changes = { ...(builder.pageSlugs ?? {}), [category.id]: { to: nextId, title } };
-                await saveSetting(builder.pageSlugsKey, JSON.stringify(changes), `the ${title} collection name and address`);
+                await saveSetting(builder.pageSlugsKey, JSON.stringify(changes), `the ${title} category name and address`);
                 builder.pageSlugs = changes;
             }
-            savedTogether([category.made ? builder.pagesKey : builder.pageSlugsKey], 'Collection');
-            await backAfterTheDrawer(`Collection renamed to ${title}. Its old address will keep working.`, back);
+            savedTogether([category.made ? builder.pagesKey : builder.pageSlugsKey], 'Category');
+            await backAfterTheDrawer(`Category renamed to ${title}. Its old address will keep working.`, back);
         };
         /*
          * The products only this collection holds: a product also in another collection is never deleted with it.
@@ -9636,7 +9636,7 @@ const bootLiveEdit = () => {
                 await saveSetting(builder.pageSlugsKey, Object.keys(changes).length ? JSON.stringify(changes) : '', `the address for ${category.title}`);
                 builder.pageSlugs = changes;
             }
-            savedTogether([category.made ? builder.pagesKey : builder.removedKey, (!category.made && builder.pageSlugsKey) ? builder.pageSlugsKey : null].filter(Boolean), 'Collection');
+            savedTogether([category.made ? builder.pagesKey : builder.removedKey, (!category.made && builder.pageSlugsKey) ? builder.pageSlugsKey : null].filter(Boolean), 'Category');
             await backAfterTheDrawer(gone
                 ? `“${category.title}” and ${gone === 1 ? 'its product are' : `its ${gone} products are`} deleted.`
                 : `“${category.title}” deleted. Its products are still in your shop.`, back);
@@ -9667,19 +9667,19 @@ const bootLiveEdit = () => {
             if (shared.length) {
                 shows.append(el('p', 'le-hint', shared.length === 1
                     ? `${productNamed(shared[0])} is also in ${elsewhere(shared[0])}, so it stays.`
-                    : `${shared.length} of its products are also in another collection, so they stay.`));
+                    : `${shared.length} of its products are also in another category, so they stay.`));
             }
             const yes = await askTo({
                 title: `Delete “${category.title}”?`,
                 subtitle: alone.length || shared.length ? 'Its page and the links to it go when you publish.' : 'It has no products. Its page and the links to it go when you publish.',
-                yes: 'Delete collection',
+                yes: 'Delete category',
                 no: 'Keep it',
                 shows: shows.childNodes.length ? shows : null,
             });
             if (!yes) return;
             try {
                 await deleteCollection(category, { products, back });
-            } catch (error) { notify(error?.message || 'The collection could not be deleted.'); }
+            } catch (error) { notify(error?.message || 'The category could not be deleted.'); }
         };
         /*
          * Start with an empty shop (owner, 9 Dec 2026: "sample product are just for templates not to be empty"; "there
@@ -9756,7 +9756,7 @@ const bootLiveEdit = () => {
             const madePages = going.map((one) => one.page).filter((page) => deletablePage(page, builder) === 'made').map((page) => page.id);
             if (designGone.length && builder.removedKey) {
                 const removed = [...new Set([...(builder.removed ?? []), ...designGone])];
-                await saveOnce(builder.removedKey, JSON.stringify(removed), 'the sample products and collections deleted');
+                await saveOnce(builder.removedKey, JSON.stringify(removed), 'the sample products and categories deleted');
                 builder.removed = removed;
             }
             if ((madeGone.length || madePages.length) && builder.pagesKey) {
@@ -9781,7 +9781,7 @@ const bootLiveEdit = () => {
             const before = Object.keys(slugs).length;
             for (const category of collections) delete slugs[category.id];
             if (builder.pageSlugsKey && Object.keys(slugs).length !== before) {
-                await saveOnce(builder.pageSlugsKey, Object.keys(slugs).length ? JSON.stringify(slugs) : '', 'collection addresses');
+                await saveOnce(builder.pageSlugsKey, Object.keys(slugs).length ? JSON.stringify(slugs) : '', 'category addresses');
                 builder.pageSlugs = slugs;
             }
             for (const line of plan.deal?.lines ?? []) await saveOnce(line, '', 'the sample code taken off your pages');
@@ -9803,7 +9803,7 @@ const bootLiveEdit = () => {
             }
             const shows = el('div', 'le-collection-delete');
             const many = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
-            if (count || plan.collections.length) shows.append(el('p', null, [count ? many(count, 'sample product') : '', plan.collections.length ? many(plan.collections.length, 'sample collection') : ''].filter(Boolean).join(' and ') + (plan.going.length || plan.collections.length ? ' go, with their pages.' : ' go from your pages.') + ' Anything you added stays.'));
+            if (count || plan.collections.length) shows.append(el('p', null, [count ? many(count, 'sample product') : '', plan.collections.length ? many(plan.collections.length, 'sample category') : ''].filter(Boolean).join(' and ') + (plan.going.length || plan.collections.length ? ' go, with their pages.' : ' go from your pages.') + ' Anything you added stays.'));
             // a shop of cards keeps its groups (Ann's Kitchen's Rice meals, Soups and swallow), each empty, ready for its own
             if (plan.cards.length && !plan.going.length) shows.append(el('p', 'le-hint', 'Your pages and their groups stay, empty, ready for your own. Add a product puts one in the group you choose.'));
             if (plan.deal) shows.append(el('p', null, `The sample code ${plan.deal.name} comes off your pages.`));
@@ -9832,7 +9832,7 @@ const bootLiveEdit = () => {
             const scroll = el('div', 'le-table-scroll le-products-collections-scroll');
             const table = el('table', 'le-table le-products-collections-table');
             const head = el('tr');
-            for (const title of ['Collection', 'Address', '']) {
+            for (const title of ['Category', 'Address', '']) {
                 const th = el('th', null, title);
                 th.scope = 'col';
                 head.append(th);
@@ -9844,7 +9844,7 @@ const bootLiveEdit = () => {
             scroll.append(table);
             manager.replaceChildren(scroll);
             if (!categories.length) {
-                manager.append(el('p', 'le-hint', 'There are no collections to manage yet.'));
+                manager.append(el('p', 'le-hint', 'There are no categories to manage yet.'));
                 return;
             }
             for (const category of categories) {
@@ -9863,7 +9863,7 @@ const bootLiveEdit = () => {
                 rename.setAttribute('aria-label', `Rename ${category.title}`);
                 rename.addEventListener('click', () => {
                     if (grid?.isChanged?.()) {
-                        void askTo({ title: 'Save your changes first?', subtitle: 'Save the product changes in this grid before renaming a collection.', yes: 'Save changes', no: 'Keep editing', danger: false }).then((yes) => { if (yes) void grid.saveNow(); });
+                        void askTo({ title: 'Save your changes first?', subtitle: 'Save the product changes in this grid before renaming a category.', yes: 'Save changes', no: 'Keep editing', danger: false }).then((yes) => { if (yes) void grid.saveNow(); });
                         return;
                     }
                     const input = el('input', 'le-input le-products-collection-edit');
@@ -9875,11 +9875,11 @@ const bootLiveEdit = () => {
                     save.type = 'button';
                     save.addEventListener('click', async () => {
                         const title = input.value.trim();
-                        if (!title) { notify('Enter a collection name.'); input.focus(); return; }
+                        if (!title) { notify('Enter a category name.'); input.focus(); return; }
                         if (title === category.title) { renderCollectionManager(grid, manager); return; }
                         try {
                             await renameCollection(category, title);
-                        } catch (error) { notify(error?.message || 'The collection name could not be saved.'); }
+                        } catch (error) { notify(error?.message || 'The category name could not be saved.'); }
                     });
                     const cancel = el('button', 'le-link-btn', 'Cancel');
                     cancel.type = 'button';
@@ -10146,7 +10146,7 @@ const bootLiveEdit = () => {
             const its = inCollections.find((one) => one.products.some((one2) => one2.id === productId));
             if (its && inCollections.length > 1) {
                 const box = el('div', 'le-field le-product-collection');
-                const label = el('label', 'le-label', 'Collection');
+                const label = el('label', 'le-label', 'Category');
                 const choice = el('select', 'le-input le-product-collection-choice');
                 choice.id = 'le-product-collection';
                 label.htmlFor = choice.id;
@@ -10156,7 +10156,7 @@ const bootLiveEdit = () => {
                     choice.append(option);
                 }
                 choice.value = its.key;
-                const move = el('button', 'le-btn-outline le-product-collection-move', 'Move to this collection');
+                const move = el('button', 'le-btn-outline le-product-collection-move', 'Move to this category');
                 move.type = 'button';
                 move.hidden = true;
                 choice.addEventListener('change', () => { move.hidden = choice.value === its.key; });
@@ -10169,10 +10169,10 @@ const bootLiveEdit = () => {
                     } catch (error) {
                         notify(error.message);
                         move.disabled = false;
-                        move.textContent = 'Move to this collection';
+                        move.textContent = 'Move to this category';
                     }
                 });
-                box.append(label, choice, el('p', 'le-hint', 'The collection customers find it in. Moving it keeps its photos, options and price.'), move);
+                box.append(label, choice, el('p', 'le-hint', 'The category customers find it in. Moving it keeps its photos, options and price.'), move);
                 holder.prepend(box);
             }
         };
@@ -10335,7 +10335,7 @@ const bootLiveEdit = () => {
             const canMake = Boolean(window.liveEditPages && (window.liveEditPages.categories ?? []).some((c) => (c.copies ?? []).length));
             const rows = gridRows(products);
             const why = {
-                collections: collections.length || canMake ? null : 'Your shop has no collections.',
+                collections: collections.length || canMake ? null : 'Your shop has no categories.',
                 featured: featured ? null : 'Your home page has no row of products to feature them in. Add one from + Section on your home page.',
                 stock: stock ? null : 'Stock is counted once your shop is published.',
             };
@@ -10383,22 +10383,22 @@ const bootLiveEdit = () => {
                 columnsButton.setAttribute('aria-expanded', String(!columnsMenu.hidden));
             });
             tools.append(columnsButton);
-            const manage = el('button', 'le-chip-btn le-products-manage-collections', 'Manage collections');
+            const manage = el('button', 'le-chip-btn le-products-manage-collections', 'Manage categories');
             manage.type = 'button';
             manage.setAttribute('aria-expanded', 'false');
             manage.addEventListener('click', () => {
                 if (grid.isChanged()) {
-                    void askTo({ title: 'Save your changes first?', subtitle: 'Save the product changes in this grid before managing collections.', yes: 'Save changes', no: 'Keep editing', danger: false }).then((yes) => { if (yes) void grid.saveNow(); });
+                    void askTo({ title: 'Save your changes first?', subtitle: 'Save the product changes in this grid before managing categories.', yes: 'Save changes', no: 'Keep editing', danger: false }).then((yes) => { if (yes) void grid.saveNow(); });
                     return;
                 }
                 collectionsManager.hidden = !collectionsManager.hidden;
                 manage.setAttribute('aria-expanded', String(!collectionsManager.hidden));
-                manage.textContent = collectionsManager.hidden ? 'Manage collections' : 'Hide collections';
+                manage.textContent = collectionsManager.hidden ? 'Manage categories' : 'Hide categories';
                 if (!collectionsManager.hidden) renderCollectionManager(grid, collectionsManager);
             });
             tools.append(manage);
             if (canMake) {
-                const make = el('button', 'le-chip-btn le-products-new-collection', '+ New collection');
+                const make = el('button', 'le-chip-btn le-products-new-collection', '+ New category');
                 make.type = 'button';
                 make.addEventListener('click', () => void newCollectionFrom(grid));
                 tools.append(make);
@@ -10547,13 +10547,13 @@ const bootLiveEdit = () => {
                         toggle.dataset.collectionsRow = String(r);
                         toggle.setAttribute('aria-expanded', opens.has(r) ? 'true' : 'false');
                         const words = el('span', 'le-product-collections-said', collectionsSaid(value, collections));
-                        const sayToggle = () => toggle.setAttribute('aria-label', `${product.name}: collections, ${words.textContent}. ${opens.has(r) ? 'Hide' : 'Choose'}`);
+                        const sayToggle = () => toggle.setAttribute('aria-label', `${product.name}: categories, ${words.textContent}. ${opens.has(r) ? 'Hide' : 'Choose'}`);
                         sayToggle();
                         toggle.append(words, glyphIcon(opens.has(r) ? 'chevronDown' : 'chevronRight'));
                         wrap.append(toggle);
                         const list = el('div', 'le-product-collections-list');
                         list.setAttribute('role', 'group');
-                        list.setAttribute('aria-label', `${product.name}: collections`);
+                        list.setAttribute('aria-label', `${product.name}: categories`);
                         list.hidden = !opens.has(r);
                         let ids = collectionsOfCell(value);
                         for (const collection of collections) {
@@ -10573,9 +10573,9 @@ const bootLiveEdit = () => {
                             list.append(line);
                         }
                         if (canMake) {
-                            const make = el('button', 'le-link-btn le-product-new-collection', '+ New collection');
+                            const make = el('button', 'le-link-btn le-product-new-collection', '+ New category');
                             make.type = 'button';
-                            make.setAttribute('aria-label', `Make a new collection with ${product.name} in it`);
+                            make.setAttribute('aria-label', `Make a new category with ${product.name} in it`);
                             make.addEventListener('click', () => void newCollectionFrom(grid, product.id));
                             list.append(make);
                         }
@@ -11834,7 +11834,7 @@ const bootLiveEdit = () => {
                 const pressed = node.closest('a, button, li') ?? node;
                 const name = ((pressed.querySelector?.('[data-kit-collection-label]') ?? pressed).textContent ?? '').replace(/\s+/g, ' ').trim();
 
-                return { element: opensCollections, kind: 'collections', focus: name, page: pressed.closest('a[href]')?.href ?? null, box: opensCollections, label: 'Collections: press to change them' };
+                return { element: opensCollections, kind: 'collections', focus: name, page: pressed.closest('a[href]')?.href ?? null, box: opensCollections, label: 'Categories: press to change them' };
             }
             const embed = embedOf(node);
             if (embed) return { element: embed.element, kind: embed.kind, box: embed.element, label: embed.kind === 'video' ? 'Video: press to change it' : 'Map: press to change it' };
@@ -11992,7 +11992,7 @@ const bootLiveEdit = () => {
         // What a counted number tells the owner who clicks it.
         const COMPUTED_SAYS = {
             count: 'This number counts itself from the products on this page. Add or remove a product and it changes.',
-            collection: 'This counts the products in the collection it links to and shows the lowest price. Change that collection and it follows.',
+            collection: 'This counts the products in the category it links to and shows the lowest price. Change that category and it follows.',
             choices: 'These choices come from your products’ own words. Change a product’s type, cloth or colour on its card and the choices follow.',
             gallery: 'This shows the product’s photos. Press a photo to replace, move or remove it, or open the product’s photos to add one.',
             'bag-count': 'This counts what the shopper has in their bag, on every page. It is worked out for each visitor, so there is nothing to type here.',
@@ -12940,7 +12940,7 @@ const bootLiveEdit = () => {
                     publishStep,
                 ],
                 shop: [
-                    { point: tab('Shop'), title: 'Your shop in one place', copy: 'Your products and collections, your delivery choices and prices, how customers pay and your discount codes. The same words as on your pages.' },
+                    { point: tab('Shop'), title: 'Your shop in one place', copy: 'Your products and categories, your delivery choices and prices, how customers pay and your discount codes. The same words as on your pages.' },
                     publishStep,
                 ],
                 'shop-setup': [
@@ -12949,8 +12949,8 @@ const bootLiveEdit = () => {
                     { point: shopPart('Delivery'), title: 'Your delivery choices', copy: `Give each delivery choice the name your customers know ("${shopSays.place}, 1 to 2 days") and its price ("${shopSays.price(3000)}"). The bag reads the figures, so it adds delivery by itself. Tick Customers can pay when it arrives on the choices where you take cash or transfer at the door.` },
                     { point: productCard, title: 'Make your first product yours', copy: `Click a product card and change its name, price and photo. A price needs its figure ("${shopSays.price(15000)}"): the bag and checkout read it.`, elsewhere: onTheShopPage },
                     { point: productCard, title: 'Sizes, colours and the story', copy: 'In the product\'s panel, press Edit all details. Its own page opens over the shop: click a size, colour, photo or word there to change it, then press Done.', elsewhere: onTheShopPage },
-                    { point: shopPart('Your products'), title: 'Your products, all at once', copy: 'Edit products opens every product and size in one grid: prices, SKUs, collections, Featured and stock, saved once. Add a product adds one: a name, a price, an SKU if you use them, a photo and its collections.' },
-                    { point: shopPart('Collections'), title: 'Your collections', copy: 'Each collection is a page of products. Choose products ticks which products it shows (nothing is deleted). New collection makes one: give it a name and tick its products, and it opens with that name in its heading and menu. Copy starts one like another.' },
+                    { point: shopPart('Your products'), title: 'Your products, all at once', copy: 'Edit products opens every product and size in one grid: prices, SKUs, categories, Featured and stock, saved once. Add a product adds one: a name, a price, an SKU if you use them, a photo and its categories.' },
+                    { point: shopPart('Categories'), title: 'Your categories', copy: 'Each category is a page of products. Choose products ticks which products it shows (nothing is deleted). New category makes one: give it a name and tick its products, and it opens with that name in its heading and menu. Copy starts one like another.' },
                     { point: bag, title: 'Try your bag as a customer', copy: 'Press Preview, add a product to the bag and go through checkout the way a customer would. Check the prices, delivery and offers add up.', elsewhere: 'Your bag opens from your site\'s header on the shop and product pages.' },
                     publishStep,
                     { point: dashboard, title: 'Where your orders arrive', copy: 'Orders paid online are listed in your dashboard under Orders. Press this mark to open your dashboard in a new tab.' },
@@ -13135,8 +13135,8 @@ const bootLiveEdit = () => {
                 ...(document.querySelector('[data-edit-list-kind="sections"]') ? { sections: { title: 'Move, copy or hide a section', detail: 'Rearrange the parts of a page.' } } : {}),
                 ...(document.querySelector('[data-edit-bg]') ? { background: { title: 'Change a background picture', detail: 'Replace the picture behind a section.' } } : {}),
                 ...(window.liveEditBrand?.tokens?.length ? { brand: { title: 'Your colours and fonts', detail: 'Restyle the whole site from one place.' } } : {}),
-                ...(drawerTabs.Shop || document.querySelector('[data-kit-product]') ? { 'shop-setup': { title: 'Set up your shop', detail: 'Step by step: payment, delivery, your products and their collections, then your first order.' } } : {}),
-                ...(drawerTabs.Shop ? { shop: { title: 'Run your shop', detail: 'Your products and collections, delivery choices, how customers pay and discount codes.' } } : {}),
+                ...(drawerTabs.Shop || document.querySelector('[data-kit-product]') ? { 'shop-setup': { title: 'Set up your shop', detail: 'Step by step: payment, delivery, your products and their categories, then your first order.' } } : {}),
+                ...(drawerTabs.Shop ? { shop: { title: 'Run your shop', detail: 'Your products and categories, delivery choices, how customers pay and discount codes.' } } : {}),
                 ...(drawerTabs.SEO ? { seo: { title: 'How you look in search', detail: 'A page\'s title, its search description and its sharing picture.' } } : {}),
                 ...(window.liveEditPages ? { pages: { title: 'Add a page', detail: 'Start from a page your site already has.' } } : {}),
                 ...(!ui.languagePicker.hidden ? { languages: { title: 'Edit another language', detail: 'Switch languages and write each one.' } } : {}),
@@ -13498,15 +13498,15 @@ const bootLiveEdit = () => {
                     const named = (key) => collections.find((one) => one.key === key) ?? null;
                     try {
                         if (action.type === 'collection_here_add') {
-                            if (collections.some((one) => one.title.toLowerCase() === String(action.name).trim().toLowerCase())) return { ok: false, error: `You already have a collection called ${action.name}.` };
+                            if (collections.some((one) => one.title.toLowerCase() === String(action.name).trim().toLowerCase())) return { ok: false, error: `You already have a category called ${action.name}.` };
                             await newAGroupCollection(String(action.name).trim(), { chat: true, place: String(action.place ?? '') });
                         } else if (action.type === 'collection_rename') {
                             const collection = named(action.collection_key);
-                            if (!collection) return { ok: false, error: 'That collection is not on this page any more.' };
+                            if (!collection) return { ok: false, error: 'That category is not on this page any more.' };
                             await renameAGroupCollection(collection, String(action.name).trim(), { chat: true });
                         } else if (action.type === 'collection_delete') {
                             const collection = named(action.collection_key);
-                            if (!collection) return { ok: false, error: 'That collection is not on this page any more.' };
+                            if (!collection) return { ok: false, error: 'That category is not on this page any more.' };
                             if (!await deleteAGroupCollection(collection, { chat: true })) return { ok: false, error: `${collection.title} is kept.`, final: true };
                         } else if (action.type === 'collection_move') {
                             await moveToACollection(action.product, action.collection_key);
@@ -13528,7 +13528,7 @@ const bootLiveEdit = () => {
                     const config = window.liveEditPages;
                     const categories = (config?.categories ?? []).filter((category) => (category.copies ?? []).length);
                     const like = firstLike(categories);
-                    if (!config || !like) return { ok: false, error: 'This design has no collection to start one like.' };
+                    if (!config || !like) return { ok: false, error: 'This design has no category to start one like.' };
                     const known = shopProducts();
                     const same = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
                     const chosen = (action.products ?? []).map((wanted) => known.find((product) => same(product.id, wanted)) ?? known.find((product) => same(product.name, wanted)));
@@ -13547,7 +13547,7 @@ const bootLiveEdit = () => {
                             discard: (key) => request('/live-edit/changes', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, kind: 'setting' }) }),
                         });
                     } catch (error) {
-                        return { ok: false, error: error.message || 'That collection could not be made.' };
+                        return { ok: false, error: error.message || 'That category could not be made.' };
                     }
 
                     return { ok: true, goTo: `${config.editorBase}${id}` };
@@ -13578,7 +13578,7 @@ const bootLiveEdit = () => {
                     const builder = window.liveEditPages;
                     if (action.delete) {
                         if (product.card && !(product.list && product.item)) return { ok: false, error: `${name} is deleted on its page: press its card, then Delete.` };
-                        if (!await askTo({ title: `Delete ${name}?`, subtitle: 'It leaves your shop: its page, its cards and every collection. Undo brings it back.', yes: 'Delete product', no: 'Keep it' })) return { ok: false, error: `${name} is kept.`, final: true };
+                        if (!await askTo({ title: `Delete ${name}?`, subtitle: 'It leaves your shop: its page, its cards and every category. Undo brings it back.', yes: 'Delete product', no: 'Keep it' })) return { ok: false, error: `${name} is kept.`, final: true };
                         try { await deleteProduct(product); } catch (error) { return { ok: false, error: error.message || 'It could not be deleted.' }; }
 
                         return { ok: true, reload: true };
