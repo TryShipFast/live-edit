@@ -79,6 +79,13 @@ export const freshCollection = (copy, { title, headingKey = '', listKey = '' }, 
     if (listKey) writes.push([listKey, '[]']);
     const words = [...copy.querySelectorAll('[data-edit], [data-kit-record-edit]')].filter((node) => !products?.contains(node) && !node.closest('a, button')).map(keyOf);
     for (const key of new Set(words)) if (key && key !== headingKey) writes.push([key, '']);
+    // no photo of the one it is drawn from: a new category starts with none (data-kit-collection-photo), its own added
+    // from the Shop tab
+    for (const picture of copy.querySelectorAll('img[data-kit-collection-photo][data-edit-img]')) {
+        if (products?.contains(picture)) continue;
+        const key = (picture.getAttribute('data-edit-img') ?? '').replace(/^setting:/, '');
+        if (key) writes.push([key, ''], [`${key}Alt`, '']);
+    }
     const part = copy.matches('[data-edit-choices][data-edit-choice]') ? copy : copy.querySelector('[data-edit-choices][data-edit-choice]:not([data-edit-item])');
     const ruleKey = choiceKey(part);
     if (ruleKey) {

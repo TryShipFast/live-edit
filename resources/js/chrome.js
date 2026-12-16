@@ -1248,6 +1248,12 @@ fieldset.le-post-status > legend { padding: 0; margin-bottom: 8px; font-weight: 
 .le-shop-product > .le-shop-name { flex: 1 1 0; min-width: 0; }
 .le-shop-product > .le-shop-unlisted { flex-basis: 100%; }
 .le-category-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.le-category-photo { flex: none; width: 44px; height: 44px; padding: 0; border: 1px dashed var(--le-line, #d4d4d8); border-radius: 10px; background: var(--le-soft, #f4f4f5); overflow: hidden; cursor: pointer; display: grid; place-items: center; font: inherit; font-size: 11px; line-height: 1.2; color: var(--le-muted, #52525b); }
+.le-category-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.le-category-photo:not(.is-empty) { border-style: solid; }
+.le-category-photo:hover, .le-category-photo:focus-visible { border-color: var(--le-accent, #2563eb); }
+.le-category-photo.is-saving { opacity: .5; cursor: progress; }
+.le-category-head .le-category-title { flex: 1 1 auto; min-width: 0; }
 .le-category-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-top: 4px; }
 .le-category-title .le-shop-count { font-size: 13px; }
 .le-category-title .le-shop-place { display: block; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--le-muted, #6b7280); }

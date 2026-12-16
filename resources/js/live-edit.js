@@ -1837,6 +1837,7 @@ const bootLiveEdit = () => {
             },
             groupCollectionActions: {
                 rename: (collection, title) => renameAGroupCollection(collection, title),
+                photo: (collection, url) => photoOfAGroupCollection(collection, url),
                 remove: (collection) => deleteAGroupCollection(collection).catch((error) => notify(error.message)),
                 create: (title, place = '') => newAGroupCollection(title, { place, root: rootForAPlace(place) }),
             },
@@ -5191,6 +5192,22 @@ const bootLiveEdit = () => {
          * leave a page with half its words, so a refusal for speed waits as
          * long as the server asks and tries again.
          */
+        /*
+         * Work run a few at a time: `save(() => …)` starts it once fewer than four are running, and answers when it is
+         * done. The content API takes a burst of saves well; one after another, each waits for the last one's answer.
+         */
+        const fewAtATime = (most = 4) => {
+            let running = 0;
+            const waiting = [];
+            const next = () => {
+                if (running >= most || !waiting.length) return;
+                running++;
+                const { work, done, failed } = waiting.shift();
+                Promise.resolve().then(work).then(done, failed).finally(() => { running--; next(); });
+            };
+
+            return (work) => new Promise((done, failed) => { waiting.push({ work, done, failed }); next(); });
+        };
         const patiently = async (work, progress = () => {}) => {
             for (let attempt = 0; ; attempt += 1) {
                 try {
@@ -5971,6 +5988,13 @@ const bootLiveEdit = () => {
                     title, headingKey: keyIn(words), removable: true, place: collectionPlaceOf(node), ...shopWordsOf(node) };
             });
         };
+        // a category's own photo, where the design gives it one (data-kit-collection-photo), outside its products
+        const photoOfCollection = (node, list) => {
+            const picture = [...node.querySelectorAll('img[data-kit-collection-photo][data-edit-img]')].find((one) => !list?.contains(one));
+            const key = (picture?.getAttribute('data-edit-img') ?? '').replace(/^setting:/, '');
+
+            return key ? { key, src: picture.getAttribute('src') ?? '', alt: picture.getAttribute('alt') ?? '' } : null;
+        };
         const shopCollectionsOnThePage = (root = document) => [...root.querySelectorAll('main [data-kit-collection]')].flatMap((node) => {
             if (node.dataset.kitCollection === 'kinds') return kindCollectionsIn(node);
             const list = productListIn(node);
@@ -5990,6 +6014,7 @@ const bootLiveEdit = () => {
                 key: list?.dataset.editList ?? '',
                 title: (heading?.textContent ?? list?.dataset.editListLabel ?? '').replace(/\s+/g, ' ').trim() || 'Category',
                 headingKey: keyIn(words),
+                photo: photoOfCollection(node, list),
                 removable: Boolean(section),
                 place: collectionPlaceOf(node),
                 ...shopWordsOf(node),
@@ -6144,6 +6169,13 @@ const bootLiveEdit = () => {
                 }
             }
             if (!chat) backToTheShop(`“${title}” saved ✓`);
+        };
+        // a category's photo, saved as its picture on the page is, with the category's name as its description
+        const photoOfAGroupCollection = async (collection, url, { chat = false } = {}) => {
+            if (!collection.photo?.key) throw new Error('This design has no photo for a category.');
+            await saveSetting(collection.photo.key, url, `Category “${collection.title}”: its photo`);
+            await saveSetting(`${collection.photo.key}Alt`, collection.title, `Category “${collection.title}”: its photo's description`);
+            if (!chat) backToTheShop(`“${collection.title}” has its photo ✓`);
         };
         const deleteAGroupCollection = async (collection, { chat = false } = {}) => {
             if (!collection.removable) throw new Error(`“${collection.title}” is part of this design: rename it or fill it instead.`);
@@ -6372,7 +6404,11 @@ const bootLiveEdit = () => {
          */
         const blankTheNewCard = async (copy, list, name, keysFor = (key) => [key]) => {
             const said = `“${name}”: a new product, with nothing of another`;
-            const blank = async (key, value = '') => { for (const one of keysFor(key)) await patiently(() => saveSetting(one, value, said)); };
+            // saved a few at a time, not one after another (owner, 16 Dec 2026: a dish added "takes ages to add the
+            // product"): each part is its own key, so none waits on another
+            const saving = [];
+            const save = fewAtATime();
+            const blank = (key, value = '') => { for (const one of keysFor(key)) saving.push(save(() => patiently(() => saveSetting(one, value, said)))); };
             const inside = listsInCard(copy);
             const inALine = (node) => inside.some((one) => one.list.contains(node));
             const isLabel = (node) => node.matches('b, strong, dt, label') || /^before\b/i.test(node.getAttribute('data-edit-label') ?? '');
@@ -6383,29 +6419,30 @@ const bootLiveEdit = () => {
                     && !isLabel(node) && !inALine(node));
             for (const node of own) {
                 const key = keyIn(node);
-                if (key) await blank(key);
+                if (key) blank(key);
             }
             // no sale of the card it was copied from: a sale is the owner's to set, as a new product page starts with
             // "No sale" (the website's ThePagesTheOwnerArranged, Maison Tress, 10 Dec 2026)
             for (const node of copy.querySelectorAll('[data-kit-sale-price]')) {
                 const key = keyIn(node);
-                if (key && /\d/.test(node.textContent ?? '') && !inALine(node)) await blank(key, 'No sale');
+                if (key && /\d/.test(node.textContent ?? '') && !inALine(node)) blank(key, 'No sale');
             }
             for (const picture of copy.querySelectorAll('img[data-edit-img]')) {
                 const key = (picture.getAttribute('data-edit-img') ?? '').replace(/^setting:/, '');
                 if (!key) continue;
-                await blank(key);
-                await blank(`${key}Alt`);
+                blank(key);
+                blank(`${key}Alt`);
             }
             for (const one of inside) {
                 const first = one.items[0];
                 if (!first) continue;
-                await blank(first.key);
-                await blank(one.key, JSON.stringify([first.id]));
+                blank(first.key);
+                blank(one.key, JSON.stringify([first.id]));
             }
             const choiceKey = choiceKeyOf(copy);
             const settings = choicesOfList(list.closest('[data-edit-choices]') ?? list);
-            if (choiceKey && settings.length) await blank(choiceKey, JSON.stringify(Object.fromEntries(settings.map((one) => [one.attr, '']))));
+            if (choiceKey && settings.length) blank(choiceKey, JSON.stringify(Object.fromEntries(settings.map((one) => [one.attr, '']))));
+            await Promise.all(saving);
         };
         /*
          * + Add starts a new item empty; Duplicate copies (owner, 15 Dec 2026, on Aurelia's rooms and offers: "Duplicate
@@ -6522,10 +6559,14 @@ const bootLiveEdit = () => {
                         if (line && keyIn(about)) for (const key of keysOf(keyIn(about))) await patiently(() => saveSetting(key, line, `About “${name}”: ${line}`));
                     }
                 }
-                for (const key of keysOf(designedCard.name)) await patiently(() => saveSetting(key, name, `Product “${name}”: Added to “${groupLabel}” at ${price}`));
-                if (designedCard.price) for (const key of keysOf(designedCard.price)) await patiently(() => saveSetting(key, price, `Price of “${name}”: ${price}`));
+                const save = fewAtATime();
+                const saving = [];
+                const put = (key, value, what) => saving.push(save(() => patiently(() => saveSetting(key, value, what))));
+                for (const key of keysOf(designedCard.name)) put(key, name, `Product “${name}”: Added to “${groupLabel}” at ${price}`);
+                if (designedCard.price) for (const key of keysOf(designedCard.price)) put(key, price, `Price of “${name}”: ${price}`);
                 // the collection it is in, where a shop's collections are its kinds (data-kit-collection-name)
-                if (collectionName && designedCard.inCollection) for (const key of keysOf(designedCard.inCollection)) await patiently(() => saveSetting(key, collectionName, `“${name}”: in “${collectionName}”`));
+                if (collectionName && designedCard.inCollection) for (const key of keysOf(designedCard.inCollection)) put(key, collectionName, `“${name}”: in “${collectionName}”`);
+                await Promise.all(saving);
                 await saveListOrder(list, [...keep, id], `${groupLabel}: Added “${name}”`);
 
                 return { id, product: designedCard.product ? `${designedCard.product}--${id}` : null };
@@ -6553,11 +6594,13 @@ const bootLiveEdit = () => {
              */
             // a new product is a new product: nothing of the card it is drawn from (never storeTheCopysContent)
             await blankTheNewCard(copy, list, name);
-            await patiently(() => saveSetting(nameKey, name, `Product “${name}”: Added to “${groupLabel}” at ${price}`));
-            await patiently(() => saveSetting(priceKey, price, `Price of “${name}”: ${price}`));
-            if (lineKey && line) await patiently(() => saveSetting(lineKey, line, `About “${name}”: ${line}`));
             const inKey = collectionName ? fieldOf('[data-kit-collection-name]') : null;
-            if (inKey) await patiently(() => saveSetting(inKey, collectionName, `“${name}”: in “${collectionName}”`));
+            await Promise.all([
+                patiently(() => saveSetting(nameKey, name, `Product “${name}”: Added to “${groupLabel}” at ${price}`)),
+                patiently(() => saveSetting(priceKey, price, `Price of “${name}”: ${price}`)),
+                lineKey && line ? patiently(() => saveSetting(lineKey, line, `About “${name}”: ${line}`)) : null,
+                inKey ? patiently(() => saveSetting(inKey, collectionName, `“${name}”: in “${collectionName}”`)) : null,
+            ]);
             await saveListOrder(list, [...keep, id], `${groupLabel}: Added “${name}”`);
             // the copy's product, as the host names it: the design's product it was copied from, then the copy's id
             const sourceProduct = (source.matches('[data-kit-product]') ? source : source.querySelector('[data-kit-product]'))?.getAttribute('data-kit-product')?.split('--')[0] ?? null;
