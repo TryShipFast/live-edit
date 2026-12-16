@@ -45,7 +45,7 @@ describe('a product sold by its card is set up in its form', () => {
     it('holds every part of the card the form does not, each by its own name', () => {
         document.body.innerHTML = PACKS;
         const card = document.querySelector('li[data-kit-product]');
-        expect(partsOf(card).map((one) => one.name)).toEqual(['Type', 'Serves', 'Before the extras', 'Price before the promo']);
+        expect(partsOf(card).map((one) => one.name)).toEqual(['Type', 'Serves', 'Price before the promo']);
         expect(listsOf(card).map((one) => [one.label, one.items.map((row) => row.was)])).toEqual([["What's in it", ['Jollof rice', 'Grilled chicken']]]);
     });
 
@@ -98,6 +98,29 @@ describe('a product sold by its card is set up in its form', () => {
         const { form } = draw();
         form.part.querySelector('.le-card-list-add').click();
         expect(form.part.querySelector('.le-card-list-add').disabled).toBe(true);
+    });
+
+    it('puts the extras where the card says them, not at the foot of the form (16 Dec 2026)', () => {
+        const { form } = draw();
+        const order = [...form.part.querySelectorAll('.le-card-part, .le-card-setting')].map((node) => node.classList.contains('le-card-setting') ? 'ticks' : node.querySelector('.le-label').textContent);
+        expect(order).toEqual(['Type', 'Serves', 'ticks', 'Price before the promo']);
+        expect(form.part.textContent).not.toContain('Before the extras');
+    });
+
+    it('says how to make extras when the website has none left to tick', () => {
+        const none = declare([{ attr: 'data-goes', label: 'Paid extras offered with it', many: true, from: '[data-extras]', named: '[data-extras-name]' }]);
+        document.body.innerHTML = PACKS.replace(/data-edit-choices="[^"]*"/, `data-edit-choices="${none}"`);
+        const form = renderCardParts({ card: document.querySelector('[data-kit-product]'), save: async () => {}, copyOf: copyOfItem, newId: () => 'n1' });
+        expect(form.part.textContent).toContain('Paid extras offered with it');
+        expect(form.part.textContent).toContain('Nothing to choose from yet');
+    });
+
+    it('offers the extras from the card’s own page when the form is opened on another', () => {
+        const from = declare([{ attr: 'data-goes', label: 'Paid extras offered with it', many: true, from: '[data-extras]', named: '[data-extras-name]', value: 'id' }]);
+        document.body.innerHTML = PACKS.replace(/data-edit-choices="[^"]*"/, `data-edit-choices="${from}"`);
+        const away = new DOMParser().parseFromString('<main><section data-extras id="sides"><h3 data-extras-name>Sides</h3></section><section data-extras id="drinks"><h3 data-extras-name>Drinks</h3></section></main>', 'text/html');
+        const form = renderCardParts({ card: document.querySelector('[data-kit-product]'), save: async () => {}, copyOf: copyOfItem, newId: () => 'n1', root: away });
+        expect([...form.part.querySelectorAll('.le-card-setting input[type=checkbox]')].map((tick) => tick.nextSibling?.textContent ?? tick.parentNode.textContent)).toHaveLength(2);
     });
 
     it('says where a part drawn from another page is changed', () => {

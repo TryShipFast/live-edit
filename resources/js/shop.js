@@ -241,7 +241,7 @@ export const renderShopPanel = ({
     categories = [], newCategory = null, renameCategory = null, deleteCategory = null, startEmpty = null, deleteListed = null, categoryProducts = null, importProducts = null, undoImport = null,
     catalogue = null, upload = null, taken = [], flashSale = null, ask = null, products = null, knownSkus = async () => [],
     attachFile = null, productAdded = null, openProduct = null, addCard = null, addsCardsAnywhere = false, cardGroups = () => [], cardGroupsEverywhere = null,
-    groupCollections = () => [], groupCollectionActions = null, keptCollections = () => [],
+    groupCollections = () => [], groupCollectionActions = null, keptCollections = () => [], groupCollectionsReading = () => false,
 }) => {
     /*
      * Examples in the shop's own currency (owner, 15 Dec 2026, on Ann's Kitchen: "“Lagos, 1 to 2 days” ₦3,000 ...
@@ -767,7 +767,13 @@ export const renderShopPanel = ({
         // only a page the host says draws collections (TheShopTheyRun `collectionsOn`): never one with nothing to create
         return (Array.isArray(config?.collectionsOn) ? config.collectionsOn : []).find((at) => at && !same(at)) ?? null;
     })() : null;
-    if (collectionsAt) {
+    // read from the page they are on, for the tab to list them here (live-edit.js collectionsForTheShop)
+    const reading = collectionsAt && groupCollectionsReading();
+    if (reading) {
+        const away = section('Collections', 'How your products are grouped for customers, like the courses of a menu.', 'categories');
+        away.append(el('p', 'le-hint le-shop-collections-reading', 'Reading your collections…'));
+        parts.push(away);
+    } else if (collectionsAt) {
         const away = section('Collections', 'Your collections, like the courses of a menu, are on another page of your website. Open it to add, rename or fill them.', 'categories');
         const go = button('le-btn-outline le-wide le-open-collections', 'Open your collections');
         go.addEventListener('click', () => {
@@ -840,8 +846,14 @@ export const renderShopPanel = ({
                 fill.addEventListener('click', () => openAddCard(collection.key));
                 actions.append(fill);
             }
-            const show = button('le-link-btn le-category-open', 'Show on the page', `Show ${collection.title} on the page`);
-            show.addEventListener('click', () => collection.node?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }));
+            // on the page it is drawn on: shown there; from another page, that page opened at it
+            const show = button('le-link-btn le-category-open', collection.where ? 'Open its page' : 'Show on the page', collection.where ? `Open the page ${collection.title} is on` : `Show ${collection.title} on the page`);
+            show.addEventListener('click', () => {
+                if (!collection.where) { collection.node?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }); return; }
+                const win = doc.defaultView ?? window;
+                try { win.sessionStorage.setItem('le-open-tab', 'Shop'); win.sessionStorage.setItem('le-show-collection', collection.title); } catch { /* a convenience */ }
+                win.location.assign(collection.where);
+            });
             actions.append(show);
             li.append(actions);
             rows.append(li);
