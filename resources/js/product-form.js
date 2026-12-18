@@ -300,7 +300,7 @@ export const moved = (list, from, to) => {
 export const renderProductForm = ({
     container, product, collections = [], featured = null, save, upload = null, uploadVideo = null, ask = null, done = () => {}, notify = () => {},
     remove = null, join = PRODUCT_FORM_JOIN, limits = { photos: 12, options: 6, combinations: 300 }, photoBase = '', doc = document,
-    more = null, shopProducts = [], thing = 'product', partThing = 'product',
+    more = null, shopProducts = [], thing = 'product', partThing = 'product', priceSample = '',
 }) => {
     /*
      * The shop's own word for what this is, as its Shop tab says it (data-kit-shop-thing: a kitchen's "dish", "package",
@@ -385,7 +385,16 @@ export const renderProductForm = ({
      * written as the shop writes them ("₦150,000"). `percent` is a percentage, `signed` lets a minus take off,
      * `others` the prices it is checked against for a slip ("200" for ₦200,000), `shown` says what shoppers see.
      */
-    const like = () => draft.price || Object.values(draft.prices ?? {}).map((set) => set?.price).find(Boolean) || start.price || '₦0';
+    /*
+     * A bare figure ("18000", as the Shop tab's + Add a product keeps it) says nothing of the currency the shop prints it
+     * in, so the box then writes prices like one of the shop's own (priceSample): "Shoppers see ₦18,000", not "18000"
+     * (car-wash-auto, 18 Dec 2026).
+     */
+    const like = () => {
+        const price = draft.price || Object.values(draft.prices ?? {}).map((set) => set?.price).find(Boolean) || start.price || '';
+        if (/[^\d\s.,]/.test(price)) return price;
+        return /\d/.test(String(priceSample ?? '')) ? String(priceSample) : (price || '₦0');
+    };
     const money = (value, onInput, { label = '', placeholder = '', percent = false, signed = false, others = null, shown = false } = {}) => {
         const style = () => priceStyleOf(like());
         const wrap = el('div', 'le-money-field');

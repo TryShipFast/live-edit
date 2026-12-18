@@ -1,5 +1,11 @@
 # ShipFast Live Edit for WordPress
 
+## 0.26.16 (18 Dec 2026)
+
+- A product added from the Shop tab with a bare price ("18000") showed "Shoppers see 18000" in its form, with no
+  naira sign beside the price boxes, while its page showed ₦18,000. The form now writes such a price like one of the
+  shop's own prices: "Shoppers see ₦18,000", and its sizes' prices the same (Car Wash Auto).
+
 ## 0.26.15 (18 Dec 2026)
 
 - A dish's form moves it earlier or later in its course. A press anywhere on a dish (or any card sold by its card)

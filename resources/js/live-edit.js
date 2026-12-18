@@ -10270,6 +10270,8 @@ const bootLiveEdit = () => {
                 more,
                 thing,
                 partThing,
+                // one of the shop's own prices, to write a bare figure's currency like it
+                priceSample: shopPriceSample(document, window.liveEditShop),
                 // the shop's products, for what a package or bundle is made from (Made from)
                 shopProducts: (window.liveEditShop?.recordsRead?.products ?? []).map((one) => ({ id: String(one.id), name: one.record?.name ?? '', price: one.record?.price ?? '' })),
                 collections: choosableCollections(builder?.categories ?? []).map((one) => ({ id: one.id, title: one.title, productsKey: one.productsKey, has: one.has })),

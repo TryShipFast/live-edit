@@ -186,4 +186,11 @@ describe('a price box takes one price', () => {
         expect(record.options.map((one) => one.name)).toEqual(['Size', 'Colour']);
         expect(record.prices['16" · Black'].price).toBe('₦180,000');
     });
+    it('writes a bare price, as + Add a product keeps it, in the shop\'s own currency (car-wash-auto, 18 Dec 2026)', () => {
+        const container = document.createElement('div');
+        const bare = { id: 'sealant', key: 'shop.product:sealant', saved: true, priced: true, record: { name: 'Ceramic spray sealant', price: '18000', sku: '', desc: '', photos: [], options: [], prices: {} } };
+        renderProductForm({ container, product: bare, save: async () => {}, priceSample: '₦24,000' });
+        expect(flat(container)).toContain('Shoppers see ₦18,000');
+        expect(flat(container)).not.toContain('Shoppers see 18000');
+    });
 });
