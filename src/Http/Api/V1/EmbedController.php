@@ -95,6 +95,7 @@ class EmbedController
         'moves.js' => 'moves.js',
         'hosts-lists.js' => 'hosts-lists.js',
         'saved-photos.js' => 'saved-photos.js',
+        'card-place.js' => 'card-place.js',
         'rich-desc.js' => 'rich-desc.js',
         'forms.js' => 'forms.js',
         'form-builder.js' => 'form-builder.js',

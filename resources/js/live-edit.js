@@ -1,4 +1,5 @@
 import { createChrome } from './chrome.js';
+import { placeOfCard } from './card-place.js';
 import { renderConnectedList, connectionOf, fromTheLink, fromTheLinkWords, showEveryLinksRows } from './connected-list.js';
 import { toolbarIcon } from './toolbar-icons.js';
 import { createTeam, splitChanges, TEAM_CSS } from './team.js';
@@ -10345,18 +10346,8 @@ const bootLiveEdit = () => {
                 const block = drawerFields.querySelector(':scope > .le-item-actions');
                 const moves = block && block !== before ? [...block.querySelectorAll('button[data-act="move"]')] : [];
                 if (block && block !== before) block.remove();
-                if (moves.length) {
-                    const items = [...here.parentElement.children].filter((child) => child.hasAttribute('data-edit-item'));
-                    const named = String(here.querySelector('[data-kit-name]')?.textContent ?? '').replace(/\s+/g, ' ').trim();
-                    const word = `${thing[0].toUpperCase()}${thing.slice(1)}`;
-                    const place = el('section', 'le-group le-product-place');
-                    const context = el('div', 'le-section-heading le-item-context', `${word} ${items.indexOf(here) + 1} of ${items.length}${named ? ` · ${named.slice(0, 40)}` : ''}`);
-                    place.setAttribute('aria-label', context.textContent);
-                    const row = el('div', 'le-row le-item-actions');
-                    row.append(...moves);
-                    place.append(context, row);
-                    holder.append(place);
-                }
+                const place = placeOfCard(here, thing, moves);
+                if (place) holder.append(place);
             }
             /*
              * Its collection, where the page draws its collections (data-kit-collection): chosen like Shopify's product
