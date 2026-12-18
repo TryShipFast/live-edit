@@ -1,4 +1,5 @@
 import { createChrome } from './chrome.js';
+import { placeOfCard } from './card-place.js';
 import { renderConnectedList, connectionOf, fromTheLink, fromTheLinkWords, showEveryLinksRows } from './connected-list.js';
 import { toolbarIcon } from './toolbar-icons.js';
 import { createTeam, splitChanges, TEAM_CSS } from './team.js';
@@ -10332,6 +10333,22 @@ const bootLiveEdit = () => {
                 limits: answer.limits,
                 photoBase: answer.photoBase ?? '',
             });
+            /*
+             * Where it sits in its list (a dish in its course, a package among the packages): Move, as every card's panel
+             * has it. A press anywhere on a card sold by its card alone opens this form, so its list's own Move was out
+             * of reach and a dish could not be put earlier or later in its course (Ann's Kitchen editor walk, 14 Dec
+             * 2026; still so on 0.26.14, 18 Dec). Only the moves: the form has Delete, and a new one comes from the Shop
+             * tab's Add, never a copy of this card's record.
+             */
+            if (here?.dataset?.editItem !== undefined && here.parentElement?.dataset?.editList) {
+                const before = drawerFields.querySelector(':scope > .le-item-actions');
+                listControlsFor(here, 'item');
+                const block = drawerFields.querySelector(':scope > .le-item-actions');
+                const moves = block && block !== before ? [...block.querySelectorAll('button[data-act="move"]')] : [];
+                if (block && block !== before) block.remove();
+                const place = placeOfCard(here, thing, moves);
+                if (place) holder.append(place);
+            }
             /*
              * Its collection, where the page draws its collections (data-kit-collection): chosen like Shopify's product
              * organisation, and moved with its record (moveToACollection).

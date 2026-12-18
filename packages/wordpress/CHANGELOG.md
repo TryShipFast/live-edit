@@ -1,5 +1,12 @@
 # ShipFast Live Edit for WordPress
 
+## 0.26.15 (18 Dec 2026)
+
+- A dish's form moves it earlier or later in its course. A press anywhere on a dish (or any card sold by its card)
+  opens its form, so its list's own Move was out of reach. The form now ends with where it sits ("Dish 2 of 3 · Fried
+  Rice") and the list's own moves, drawn the way the cards are laid out (Move left and Move right in a row of dishes).
+  Delete stays the form's; a new one comes from the Shop tab's Add.
+
 ## 0.26.14 (17 Dec 2026)
 
 - A photo added or changed in a dish's or product's form shows on its card as soon as Save is pressed, with no Publish
