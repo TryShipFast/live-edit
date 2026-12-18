@@ -10333,6 +10333,32 @@ const bootLiveEdit = () => {
                 photoBase: answer.photoBase ?? '',
             });
             /*
+             * Where it sits in its list (a dish in its course, a package among the packages): Move, as every card's panel
+             * has it. A press anywhere on a card sold by its card alone opens this form, so its list's own Move was out
+             * of reach and a dish could not be put earlier or later in its course (Ann's Kitchen editor walk, 14 Dec
+             * 2026; still so on 0.26.14, 18 Dec). Only the moves: the form has Delete, and a new one comes from the Shop
+             * tab's Add, never a copy of this card's record.
+             */
+            if (here?.dataset?.editItem !== undefined && here.parentElement?.dataset?.editList) {
+                const before = drawerFields.querySelector(':scope > .le-item-actions');
+                listControlsFor(here, 'item');
+                const block = drawerFields.querySelector(':scope > .le-item-actions');
+                const moves = block && block !== before ? [...block.querySelectorAll('button[data-act="move"]')] : [];
+                if (block && block !== before) block.remove();
+                if (moves.length) {
+                    const items = [...here.parentElement.children].filter((child) => child.hasAttribute('data-edit-item'));
+                    const named = String(here.querySelector('[data-kit-name]')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+                    const word = `${thing[0].toUpperCase()}${thing.slice(1)}`;
+                    const place = el('section', 'le-group le-product-place');
+                    const context = el('div', 'le-section-heading le-item-context', `${word} ${items.indexOf(here) + 1} of ${items.length}${named ? ` · ${named.slice(0, 40)}` : ''}`);
+                    place.setAttribute('aria-label', context.textContent);
+                    const row = el('div', 'le-row le-item-actions');
+                    row.append(...moves);
+                    place.append(context, row);
+                    holder.append(place);
+                }
+            }
+            /*
              * Its collection, where the page draws its collections (data-kit-collection): chosen like Shopify's product
              * organisation, and moved with its record (moveToACollection).
              */
