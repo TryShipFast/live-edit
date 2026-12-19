@@ -16,6 +16,7 @@
  * product = { id, key, record: { name, price, sku, desc, photos, options: [{ name, hint, values }], prices }, saved,
  *             href, page, priced }   // `priced`: the page shows a price for each choice (else options have none)
  */
+import { detailsToSave, looksToSave, renderChoiceLooks, renderDetails } from './product-details.js';
 import { glyphIcon } from './glyphs.js';
 import { renderMadeFrom } from './made-from.js';
 import { richDescriptionBox } from './rich-desc.js';
@@ -153,7 +154,9 @@ export const productToSave = (draft, { join = PRODUCT_FORM_JOIN, limits = { phot
         if (!optionName) return { error: 'Give each option a name, like Size or Colour.' };
         if (!values.length) return { error: `Add a choice to ${optionName}, like Small.` };
         if (values.some((value) => value.includes('·') || /[<>]/.test(value))) return { error: `A choice of ${optionName} cannot have ·, < or > in it.` };
-        options.push({ name: optionName, hint: String(option.hint ?? '').trim(), values });
+        const { looks, error: lookError } = looksToSave({ ...option, values }, photos);
+        if (lookError) return { error: lookError };
+        options.push({ name: optionName, hint: String(option.hint ?? '').trim(), values, ...(Object.keys(looks).length ? { looks } : {}) });
     }
     if (options.length > limits.options) return { error: `A product can have up to ${limits.options} options.` };
     const combinations = combinationsOf(options, join);
@@ -181,7 +184,15 @@ export const productToSave = (draft, { join = PRODUCT_FORM_JOIN, limits = { phot
     }
     if (parts.length > 20) return { error: `${name} can be made from up to 20 products.` };
 
-    return { record: { name, price, sku, desc: String(draft.desc ?? '').replace(/\r\n/g, '\n').trim(), photos, ...(video ? { video } : {}), options, prices, ...(parts.length ? { parts } : {}) } };
+    // its details (cloth, a size chart, care), when the form holds them: none is a choice too, saved as none
+    let details;
+    if (Array.isArray(draft.details)) {
+        const kept = detailsToSave(draft.details, name);
+        if (kept.error) return { error: kept.error };
+        details = kept.details;
+    }
+
+    return { record: { name, price, sku, desc: String(draft.desc ?? '').replace(/\r\n/g, '\n').trim(), photos, ...(video ? { video } : {}), options, prices, ...(parts.length ? { parts } : {}), ...(details ? { details } : {}) } };
 };
 
 /** Where a photo is shown from: an upload as it is, a design's own photo ("assets/images/wax.jpg") from `photoBase`. */
@@ -199,6 +210,8 @@ export const productToSave = (draft, { join = PRODUCT_FORM_JOIN, limits = { phot
  *   main_photo   3   that photo moved to first, the one on its cards, as the form's ← does
  *   video        an uploaded video's address (MP4 or WebM, up to 5 MB): its video, in place of any it had
  *   remove_video true: its video taken out, as the form's Delete video does
+ *   details      [{ title, lead?, text?, table?: [[cells]], note? }]   its details in full (cloth, a size chart, care)
+ *   looks        [{ option, choice, colour?: "#2e3a55", photos?: [1, 2] }]   a choice's colour and which photos show it
  * Returns { record } or { error } in the form's own words.
  */
 export const productChanged = (record, changes, { join = PRODUCT_FORM_JOIN, limits } = {}) => {
@@ -206,7 +219,8 @@ export const productChanged = (record, changes, { join = PRODUCT_FORM_JOIN, limi
         name: record.name ?? '', price: record.price ?? '', sku: record.sku ?? '', desc: record.desc ?? '',
         photos: [...(record.photos ?? [])],
         video: record.video ?? '',
-        options: (record.options ?? []).map((option) => ({ name: option.name, hint: option.hint ?? '', values: [...option.values] })),
+        options: (record.options ?? []).map((option) => ({ name: option.name, hint: option.hint ?? '', values: [...option.values], ...(option.looks ? { looks: JSON.parse(JSON.stringify(option.looks)) } : {}) })),
+        ...(Array.isArray(record.details) ? { details: JSON.parse(JSON.stringify(record.details)) } : {}),
         prices: JSON.parse(JSON.stringify(record.prices ?? {})),
         parts: (record.parts ?? []).map((part) => ({ ...part })),
     };
@@ -275,6 +289,22 @@ export const productChanged = (record, changes, { join = PRODUCT_FORM_JOIN, limi
         }
     }
 
+    // its details, the list in full as the chat says it (a heading, words, a table, a line under it)
+    if (Array.isArray(changes.details)) draft.details = changes.details.map((detail) => ({ ...detail, ...(detail.table ? { table: detail.table.map((row) => [...row]) } : {}) }));
+    // a choice's colour or photos: { option, choice, colour?: "#2e3a55", photos?: [2, 3] } (its photos by their place)
+    for (const { option, choice, colour, photos } of changes.looks ?? []) {
+        const into = draft.options.find((one) => one.name.toLowerCase() === String(option ?? '').trim().toLowerCase())
+            ?? draft.options.find((one) => one.values.includes(choice));
+        if (!into || !into.values.includes(choice)) return { error: `${record.name} has no choice called ${choice}.` };
+        into.looks = into.looks ?? {};
+        const look = { ...(into.looks[choice] ?? {}) };
+        if (typeof colour === 'string') { if (colour) look.swatch = colour.toLowerCase(); else delete look.swatch; }
+        if (Array.isArray(photos)) {
+            if (photos.some((n) => !Number.isInteger(n) || n < 1 || n > draft.photos.length)) return { error: `${record.name} has ${draft.photos.length} photos: say photos from 1 to ${draft.photos.length}.` };
+            look.photos = photos.map((n) => draft.photos[n - 1]);
+        }
+        into.looks[choice] = look;
+    }
     return productToSave(draft, { join, ...(limits ? { limits } : {}) });
 };
 
@@ -313,10 +343,14 @@ export const renderProductForm = ({
         name: start.name ?? '', price: start.price ?? '', sku: start.sku ?? '', desc: start.desc ?? '',
         photos: [...(start.photos ?? [])],
         video: start.video ?? '',
-        options: (start.options ?? []).map((option) => ({ name: option.name, hint: option.hint ?? '', values: [...option.values] })),
+        options: (start.options ?? []).map((option) => ({ name: option.name, hint: option.hint ?? '', values: [...option.values], ...(option.looks ? { looks: JSON.parse(JSON.stringify(option.looks)) } : {}) })),
+        // its details, as the host read them (its own, or its page's); a product sold by its card alone has none to show
+        ...(Array.isArray(start.details) || !product.card ? { details: JSON.parse(JSON.stringify(start.details ?? [])) } : {}),
         prices: JSON.parse(JSON.stringify(start.prices ?? {})),
         ...(start.parts?.length ? { parts: start.parts.map((part) => ({ ...part })) } : {}),
     };
+    // each option's choice looks (product-details.js), drawn again when the photos or choices change
+    let lookDrawers = [];
     const ticked = new Set(collections.filter((collection) => (collection.has ?? []).includes(product.id)).map((collection) => collection.id));
     let onHome = Boolean(featured?.has?.includes(product.id));
     const before = JSON.stringify({ draft, ticked: [...ticked].sort(), onHome });
@@ -576,6 +610,7 @@ export const renderProductForm = ({
         if (!draft.photos.length) grid.append(el('li', 'le-hint le-product-no-photo', 'No photos yet. Its cards show a plain square until you add one.'));
         add.hidden = !upload || draft.photos.length >= limits.photos;
         full.hidden = draft.photos.length < limits.photos;
+        lookDrawers.forEach((redraw) => redraw());
     };
     // one hidden picker: Add and Replace both choose a file, uploaded at once, kept when Save product is pressed
     const picker = el('input');
@@ -821,6 +856,7 @@ export const renderProductForm = ({
     const bulkPart = el('div', 'le-product-bulk-part');
     const drawOptions = () => {
         optionsList.replaceChildren();
+        lookDrawers = [];
         draft.options.forEach((option, n) => {
             const box = el('fieldset', 'le-product-option');
             box.append(el('legend', 'le-label', `Option ${n + 1}`));
@@ -834,7 +870,7 @@ export const renderProductForm = ({
                 option.values.forEach((value, v) => {
                     const chip = el('li', priced ? 'le-product-value le-product-value--priced' : 'le-product-value');
                     const gone = button('le-chip-x', '×', `Delete ${value}`);
-                    gone.addEventListener('click', () => { option.values.splice(v, 1); drawValues(); drawPrices(); });
+                    gone.addEventListener('click', () => { option.values.splice(v, 1); drawValues(); drawPrices(); lookDrawers.forEach((redraw) => redraw()); });
                     if (priced) {
                         const head = el('div', 'le-product-value-head');
                         const cost = el('div', 'le-product-value-cost');
@@ -857,6 +893,7 @@ export const renderProductForm = ({
                 typed.value = '';
                 drawValues();
                 drawPrices();
+                lookDrawers.forEach((redraw) => redraw());
                 typed.focus();
             };
             typed.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); take(); } });
@@ -865,6 +902,10 @@ export const renderProductForm = ({
             adding.append(typed, addValue);
             box.append(el('p', 'le-label', 'Choices'), chips, adding);
             box.append(field('Help line (optional)', text(option.hint, (value) => { option.hint = value; }, { placeholder: `How to choose a ${(option.name || (n === 0 ? 'size' : 'colour')).toLowerCase()}` })));
+            // each choice's colour and photos (Shopify's swatches and variant images): shown when a shopper picks it
+            const looks = renderChoiceLooks({ option, ui: { el, button, doc }, photosNow: () => draft.photos, shown: (src) => photoShown(src, photoBase) });
+            lookDrawers.push(looks.draw);
+            box.append(looks.box);
             const gone = button('le-btn-danger le-product-option-remove', `Delete this option`);
             gone.addEventListener('click', () => { draft.options.splice(n, 1); drawOptions(); });
             box.append(gone);
@@ -1315,7 +1356,9 @@ export const renderProductForm = ({
 
     // a card is shown where it is listed: no collection or home page of the shop's lists it
     wherePart.hidden = Boolean(card);
-    form.append(said, media, wordsPart, ...(more?.part ? [more.part] : []), madePart, sizesPart, optionsPart, wherePart, foot);
+    // its details (cloth, a size chart, care): a product with a page of its own; one sold by its card alone has none
+    const detailsPart = Array.isArray(draft.details) ? renderDetails({ draft, ui: { el, button, field, text, section, doc }, thing }).part : null;
+    form.append(said, media, wordsPart, ...(more?.part ? [more.part] : []), madePart, sizesPart, optionsPart, ...(detailsPart ? [detailsPart] : []), wherePart, foot);
     container.append(form);
     // A field pressed or reached with Tab is never left under the Save bar, which stays at the bottom of the panel
     // (an owner on a phone, 11 Dec 2026: the Price box sat behind Save product). Again once a phone's keyboard is up.
