@@ -829,7 +829,7 @@ const downloadsOf = (doc) => {
 };
 
 /** A shop's terms, written as words on its pages, which the Shop tab saves everywhere at once. */
-const SHOP_TERMS = '[data-kit-rate], [data-kit-free-over], [data-kit-deal-code], [data-kit-deal-percent]';
+const SHOP_TERMS = '[data-kit-rate], [data-kit-free-over], [data-kit-deal-code], [data-kit-deal-percent], [data-kit-deposit]';
 
 /** The shop's terms and delivery choices as the Shop tab shows them, for the chat to change the same way. */
 const shopTermsOf = (doc) => {

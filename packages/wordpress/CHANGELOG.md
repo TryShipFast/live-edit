@@ -1,5 +1,13 @@
 # ShipFast Live Edit for WordPress
 
+## 0.26.17 (19 Dec 2026)
+
+- A booking's deposit and a gift card's amounts are set in the Shop tab, as a delivery price is (the store, step 2c).
+  How customers pay has "Deposit to book" (an amount, or a part of the price such as 20%); a new Gift cards part lists
+  each amount with Remove and "+ Add an amount", saved as the page's own Duplicate and Delete save them. A press on the
+  deposit or on an amount on the page opens its part of the Shop tab, the radio laid over an amount included (Oxbow
+  Hem). Ask AI changes the deposit with the shop's terms. Needs the website's `giftCards` and "Booking deposit".
+
 ## 0.26.16 (18 Dec 2026)
 
 - A product added from the Shop tab with a bare price ("18000") showed "Shoppers see 18000" in its form, with no

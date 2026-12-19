@@ -28,7 +28,8 @@ const BRANDED = BRAND_FIELDS.map(([marker]) => `[${marker}]:not([${marker}="link
  * 2 Nov 2026: "if some words are shop settings bound, should they be editable or asked to edit it via the shop").
  * Where the site has a Shop tab, pressing one opens it at that term; the words around it stay editable here.
  */
-const SHOP_TERMS = '[data-kit-rate], [data-kit-free-over], [data-kit-deal-code], [data-kit-deal-percent]';
+// (a booking's deposit and a gift card's amounts too: each opens its part of the Shop tab)
+const SHOP_TERMS = '[data-kit-rate], [data-kit-free-over], [data-kit-deal-code], [data-kit-deal-percent], [data-kit-deposit], [data-kit-gift-amount]';
 const shopTermsHere = () => Boolean(window.liveEditShop);
 import { computedOf, computedKind } from './computed.js';
 import { uploadWidget } from './upload.js';
@@ -12795,8 +12796,12 @@ const bootLiveEdit = () => {
                     return;
                 }
 
-                // A shop's term (a delivery price, the free-delivery threshold, the code on offer): the Shop tab.
-                const term = shopTermsHere() ? event.target.closest?.(SHOP_TERMS) : null;
+                // A shop's term (a delivery price, the free-delivery threshold, the code on offer, a booking's deposit, a
+                // gift card's amount): the Shop tab, at its part.
+                // (a gift card's amount can sit under its own radio, laid over its whole label: Oxbow Hem's amounts)
+                const overAnAmount = event.target.matches?.('input[type="radio"], input[type="checkbox"]')
+                    ? [...(event.target.closest('label')?.querySelectorAll('[data-kit-gift-amount]') ?? [])] : [];
+                const term = !shopTermsHere() ? null : event.target.closest?.(SHOP_TERMS) ?? (overAnAmount.length === 1 ? overAnAmount[0] : null);
                 if (term && drawerTabs.Shop) {
                     event.preventDefault();
                     event.stopImmediatePropagation();
@@ -12805,7 +12810,9 @@ const bootLiveEdit = () => {
                     const key = String(term.getAttribute('data-edit') || '').replace(/^setting:/, '');
                     window.setTimeout(() => {
                         const input = [...drawer.querySelectorAll('[data-shop-keys]')].find((box) => key && box.dataset.shopKeys.split(' ').includes(key));
-                        const part = drawer.querySelector(term.matches('[data-kit-deal-code], [data-kit-deal-percent]') ? '[data-shop-part="offers"]' : '[data-shop-part="delivery"]');
+                        const named = term.matches('[data-kit-deal-code], [data-kit-deal-percent]') ? 'offers'
+                            : term.matches('[data-kit-deposit]') ? 'pay' : term.matches('[data-kit-gift-amount]') ? 'gift-cards' : 'delivery';
+                        const part = drawer.querySelector(`[data-shop-part="${named}"]`);
                         revealInTheShop(input ?? part);
                         (input ?? part)?.scrollIntoView?.({ block: 'center' });
                         input?.focus();
