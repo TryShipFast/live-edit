@@ -814,6 +814,12 @@ const productsOf = (doc) => {
             ...(record.details?.length ? { details: record.details.slice(0, 8).map((detail) => ({ title: cut(detail.title, 60), ...(detail.lead ? { lead: cut(detail.lead, 200) } : {}),
                 ...(detail.text ? { text: cut(detail.text, 600) } : {}), ...(detail.table ? { table: detail.table.slice(0, 30).map((row) => row.slice(0, 8).map((cell) => cut(cell, 60))) } : {}),
                 ...(detail.note ? { note: cut(detail.note, 200) } : {}) })) } : {}),
+            // each photo's caption, by place (the line under it), changed with change_product captions
+            ...(record.captions && Object.keys(record.captions).length ? { captions: (record.photos ?? []).map((src, n) => ({ photo: n + 1, caption: cut(record.captions[src] ?? '', 200) })).filter((one) => one.caption) } : {}),
+            // its theme's own fields (a clothes shop's cloth and cut), each with its choices and what it is now
+            ...(product.fields?.length ? { fields: product.fields.slice(0, 12).map((field) => ({ field: cut(field.field, 32), label: cut(field.label, 60),
+                ...(field.choices?.length ? { choices: field.choices.slice(0, 30).map((choice) => ({ value: cut(choice.value, 80), label: cut(choice.label, 80) })) } : {}),
+                value: cut(record.fields?.[field.field] ?? '', 80) })) } : {}),
             collections: collections.filter((category) => category.has.includes(product.id)).map((category) => cut(category.title, 80)),
             ...(builder.featured?.key ? { on_home_page: Boolean(builder.featured.has?.includes(product.id)) } : {}),
             ...(onThisPage.has(product.id) ? { here: true } : {}),

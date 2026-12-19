@@ -192,7 +192,30 @@ export const productToSave = (draft, { join = PRODUCT_FORM_JOIN, limits = { phot
         details = kept.details;
     }
 
-    return { record: { name, price, sku, desc: String(draft.desc ?? '').replace(/\r\n/g, '\n').trim(), photos, ...(video ? { video } : {}), options, prices, ...(parts.length ? { parts } : {}), ...(details ? { details } : {}) } };
+    // each photo's caption, kept by its photo (Shopify's media alt text), for a photo it still shows
+    let captions;
+    if (draft.captions && typeof draft.captions === 'object') {
+        const shown = new Set([...photos, ...options.flatMap((option) => Object.values(option.looks ?? {}).flatMap((look) => look.photos ?? []))]);
+        captions = {};
+        for (const [src, words] of Object.entries(draft.captions)) {
+            const said = String(words ?? '').replace(/\s+/g, ' ').trim();
+            if (said.length > 200) return { error: 'A photo’s caption can be up to 200 letters.' };
+            if (said && shown.has(src)) captions[src] = said;
+        }
+    }
+    // its theme's own fields (a clothes shop's cloth and cut), each one value
+    let fields;
+    if (draft.fields && typeof draft.fields === 'object') {
+        fields = {};
+        for (const [key, words] of Object.entries(draft.fields)) {
+            const said = String(words ?? '').replace(/\s+/g, ' ').trim();
+            if (said.length > 80 || /[<>]/.test(said)) return { error: `Each field of ${name} can be up to 80 letters.` };
+            if (said && /^[a-z][a-z0-9-]{0,31}$/.test(key)) fields[key] = said;
+        }
+    }
+
+    return { record: { name, price, sku, desc: String(draft.desc ?? '').replace(/\r\n/g, '\n').trim(), photos, ...(video ? { video } : {}), options, prices, ...(parts.length ? { parts } : {}), ...(details ? { details } : {}),
+        ...(captions ? { captions } : {}), ...(fields ? { fields } : {}) } };
 };
 
 /** Where a photo is shown from: an upload as it is, a design's own photo ("assets/images/wax.jpg") from `photoBase`. */
@@ -212,6 +235,8 @@ export const productToSave = (draft, { join = PRODUCT_FORM_JOIN, limits = { phot
  *   remove_video true: its video taken out, as the form's Delete video does
  *   details      [{ title, lead?, text?, table?: [[cells]], note? }]   its details in full (cloth, a size chart, care)
  *   looks        [{ option, choice, colour?: "#2e3a55", photos?: [1, 2] }]   a choice's colour and which photos show it
+ *   captions     [{ photo: 2, caption: "Worn by a model 180 cm tall" }]   a photo's caption, by its place; "" takes it off
+ *   fields       [{ field: "cut", value: "roomy" }]   its theme's own fields; "" clears one
  * Returns { record } or { error } in the form's own words.
  */
 export const productChanged = (record, changes, { join = PRODUCT_FORM_JOIN, limits } = {}) => {
@@ -221,9 +246,17 @@ export const productChanged = (record, changes, { join = PRODUCT_FORM_JOIN, limi
         video: record.video ?? '',
         options: (record.options ?? []).map((option) => ({ name: option.name, hint: option.hint ?? '', values: [...option.values], ...(option.looks ? { looks: JSON.parse(JSON.stringify(option.looks)) } : {}) })),
         ...(Array.isArray(record.details) ? { details: JSON.parse(JSON.stringify(record.details)) } : {}),
+        ...(record.captions && typeof record.captions === 'object' ? { captions: { ...record.captions } } : {}),
+        ...(record.fields && typeof record.fields === 'object' ? { fields: { ...record.fields } } : {}),
         prices: JSON.parse(JSON.stringify(record.prices ?? {})),
         parts: (record.parts ?? []).map((part) => ({ ...part })),
     };
+    // its theme's own fields, each set or cleared
+    for (const { field, value } of changes.fields ?? []) {
+        draft.fields = draft.fields ?? {};
+        if (String(value ?? '').trim()) draft.fields[String(field)] = String(value).trim();
+        else delete draft.fields[String(field)];
+    }
     // its video, as the form's Video part changes it: an uploaded one in its place, or taken out
     if (typeof changes.video === 'string' && changes.video) draft.video = changes.video;
     if (changes.remove_video === true) draft.video = '';
@@ -276,6 +309,13 @@ export const productChanged = (record, changes, { join = PRODUCT_FORM_JOIN, limi
         return { error: count ? `${record.name} has ${count} ${count === 1 ? 'photo' : 'photos'}: say a photo from 1 to ${count}.` : `${record.name} has no photos yet.` };
     }
     if (changes.main_photo && removing.includes(changes.main_photo)) return { error: 'A photo taken out cannot be the main one too.' };
+    // a photo's caption, by its place before any photo moves (it stays with its photo)
+    for (const { photo, caption } of changes.captions ?? []) {
+        if (!place(photo)) return { error: count ? `${record.name} has ${count} ${count === 1 ? 'photo' : 'photos'}: say a photo from 1 to ${count}.` : `${record.name} has no photos yet.` };
+        draft.captions = draft.captions ?? {};
+        if (String(caption ?? '').trim()) draft.captions[draft.photos[photo - 1]] = String(caption).trim();
+        else delete draft.captions[draft.photos[photo - 1]];
+    }
     const main = changes.main_photo ? draft.photos[changes.main_photo - 1] : null;
     draft.photos = draft.photos.filter((src, i) => !removing.includes(i + 1));
     if (main) draft.photos = [main, ...draft.photos.filter((src) => src !== main)];
@@ -346,6 +386,9 @@ export const renderProductForm = ({
         options: (start.options ?? []).map((option) => ({ name: option.name, hint: option.hint ?? '', values: [...option.values], ...(option.looks ? { looks: JSON.parse(JSON.stringify(option.looks)) } : {}) })),
         // its details, as the host read them (its own, or its page's); a product sold by its card alone has none to show
         ...(Array.isArray(start.details) || !product.card ? { details: JSON.parse(JSON.stringify(start.details ?? [])) } : {}),
+        // its photos' captions, where its theme draws them under its photos (or it has some), and its theme's own fields
+        ...(product.captioned || (start.captions && typeof start.captions === 'object') ? { captions: { ...(start.captions ?? {}) } } : {}),
+        ...(product.fields?.length || (start.fields && typeof start.fields === 'object') ? { fields: { ...(start.fields ?? {}) } } : {}),
         prices: JSON.parse(JSON.stringify(start.prices ?? {})),
         ...(start.parts?.length ? { parts: start.parts.map((part) => ({ ...part })) } : {}),
     };
@@ -608,6 +651,22 @@ export const renderProductForm = ({
             grid.append(li);
         });
         if (!draft.photos.length) grid.append(el('li', 'le-hint le-product-no-photo', 'No photos yet. Its cards show a plain square until you add one.'));
+        // the line under each photo on its page (Shopify's alt text, kept by photo): a row a photo, its thumbnail beside it
+        captionList.replaceChildren();
+        captionPart.hidden = !draft.captions || !draft.photos.length;
+        if (draft.captions) {
+            draft.photos.forEach((src, n) => {
+                const row = el('li', 'le-product-caption');
+                const thumb = el('img');
+                thumb.src = photoShown(src, photoBase);
+                thumb.alt = '';
+                const box = text(draft.captions[src] ?? '', (value) => { if (value.trim()) draft.captions[src] = value; else delete draft.captions[src]; },
+                    { placeholder: n === 0 ? 'On a door, in Light wash' : 'Worn by a model 178 cm tall, in size M', label: `Photo ${n + 1}: the line under it` });
+                box.maxLength = 200;
+                row.append(thumb, box);
+                captionList.append(row);
+            });
+        }
         add.hidden = !upload || draft.photos.length >= limits.photos;
         full.hidden = draft.photos.length < limits.photos;
         lookDrawers.forEach((redraw) => redraw());
@@ -638,13 +697,17 @@ export const renderProductForm = ({
         chosen = then;
         picker.click();
     };
+    const captionPart = el('div', 'le-product-captions');
+    captionPart.append(el('h4', 'le-label', 'The line under each photo (optional)'));
+    const captionList = el('ul', 'le-product-caption-list');
+    captionPart.append(captionList);
     const add = button('le-btn-outline le-wide le-product-photo-add', '+ Add a photo');
     add.addEventListener('click', () => choose((url) => { draft.photos.push(url); drawPhotos(); }));
     const full = el('p', 'le-hint', `That is the most photos a ${thing} can have (${limits.photos}). Delete one to add another.`);
     const working = el('p', 'le-hint le-product-uploading', 'Uploading the photo…');
     working.setAttribute('role', 'status');
     working.hidden = true;
-    photosPart.append(grid, add, full, working, picker);
+    photosPart.append(grid, add, full, working, captionPart, picker);
 
     /* ---------------- Its video ---------------- */
     /*
@@ -1358,7 +1421,34 @@ export const renderProductForm = ({
     wherePart.hidden = Boolean(card);
     // its details (cloth, a size chart, care): a product with a page of its own; one sold by its card alone has none
     const detailsPart = Array.isArray(draft.details) ? renderDetails({ draft, ui: { el, button, field, text, section, doc }, thing }).part : null;
-    form.append(said, media, wordsPart, ...(more?.part ? [more.part] : []), madePart, sizesPart, optionsPart, ...(detailsPart ? [detailsPart] : []), wherePart, foot);
+    /*
+     * Its theme's own fields (Shopify's metafields; a clothes shop's cloth and how it is cut), as the theme declares them
+     * (data-kit-fields): one of its choices each, or words where it has none. Its cards, filters and fit finder read them.
+     */
+    const offered = Array.isArray(product.fields) ? product.fields.filter((one) => one?.field) : [];
+    let aboutPart = null;
+    if (draft.fields && offered.length) {
+        aboutPart = section('About it', `What its shop’s filters and pages read about this ${thing}.`, 'about');
+        for (const one of offered) {
+            let control;
+            if (one.choices?.length) {
+                control = el('select', 'le-input le-product-field');
+                const none = el('option', '', 'Not set');
+                none.value = '';
+                control.append(none, ...one.choices.map((choice) => { const option = el('option', '', choice.label || choice.value); option.value = choice.value; return option; }));
+                const now = draft.fields[one.field] ?? '';
+                // a value the theme does not list (another theme's) is kept and shown as it is
+                if (now && !one.choices.some((choice) => choice.value === now)) { const kept = el('option', '', now); kept.value = now; control.append(kept); }
+                control.value = now;
+                control.addEventListener('change', () => { if (control.value) draft.fields[one.field] = control.value; else delete draft.fields[one.field]; });
+            } else {
+                control = text(draft.fields[one.field] ?? '', (value) => { if (value.trim()) draft.fields[one.field] = value; else delete draft.fields[one.field]; });
+                control.maxLength = 80;
+            }
+            aboutPart.append(field(one.label || one.field, control));
+        }
+    }
+    form.append(said, media, wordsPart, ...(more?.part ? [more.part] : []), madePart, sizesPart, optionsPart, ...(detailsPart ? [detailsPart] : []), ...(aboutPart ? [aboutPart] : []), wherePart, foot);
     container.append(form);
     // A field pressed or reached with Tab is never left under the Save bar, which stays at the bottom of the panel
     // (an owner on a phone, 11 Dec 2026: the Price box sat behind Save product). Again once a phone's keyboard is up.
