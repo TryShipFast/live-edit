@@ -12,6 +12,7 @@
  *      can pay when it arrives (`payOnDelivery`), and the free-delivery threshold.
  *   4. How customers pay: the checkout's ways, and the WhatsApp number orders go to.
  *   5. Offers: the code on offer and its discount, then the shop's discount codes (`offers`).
+ *   6. Gift cards: the amounts a gift card is sold for (`giftCards`), where the shop sells them.
  *
  * Owner, 2 Nov 2026: "this is a total confusing, are they editing product, add new category or removing
  * products from categories"; "it need to be explicit and correct so that it's easy to manage the shop by a
@@ -35,7 +36,10 @@
  *             // delivery choices the owner adds and removes, where the checkout's choices are a list
  *   payOnDelivery: { key, ways: [..] },   // the delivery choices (by `way`) customers can pay for when it arrives
  *   offers:   { key, list: [{ code, kind, value, ends, limit, on }], used: { CODE: n }, kinds: [{ value, label }] },
+ *   giftCards: { href, listKey, ids, max, copyOf, source: { priceKeys }, amounts: [{ id, price, priceKeys }] },
+ *             // the gift card amounts, a list the owner adds to and takes from, as the delivery choices are
  *   fields:   [{ keys: [..], label, kind: 'rate' | 'text' | 'whatsapp', value, name?, nameKeys? }],
+ *             // 'Booking deposit' (data-kit-deposit) is shown in How customers pay
  *             // a term written on several pages (the bag's delivery price and the checkout's) is one field
  *             // saved to every copy; a delivery choice's name (`name`, saved under `nameKeys`) is the words
  *             // the checkout shows beside its price
@@ -228,6 +232,7 @@ const kindOf = (field) => {
     if (field.kind === 'whatsapp' || field.kind === 'rate') return field.kind;
     if (field.label === 'Free delivery over') return 'free';
     if (field.label === 'Promo code' || field.label === 'Promo discount') return 'offer';
+    if (field.label === 'Booking deposit') return 'deposit';
 
     return 'rate';
 };
@@ -1450,6 +1455,10 @@ export const renderShopPanel = ({
         }
         pay.append(field);
     });
+    // A booking's deposit (data-kit-deposit): what customers pay to hold their time, as booking apps ask for one.
+    fields.filter((f) => f.part === 'deposit').forEach((f) => {
+        pay.append(input(f, { label: 'Deposit to book', value: f.value, keys: f.keys, kind: 'deposit', placeholder: example(5000), hint: `What customers pay to hold their time: an amount, like ${example(5000)}, or a part of the price, like 20%. The rest is paid at the appointment.` }));
+    });
     if (config?.checkout?.href) {
         const open = el('a', 'le-chip-btn', 'Open the checkout page →');
         open.href = config.checkout.href;
@@ -1479,6 +1488,84 @@ export const renderShopPanel = ({
         parts.push(part);
     }
 
+    /*
+     * Gift cards: the amounts a shopper picks from (the host's TheShopTheyRun::giftCardAmounts), as Shopify lists a gift
+     * card's denominations. A list on the gift cards page, added to and taken from as the page's own Duplicate and Delete
+     * do (as the delivery choices are), so the page and this tab never disagree.
+     */
+    const gifts = config?.giftCards?.listKey ? config.giftCards : null;
+    if (gifts) {
+        const part = section('Gift cards', `The amounts customers can buy a gift card for, like ${example(25000)}.`, 'gift-cards');
+        gifts.amounts.forEach((amount, i) => {
+            const row = el('div', 'le-shop-gift-amount');
+            row.append(input({ keys: amount.priceKeys }, { label: `Amount ${i + 1}`, value: amount.price, keys: amount.priceKeys, kind: 'amount', placeholder: example(25000) }));
+            // any amount while another is left to buy
+            if (gifts.amounts.length > 1) {
+                const remove = button('le-btn-danger le-shop-remove le-shop-remove-gift', 'Remove this amount', `Remove ${amount.price || 'this amount'}`);
+                remove.addEventListener('click', async () => {
+                    const win = doc.defaultView ?? window;
+                    if (!(ask ? await ask({ title: `Remove ${amount.price} from your gift cards?`, subtitle: 'Customers can no longer choose it.', yes: 'Remove', no: 'Keep it' }) : win.confirm(`Remove ${amount.price} from your gift cards?`))) return;
+                    try {
+                        await save(gifts.listKey, JSON.stringify(gifts.ids.filter((id) => id !== amount.id)));
+                        done?.(`${amount.price} is removed from your gift cards.`);
+                    } catch (error) {
+                        notify(error.message);
+                    }
+                });
+                row.append(remove);
+            }
+            part.append(row);
+        });
+        if (gifts.ids.length < (gifts.max ?? 8)) {
+            const add = button('le-btn-outline le-wide le-shop-add-gift', '+ Add an amount');
+            const form = el('form', 'le-shop-new-product le-shop-new-gift');
+            form.noValidate = true;
+            form.hidden = true;
+            const price = el('input', 'le-input');
+            price.id = 'le-shop-new-gift-amount';
+            price.placeholder = example(75000);
+            const wrap = el('div', 'le-field');
+            const tag = el('label', 'le-label', 'Amount');
+            tag.htmlFor = price.id;
+            wrap.append(tag, price);
+            const go = el('button', 'le-btn le-shop-new-go', 'Add this amount');
+            go.type = 'submit';
+            form.append(wrap, go);
+            form.opener = add;
+            cancelBeside(form, go);
+            add.setAttribute('aria-expanded', 'false');
+            add.addEventListener('click', () => {
+                form.hidden = !form.hidden;
+                add.setAttribute('aria-expanded', String(!form.hidden));
+                if (!form.hidden) price.focus();
+            });
+            form.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                if (!/[1-9]/.test(price.value)) { notify(`Write the amount with its figure, like ${example(75000)}.`); price.focus(); return; }
+                go.disabled = true;
+                go.textContent = 'Adding…';
+                // a copy of the design's first amount, named as Live Edit's Duplicate names one
+                const id = `n${Date.now().toString(36)}_${gifts.copyOf}`;
+                try {
+                    for (const key of gifts.source.priceKeys ?? []) await save(`${key}@${id}`, price.value.trim());
+                    await save(gifts.listKey, JSON.stringify([...gifts.ids, id]));
+                    done?.(`${price.value.trim()} is added to your gift cards.`);
+                } catch (error) {
+                    notify(error.message);
+                    go.disabled = false;
+                    go.textContent = 'Add this amount';
+                }
+            });
+            part.append(add, form);
+        }
+        if (gifts.href) {
+            const open = el('a', 'le-chip-btn', 'Open the gift cards page →');
+            open.href = gifts.href;
+            part.append(open);
+        }
+        parts.push(part);
+    }
+
     const actions = el('div', 'le-row');
     const saveButton = button('le-btn', 'Save shop details');
     actions.append(saveButton);
@@ -1502,6 +1589,11 @@ export const renderShopPanel = ({
         for (const { spec, input: box } of changed) {
             if (spec.kind === 'whatsapp' && box.value.replace(/\D+/g, '').length < 7) {
                 notify('That WhatsApp number looks too short. Use the country code and number, digits only.');
+                box.focus();
+                return;
+            }
+            if ((spec.kind === 'deposit' || spec.kind === 'amount') && !/[1-9]/.test(box.value)) {
+                notify(spec.kind === 'deposit' ? `Write the deposit as an amount, like ${example(5000)}, or a part of the price, like 20%.` : `Write the amount with its figure, like ${example(25000)}.`);
                 box.focus();
                 return;
             }
@@ -1542,6 +1634,10 @@ export const renderShopPanel = ({
                 if (price) choice.price = saved.get(price);
                 const name = was(choice.nameKeys);
                 if (name) choice.name = saved.get(name);
+            }
+            for (const amount of config?.giftCards?.amounts ?? []) {
+                const price = was(amount.priceKeys);
+                if (price) amount.price = saved.get(price);
             }
             if (config?.offers?.key && saved.has(config.offers.key)) {
                 try { config.offers.list = JSON.parse(saved.get(config.offers.key)); } catch { /* drawn from the page next time */ }
