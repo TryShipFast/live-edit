@@ -788,7 +788,12 @@ const productsOf = (doc) => {
 
     return all.slice(0, 60).map((product) => {
         const record = product.record;
-        const options = (record.options ?? []).map((option) => ({ name: cut(option.name, 60), choices: option.values.slice(0, 60).map((value) => cut(value, 60)) }));
+        const options = (record.options ?? []).map((option) => ({ name: cut(option.name, 60), choices: option.values.slice(0, 60).map((value) => cut(value, 60)),
+            // each choice's colour and the photos that show it, by place (the form's "Each choice's colour and photos")
+            ...(option.looks && Object.keys(option.looks).length ? { looks: Object.fromEntries(Object.entries(option.looks).map(([value, look]) => [cut(value, 60), {
+                ...(look.swatch ? { colour: look.swatch } : {}),
+                ...(look.photos?.length ? { photos: look.photos.map((src) => (record.photos ?? []).indexOf(src) + 1).filter((n) => n > 0) } : {}),
+            }])) } : {}) }));
         const combos = options.reduce((made, option) => made.flatMap((left) => option.choices.map((value) => (left ? `${left}${join}${value}` : value))), ['']).filter(Boolean);
         const choices = combos.slice(0, 120).map((choice) => {
             const set = record.prices?.[choice] ?? {};
@@ -805,6 +810,10 @@ const productsOf = (doc) => {
             // its one video, as its form's Video part holds it (owner, 16 Dec 2026: "also ability to add a video to the product")
             ...(record.video ? { video: true } : {}),
             ...(options.length ? { options, choices } : {}),
+            // its details as its form's Details holds them (cloth, a size chart, care): changed whole with change_product details
+            ...(record.details?.length ? { details: record.details.slice(0, 8).map((detail) => ({ title: cut(detail.title, 60), ...(detail.lead ? { lead: cut(detail.lead, 200) } : {}),
+                ...(detail.text ? { text: cut(detail.text, 600) } : {}), ...(detail.table ? { table: detail.table.slice(0, 30).map((row) => row.slice(0, 8).map((cell) => cut(cell, 60))) } : {}),
+                ...(detail.note ? { note: cut(detail.note, 200) } : {}) })) } : {}),
             collections: collections.filter((category) => category.has.includes(product.id)).map((category) => cut(category.title, 80)),
             ...(builder.featured?.key ? { on_home_page: Boolean(builder.featured.has?.includes(product.id)) } : {}),
             ...(onThisPage.has(product.id) ? { here: true } : {}),
