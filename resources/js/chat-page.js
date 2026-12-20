@@ -8,7 +8,7 @@
  */
 
 import { cardOf, cardSettingsOf } from './card-parts.js';
-import { collectionItemOf, collectionPlaceOf, shopGroupOf, shopSectionOf, shopThingOf } from './collections-here.js';
+import { COLLECTION_CHIPS, collectionItemOf, collectionPlaceOf, shopGroupOf, shopSectionOf, shopThingOf } from './collections-here.js';
 import { choiceKey, choicesOf, chosen as chosenOf, optionsFor } from './choice.js';
 import { declaredStyleProps, displayedValue, ownTextOf, shownWords, stylePropsFor } from './support.js';
 import { KINDS as CHART_KINDS, chartData, columnsOf, kindOf as chartKindOf, mostFor as chartMost, rowsOf, tableOf } from './data-kit.js';
@@ -589,7 +589,7 @@ export function pageForTheChat(root = document) {
 const wordsOf = (node) => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
 // a shop whose collections are kinds its products say (data-kit-collection="kinds": a kitchen's packages), one per chip
 const kindCollectionsOf = (node) => {
-    const chips = node.querySelector('[data-kit-collection-chips]');
+    const chips = node.querySelector(COLLECTION_CHIPS);
     // its products' list: the one beside the chips, not inside a card (empty too, in a shop started empty)
     const list = [...node.querySelectorAll('[data-edit-list]')].find((one) => one !== chips && !chips?.contains(one) && ((holder) => !holder || holder === node || !node.contains(holder))(one.parentElement?.closest('[data-edit-item]')));
     if (!chips || !list) return [];

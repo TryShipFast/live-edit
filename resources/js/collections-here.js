@@ -113,7 +113,15 @@ export const freshCollection = (copy, { title, headingKey = '', listKey = '' }, 
 const saidOn = (node, attr, most = 40) => (node?.closest?.(`[${attr}]`)?.getAttribute(attr) ?? '').replace(/\s+/g, ' ').trim().slice(0, most);
 export const shopSectionOf = (node) => saidOn(node, 'data-kit-shop-section');
 export const shopThingOf = (node) => saidOn(node, 'data-kit-shop-thing') || 'product';
-export const shopGroupOf = (node) => saidOn(node, 'data-kit-shop-group') || 'category';
+/*
+ * The word for one collection: the store contract marks a list of collections once, data-kit-collections="category"
+ * (on a menu's courses, its groups of extras, a row of chips; briefs/STORE-THEME.md 3.5), where a template before it
+ * said data-kit-shop-group. A row of chips inside the collection's section says it for the section.
+ */
+export const shopGroupOf = (node) => saidOn(node, 'data-kit-collections') || saidOn(node, 'data-kit-shop-group')
+    || (node?.querySelector?.('[data-kit-collections]')?.getAttribute('data-kit-collections') ?? '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'category';
+/** A row of chips that are a page's collections (a kitchen's kinds of package), marked either way. */
+export const COLLECTION_CHIPS = '[data-kit-collections], [data-kit-collection-chips]';
 /** A line under the section's heading, in the template's words (data-kit-shop-hint), and where it comes in the tab (data-kit-shop-order). */
 export const shopHintOf = (node) => saidOn(node, 'data-kit-shop-hint', 160);
 export const shopOrderOf = (node) => {
