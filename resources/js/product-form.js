@@ -128,6 +128,17 @@ export const isAProductVideo = (src) => String(src).length <= 2048 && /^(https?:
 export const PRODUCT_VIDEO_BYTES = 5 * 1024 * 1024;
 
 /**
+ * What a record holds that this form does not edit, carried as it is so a save never drops it: a package's What's in
+ * it (`has`, edited on its card), the groups of extras a dish takes (`takes`, its card's Extras) and the theme's other
+ * layout it is drawn in (`template`). The host checks each again.
+ */
+export const keptAsItIs = (record) => ({
+    ...(Array.isArray(record?.has) ? { has: record.has.map(String) } : {}),
+    ...(Array.isArray(record?.takes) ? { takes: record.takes.map(String) } : {}),
+    ...(typeof record?.template === 'string' && record.template ? { template: record.template } : {}),
+});
+
+/**
  * The record as it will be saved, or the sentence that says what to fix (the host checks it again).
  * `limits` = { photos, options, combinations }.
  */
@@ -215,7 +226,7 @@ export const productToSave = (draft, { join = PRODUCT_FORM_JOIN, limits = { phot
     }
 
     return { record: { name, price, sku, desc: String(draft.desc ?? '').replace(/\r\n/g, '\n').trim(), photos, ...(video ? { video } : {}), options, prices, ...(parts.length ? { parts } : {}), ...(details ? { details } : {}),
-        ...(captions ? { captions } : {}), ...(fields ? { fields } : {}) } };
+        ...(captions ? { captions } : {}), ...(fields ? { fields } : {}), ...keptAsItIs(draft) } };
 };
 
 /** Where a photo is shown from: an upload as it is, a design's own photo ("assets/images/wax.jpg") from `photoBase`. */
@@ -250,6 +261,7 @@ export const productChanged = (record, changes, { join = PRODUCT_FORM_JOIN, limi
         ...(record.fields && typeof record.fields === 'object' ? { fields: { ...record.fields } } : {}),
         prices: JSON.parse(JSON.stringify(record.prices ?? {})),
         parts: (record.parts ?? []).map((part) => ({ ...part })),
+        ...keptAsItIs(record),
     };
     // its theme's own fields, each set or cleared
     for (const { field, value } of changes.fields ?? []) {
@@ -391,6 +403,7 @@ export const renderProductForm = ({
         ...(product.fields?.length || (start.fields && typeof start.fields === 'object') ? { fields: { ...(start.fields ?? {}) } } : {}),
         prices: JSON.parse(JSON.stringify(start.prices ?? {})),
         ...(start.parts?.length ? { parts: start.parts.map((part) => ({ ...part })) } : {}),
+        ...keptAsItIs(start),
     };
     // each option's choice looks (product-details.js), drawn again when the photos or choices change
     let lookDrawers = [];
