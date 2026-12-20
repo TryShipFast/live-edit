@@ -348,7 +348,18 @@ export const productsPlan = (products, rows, cells, { collections = [], featured
     for (const collection of collections) {
         listed(collection, (id) => collectionsOfCell(cells[productRow.get(id)]?.[COL.collections]).includes(collection.id), collection.title);
     }
-    if (featured?.key) listed(featured, (id) => Boolean(cells[productRow.get(id)]?.[COL.featured]), featured.title ?? 'Featured');
+    if (featured?.key) {
+        // a shop selling by card shows on its home page only the products with a card (a kitchen's dishes and packages,
+        // never an extra added to a dish): the site says which, and a tick on another is refused, saying why
+        const can = Array.isArray(featured.can) ? new Set(featured.can) : null;
+        for (const product of products) {
+            const ticked = Boolean(cells[productRow.get(product.id)]?.[COL.featured]);
+            if (can && ticked && !can.has(product.id) && !(featured.has ?? []).includes(product.id)) {
+                refused.push(`${product.name} can't go on your home page: it is only sold with another product. Untick it under Featured.`);
+            }
+        }
+        if (!refused.length) listed(featured, (id) => Boolean(cells[productRow.get(id)]?.[COL.featured]), featured.title ?? 'Featured');
+    }
 
     return { refused, writes: refused.length ? [] : writes, lists: refused.length ? [] : lists, stock: stockItems };
 };

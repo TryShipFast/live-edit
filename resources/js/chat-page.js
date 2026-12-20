@@ -821,7 +821,10 @@ const productsOf = (doc) => {
                 ...(field.choices?.length ? { choices: field.choices.slice(0, 30).map((choice) => ({ value: cut(choice.value, 80), label: cut(choice.label, 80) })) } : {}),
                 value: cut(record.fields?.[field.field] ?? '', 80) })) } : {}),
             collections: collections.filter((category) => category.has.includes(product.id)).map((category) => cut(category.title, 80)),
-            ...(builder.featured?.key ? { on_home_page: Boolean(builder.featured.has?.includes(product.id)) } : {}),
+            // a product sold only with another (a kitchen's extra) has no card of its own for the home page
+            ...(builder.featured?.key && Array.isArray(builder.featured.can) && !builder.featured.can.includes(product.id) && !builder.featured.has?.includes(product.id)
+                ? { only_with_another: true }
+                : builder.featured?.key ? { on_home_page: Boolean(builder.featured.has?.includes(product.id)) } : {}),
             ...(onThisPage.has(product.id) ? { here: true } : {}),
             ...(itsPage(product) ? { its_page: true } : {}),
             // a card on a shared page (a dish, a treatment) holds only what its card shows; no own price per choice
