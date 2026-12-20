@@ -13842,6 +13842,10 @@ const bootLiveEdit = () => {
                     if (card === null && action.changes?.card_settings?.length) return { ok: false, error: `${name} has no card on this page to set: open the page it is sold on.` };
                     const settingsChanged = card ? cardSettingsChanged(card, action.changes.card_settings) : null;
                     if (settingsChanged?.error) return { ok: false, error: settingsChanged.error };
+                    // as the Products grid refuses it: a product with no card for the home page (a kitchen's extra)
+                    if (action.changes?.on_home_page === true && Array.isArray(builder?.featured?.can) && !builder.featured.can.includes(product.id) && !builder.featured.has?.includes(product.id)) {
+                        return { ok: false, error: `${name} can't go on your home page: it is only sold with another product.` };
+                    }
                     const keys = [];
                     try {
                         await saveSetting(product.key, JSON.stringify(changed.record), name);

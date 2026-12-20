@@ -1327,7 +1327,8 @@ export const renderProductForm = ({
         }
         wherePart.append(box);
     }
-    if (featured?.key) {
+    // not offered for a product with no card to show there (a kitchen's extra), unless it is already on it
+    if (featured?.key && (!Array.isArray(featured.can) || featured.can.includes(product.id) || onHome)) {
         const line = el('label', 'le-check le-product-featured');
         const tick = el('input');
         tick.type = 'checkbox';
