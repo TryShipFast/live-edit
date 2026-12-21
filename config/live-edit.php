@@ -245,7 +245,10 @@ return [
         // decision about the editor is not silently a decision about tooling.
         'mapper' => env('LIVE_EDIT_MAPPER_AI', false),
         'endpoint' => env('LIVE_EDIT_AI_ENDPOINT', 'https://api.openai.com/v1/chat/completions'),
-        'model' => env('LIVE_EDIT_AI_MODEL', 'gpt-4o-mini'),
+        // gpt-4o-mini shuts down on 14 Jan 2027; OpenAI names gpt-6-luna as its replacement.
+        'model' => env('LIVE_EDIT_AI_MODEL', 'gpt-6-luna'),
+        // Models sent reasoning_effort "none" (ChatPayload): gpt-6-luna takes temperature only at "none".
+        'effort_none_models' => env('LIVE_EDIT_AI_EFFORT_NONE_MODELS', 'gpt-6-luna'),
         'api_key' => env('OPENAI_API_KEY'),
         'batch' => 25,
         'timeout' => 30,
@@ -259,6 +262,7 @@ return [
          * really cost (AiCost). Checked against the provider's price page when a model changes.
          */
         'prices' => [
+            'gpt-6-luna' => ['input' => 0.10, 'cached' => 0.01, 'output' => 0.50],
             'gpt-4o-mini' => ['input' => 0.15, 'cached' => 0.075, 'output' => 0.60],
             'gpt-5-mini' => ['input' => 0.25, 'cached' => 0.025, 'output' => 2.00],
             'gpt-image-1' => ['text_input' => 5.00, 'image_input' => 10.00, 'image_output' => 40.00],

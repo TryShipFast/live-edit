@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Http;
 use ShipFast\LiveEdit\Domain\Credits\Credits;
 use ShipFast\LiveEdit\Domain\Site\Site;
 use ShipFast\LiveEdit\Models\AiCost;
+use ShipFast\LiveEdit\Support\ChatPayload;
 
 /**
  * Rewriting a sentence somebody already has.
@@ -108,7 +109,7 @@ class AssistWithText
         try {
             $response = Http::withToken(config('live-edit.ai.api_key'))
                 ->timeout((int) config('live-edit.ai.timeout', 30))
-                ->post(config('live-edit.ai.endpoint'), [
+                ->post(config('live-edit.ai.endpoint'), ChatPayload::for([
                     'model' => config('live-edit.ai.model'),
                     'temperature' => 0.4,
                     'messages' => [
@@ -139,7 +140,7 @@ class AssistWithText
                             'content' => trim("{$instruction} {$about}\n\nThe text:\n{$text}"),
                         ],
                     ],
-                ]);
+                ]));
         } catch (\Throwable) {
             return null;
         }

@@ -3,6 +3,7 @@
 namespace ShipFast\LiveEdit\Mapper;
 
 use Illuminate\Support\Facades\Http;
+use ShipFast\LiveEdit\Support\ChatPayload;
 use Throwable;
 
 /**
@@ -156,7 +157,7 @@ class AiRefiner
 
         $response = Http::withToken(config('live-edit.ai.api_key'))
             ->timeout((int) config('live-edit.ai.timeout', 30))
-            ->post(config('live-edit.ai.endpoint'), [
+            ->post(config('live-edit.ai.endpoint'), ChatPayload::for([
                 'model' => config('live-edit.ai.model'),
                 'temperature' => 0,
                 'response_format' => ['type' => 'json_object'],
@@ -164,7 +165,7 @@ class AiRefiner
                     ['role' => 'system', 'content' => $system],
                     ['role' => 'user', 'content' => json_encode(['bands' => $payload], JSON_UNESCAPED_SLASHES)],
                 ],
-            ])
+            ]))
             ->throw();
 
         $parsed = json_decode(data_get($response->json(), 'choices.0.message.content', '{}'), true) ?: [];
@@ -219,7 +220,7 @@ class AiRefiner
 
         $response = Http::withToken(config('live-edit.ai.api_key'))
             ->timeout((int) config('live-edit.ai.timeout', 30))
-            ->post(config('live-edit.ai.endpoint'), [
+            ->post(config('live-edit.ai.endpoint'), ChatPayload::for([
                 'model' => config('live-edit.ai.model'),
                 'temperature' => 0,
                 'response_format' => ['type' => 'json_object'],
@@ -227,7 +228,7 @@ class AiRefiner
                     ['role' => 'system', 'content' => $system],
                     ['role' => 'user', 'content' => json_encode(['items' => $items], JSON_UNESCAPED_SLASHES)],
                 ],
-            ])
+            ]))
             ->throw();
 
         $content = data_get($response->json(), 'choices.0.message.content', '{}');
