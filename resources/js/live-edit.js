@@ -1836,7 +1836,19 @@ const bootLiveEdit = () => {
             // still being read from their own page: said, then the tab drawn again with them
             groupCollectionsReading: () => {
                 if (!collectionsAwayToRead().length) return false;
-                void readCollectionsAway().then((away) => { if (drawerTabs.Shop?.classList.contains('is-on')) renderShop(); return away; });
+                /*
+                 * Drawn again once read, but never under an owner part-way through (STORE-THEMES.md 4e: + Add a dish
+                 * pressed as the tab opened showed its form, then the redraw a moment later took it away, so the first
+                 * press seemed to do nothing): while a form is open or a box is being typed in, it waits for them.
+                 */
+                const busy = () => drawerFields.querySelector('form.le-shop-new-product:not([hidden])')
+                    || (drawerFields.contains(drawerFields.getRootNode().activeElement) && drawerFields.getRootNode().activeElement?.matches?.('input, textarea, select'));
+                const redraw = () => {
+                    if (!drawerTabs.Shop?.classList.contains('is-on')) return;
+                    if (busy()) { setTimeout(redraw, 800); return; }
+                    renderShop();
+                };
+                void readCollectionsAway().then((away) => { redraw(); return away; });
 
                 return true;
             },
@@ -9956,8 +9968,8 @@ const bootLiveEdit = () => {
                 return false;
             }
             const shows = el('div', 'le-collection-delete');
-            const many = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
-            if (count || plan.collections.length) shows.append(el('p', null, [count ? many(count, 'sample product') : '', plan.collections.length ? many(plan.collections.length, 'sample category') : ''].filter(Boolean).join(' and ') + (plan.going.length || plan.collections.length ? ' go, with their pages.' : ' go from your pages.') + ' Anything you added stays.'));
+            const many = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
+            if (count || plan.collections.length) shows.append(el('p', null, [count ? many(count, 'sample product') : '', plan.collections.length ? many(plan.collections.length, 'sample category', 'sample categories') : ''].filter(Boolean).join(' and ') + (plan.going.length || plan.collections.length ? ' go, with their pages.' : ' go from your pages.') + ' Anything you added stays.'));
             // a shop of cards keeps its groups (Ann's Kitchen's Rice meals, Soups and swallow), each empty, ready for its own
             if (plan.cards.length && !plan.going.length) shows.append(el('p', 'le-hint', 'Your pages and their groups stay, empty, ready for your own. Add a product puts one in the group you choose.'));
             if (plan.deal) shows.append(el('p', null, `The sample code ${plan.deal.name} comes off your pages.`));
