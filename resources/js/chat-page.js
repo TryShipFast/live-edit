@@ -537,6 +537,8 @@ export function pageForTheChat(root = document) {
             collections: (doc.defaultView.liveEditPages.categories ?? [])
                 .filter((category) => category.productsKey && Array.isArray(category.has))
                 .map((category) => ({ title: cut(category.title, 120) })),
+            // the theme's rows of products (a gift guide's budgets): a product is put in one by name, as in a collection
+            rows: rowCollections(doc.defaultView.liveEditPages.rows).slice(0, 40).map((row) => ({ title: cut(row.title, 120) })),
         } : { available: false, collections: [] },
         // the page's own photos, for a section Ask AI builds to use one (the host's build_section): each address as the
         // page's base reads it (from the site's root), and what it shows; never a logo or an icon

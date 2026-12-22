@@ -61,12 +61,14 @@ describe('a row of products by chat', () => {
         const { pageForTheChat } = await import('../../resources/js/chat-page.js');
         const { rowCollections } = await import('../../resources/js/products.js');
         document.body.innerHTML = '<main><p>Home</p></main>';
-        window.liveEditPages = { categories: [{ id: 'shop', title: 'Shop all', productsKey: 'p.shop', has: ['satin-bonnet', 'mug'] }], rows };
+        window.liveEditPages = { categories: [{ id: 'shop', title: 'Shop all', productsKey: 'p.shop', has: ['satin-bonnet', 'mug'] }], rows, catalogue: { key: 'structure:catalogue', items: [] } };
         window.liveEditShop = { records: '/x', recordsRead: { join: ' · ', products: [
             { id: 'satin-bonnet', record: { name: 'Satin-lined bonnet', price: '₦6,500', photos: [] } },
             { id: 'mug', record: { name: 'Ceramic mugs, pair', price: '₦9,000', photos: [] } },
         ] } };
-        const { products } = pageForTheChat(document);
+        const { products, product_creation: creation } = pageForTheChat(document);
+        // the server takes a row's name in change_product's collections from here (ChatAboutThePage)
+        expect(creation.rows).toEqual([{ title: 'Gifts under ₦15,000' }, { title: 'New in' }]);
         expect(products.find((p) => p.id === 'satin-bonnet').collections).toEqual(['Shop all', 'Gifts under ₦15,000']);
         expect(products.find((p) => p.id === 'mug').collections).toEqual(['Shop all', 'Gifts under ₦15,000']);
         // change_product's collections are saved to a row under its own key, as Choose products saves it
