@@ -1798,6 +1798,8 @@ const bootLiveEdit = () => {
                 await backAfterTheDrawer(message, 'Shop');
             },
             categories: window.liveEditPages?.categories ?? [],
+            // rows of products drawn from a collection with no page (a gift guide's budgets): Choose products for each
+            rows: window.liveEditPages?.rows ?? [],
             newCategory: window.liveEditPages ? openNewCategory : null,
             // Rename and Delete a collection where it is listed (shops step 3 slice 3)
             renameCategory: window.liveEditPages ? (category, title) => renameCollection(category, title, { back: 'Shop' }) : null,
@@ -2563,7 +2565,7 @@ const bootLiveEdit = () => {
         const productListSaid = (change) => {
             const pages = window.liveEditPages ?? {};
             const key = String(change.key ?? '');
-            const category = (pages.categories ?? []).find((one) => one.productsKey === key);
+            const category = (pages.categories ?? []).find((one) => one.productsKey === key) ?? (pages.rows ?? []).find((one) => one.key === key);
             const label = key === pages.catalogue?.key ? 'Your products'
                 : key === pages.featured?.key ? 'Products on your home page'
                     : category ? `Products in “${category.title}”`
@@ -2623,7 +2625,7 @@ const bootLiveEdit = () => {
             // "Products" for Your products, novice walk, 10 Dec 2026): its words, under the name the Shop tab gives it.
             const pages = window.liveEditPages ?? {};
             const key = String(change.key ?? '');
-            const category = (pages.categories ?? []).find((one) => one.productsKey === key);
+            const category = (pages.categories ?? []).find((one) => one.productsKey === key) ?? (pages.rows ?? []).find((one) => one.key === key);
             const shopList = key === pages.catalogue?.key ? 'Your products'
                 : key === pages.featured?.key ? 'Products on your home page'
                     : category ? `Products in “${category.title}”` : null;
@@ -2656,7 +2658,7 @@ const bootLiveEdit = () => {
             if (pages && change.key) {
                 if (change.key === pages.catalogue?.key) return 'Your products';
                 if (change.key === pages.featured?.key) return 'Products on your home page';
-                const category = (pages.categories ?? []).find((one) => one.productsKey === change.key);
+                const category = (pages.categories ?? []).find((one) => one.productsKey === change.key) ?? (pages.rows ?? []).find((one) => one.key === change.key);
                 if (category) return `Products in “${category.title}”`;
             }
 
