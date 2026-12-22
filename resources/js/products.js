@@ -179,6 +179,13 @@ export const shownColumns = (kept, offered = COLUMNS.map((c) => c.id)) => {
 export const choosableCollections = (categories = []) => categories.filter((c) => c.productsKey && Array.isArray(c.has)
     && !categories.some((other) => other !== c && c.id !== '' && String(other.id).startsWith(`${c.id}/`)));
 
+/**
+ * The rows of products drawn from a collection with no page (a store theme's New in, a gift guide's budgets:
+ * liveEditPages.rows), as collections a product is put in by name, as the Shop tab's Rows of products fills them.
+ */
+export const rowCollections = (rows = []) => (Array.isArray(rows) ? rows : []).filter((row) => row?.key && Array.isArray(row.has))
+    .map((row) => ({ id: row.key, title: row.title, productsKey: row.key, has: row.has, row: true, handle: row.handle }));
+
 /** A collection's id list as a cell: ids joined by "|"; and back. */
 export const collectionsCell = (ids) => ids.join('|');
 export const collectionsOfCell = (cell) => String(cell ?? '').split('|').filter(Boolean);

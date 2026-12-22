@@ -1697,7 +1697,9 @@ export function productPicker({ products = [], ticked = [], onChange = () => {} 
  */
 export function renderCategoryProducts({ ui, category, products = [], save, done, notify }) {
     ui.title(`Products in ${category.title}`);
-    ui.subtitle('Tick the products this category shows. A product left out stays in your shop.');
+    ui.subtitle(category.row
+        ? 'Tick the products this row shows. A product left out stays in your shop.'
+        : 'Tick the products this category shows. A product left out stays in your shop.');
     const picker = productPicker({ products, ticked: category.has ?? [], onChange: () => refresh() });
     ui.body.replaceChildren(picker.node);
 

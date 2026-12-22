@@ -244,7 +244,7 @@ const kindOf = (field) => {
  */
 export const renderShopPanel = ({
     container, config, save, done, notify = () => {}, doc = document,
-    categories = [], newCategory = null, renameCategory = null, deleteCategory = null, startEmpty = null, deleteListed = null, categoryProducts = null, importProducts = null, undoImport = null,
+    categories = [], rows = [], newCategory = null, renameCategory = null, deleteCategory = null, startEmpty = null, deleteListed = null, categoryProducts = null, importProducts = null, undoImport = null,
     catalogue = null, upload = null, taken = [], flashSale = null, ask = null, products = null, knownSkus = async () => [],
     attachFile = null, productAdded = null, openProduct = null, addCard = null, addsCardsAnywhere = false, cardGroups = () => [], cardGroupsEverywhere = null,
     groupCollections = () => [], groupCollectionActions = null, keptCollections = () => [], keptSections = () => [], groupCollectionsReading = () => false,
@@ -840,6 +840,36 @@ export const renderShopPanel = ({
         add.addEventListener('click', () => newCategory(null));
         groups.append(rows, add);
         parts.push(groups);
+    }
+
+    /*
+     * Rows of products drawn from a collection that has no page of its own (a store theme's New in, a gift guide's
+     * budgets: `data-kit-collection-products`), each filled with Choose products, as Shopify's featured-collection
+     * section is (owner, 22 Dec 2026, Sabi Store: "Keep the tabs"). Never renamed, copied, deleted or opened here: the
+     * row's heading is its section's words, and it is on the page it is drawn on.
+     */
+    const collectionRows = (Array.isArray(rows) ? rows : []).filter((row) => row?.key && Array.isArray(row.has));
+    if (categoryProducts && collectionRows.length) {
+        const part = section('Rows of products', 'Rows on your pages that show some of your products, like New in. Press Choose products to pick what each one shows.', 'rows');
+        const list = el('ul', 'le-shop-list le-shop-rows');
+        for (const row of collectionRows) {
+            const li = el('li', 'le-shop-row le-category-card le-shop-collection-row');
+            li.dataset.row = row.handle ?? row.key;
+            const titled = el('div', 'le-category-title');
+            const count = `${row.has.length} ${row.has.length === 1 ? 'product' : 'products'}`;
+            const shows = row.shows > 0 && row.has.length > row.shows ? ` · shows the first ${row.shows}` : '';
+            titled.append(el('span', 'le-shop-name', row.title), el('span', 'le-hint le-shop-count', count + shows));
+            const head = el('div', 'le-category-head');
+            head.append(titled);
+            const actions = el('span', 'le-shop-actions le-category-actions');
+            const choose = button('le-link-btn le-category-products', 'Choose products', `Choose the products in ${row.title}`);
+            choose.addEventListener('click', () => categoryProducts({ ...row, id: row.key, productsKey: row.key, row: true }));
+            actions.append(choose);
+            li.append(head, actions);
+            list.append(li);
+        }
+        part.append(list);
+        parts.push(part);
     }
 
     /*

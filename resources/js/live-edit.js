@@ -49,7 +49,7 @@ import { insertionNear, sectionName, sectionUnder, shownSectionLists, shownSecti
 import { DETAIL_MODE, addressBeside, copiedItemSettings, copiedStyles, copyPageForCard, deletablePage, deletePage, detailAddress, detailFactTargets, keyMap, linksTo, linksWarning, showOnlyTheDetail } from './card-page.js';
 import { renderChoice, choiceKey as choiceKeyOf, choicesOf as choicesOfList, controlsFor, forgetChoicePages, optionsFor as optionsForChoice, pageAddressFor, pagesForChoices } from './choice.js';
 import { COLLECTION_CHIPS, collectionItemOf, collectionPlaceOf, firstCollectionNameIn, freshCollection, keptCollectionsIn, offeredOnIn, shopGroupOf, shopHintOf, shopNewHintOf, shopOrderOf, shopSectionOf, shopThingOf } from './collections-here.js';
-import { COL, COLUMNS, SKU_TAKEN, choosableCollections, collectionsCell, collectionsOfCell, collectionsSaid, gridRows, keepSizesInStep, keptRead, priceAsWritten, productsPlan, readProduct, readShownProduct, rowCells, sharedSkus, shownColumns, stockOfSize, watchedBy, stillHolds } from './products.js';
+import { COL, COLUMNS, SKU_TAKEN, choosableCollections, rowCollections, collectionsCell, collectionsOfCell, collectionsSaid, gridRows, keepSizesInStep, keptRead, priceAsWritten, productsPlan, readProduct, readShownProduct, rowCells, sharedSkus, shownColumns, stockOfSize, watchedBy, stillHolds } from './products.js';
 import { SALE_HEADS, SALE_KINDS, STOCK_HEAD, amountOf, dayOf, endSaid, flashSalePlan, priceStyleOf, saleFor, writePrice, keepRowInStep, keptProduct, ownPriceOf, ownPricesAmong, readSale, saleLabel, saleLineOf, saleAsked, saleRow, sizeKey, sizesSummary, stockFor, stockPlan, todayIs, withWrites } from './sale.js';
 import { TYPES as FORM_TYPES, changeForm, definitionOf as formDefinitionOf, seedForm } from './forms.js';
 import { renderFormBuilder } from './form-builder.js';
@@ -1660,6 +1660,16 @@ const bootLiveEdit = () => {
                 save: saveSetting,
                 done: (message) => {
                     handle.close?.();
+                    /*
+                     * A row of products on this page drawn from what was chosen (a gift guide's budget: Shop tab, Rows of
+                     * products) is drawn by the host, never in place: the page fades back with it, as a saved product does.
+                     */
+                    if (category.row && category.handle && document.querySelector(`[data-kit-collection-products="${CSS.escape(category.handle)}"]`)) {
+                        sessionStorage.setItem('tb_editing', '1');
+                        try { sessionStorage.setItem('le-open-tab', 'Shop'); } catch { /* a convenience */ }
+                        reloadWithToast(message);
+                        return;
+                    }
                     void backAfterTheDrawer(message, 'Shop');
                 },
                 notify,
@@ -1798,6 +1808,8 @@ const bootLiveEdit = () => {
                 await backAfterTheDrawer(message, 'Shop');
             },
             categories: window.liveEditPages?.categories ?? [],
+            // rows of products drawn from a collection with no page (a gift guide's budgets): Choose products for each
+            rows: window.liveEditPages?.rows ?? [],
             newCategory: window.liveEditPages ? openNewCategory : null,
             // Rename and Delete a collection where it is listed (shops step 3 slice 3)
             renameCategory: window.liveEditPages ? (category, title) => renameCollection(category, title, { back: 'Shop' }) : null,
@@ -2563,7 +2575,7 @@ const bootLiveEdit = () => {
         const productListSaid = (change) => {
             const pages = window.liveEditPages ?? {};
             const key = String(change.key ?? '');
-            const category = (pages.categories ?? []).find((one) => one.productsKey === key);
+            const category = (pages.categories ?? []).find((one) => one.productsKey === key) ?? (pages.rows ?? []).find((one) => one.key === key);
             const label = key === pages.catalogue?.key ? 'Your products'
                 : key === pages.featured?.key ? 'Products on your home page'
                     : category ? `Products in “${category.title}”`
@@ -2623,7 +2635,7 @@ const bootLiveEdit = () => {
             // "Products" for Your products, novice walk, 10 Dec 2026): its words, under the name the Shop tab gives it.
             const pages = window.liveEditPages ?? {};
             const key = String(change.key ?? '');
-            const category = (pages.categories ?? []).find((one) => one.productsKey === key);
+            const category = (pages.categories ?? []).find((one) => one.productsKey === key) ?? (pages.rows ?? []).find((one) => one.key === key);
             const shopList = key === pages.catalogue?.key ? 'Your products'
                 : key === pages.featured?.key ? 'Products on your home page'
                     : category ? `Products in “${category.title}”` : null;
@@ -2656,7 +2668,7 @@ const bootLiveEdit = () => {
             if (pages && change.key) {
                 if (change.key === pages.catalogue?.key) return 'Your products';
                 if (change.key === pages.featured?.key) return 'Products on your home page';
-                const category = (pages.categories ?? []).find((one) => one.productsKey === change.key);
+                const category = (pages.categories ?? []).find((one) => one.productsKey === change.key) ?? (pages.rows ?? []).find((one) => one.key === change.key);
                 if (category) return `Products in “${category.title}”`;
             }
 
@@ -13867,7 +13879,7 @@ const bootLiveEdit = () => {
                         await theShopListSays(product.key, JSON.stringify(changed.record));
                         // its collections, as the form's ticks: only those that changed
                         const wanted = Array.isArray(action.changes?.collections) ? new Set(action.changes.collections.map((title) => title.toLowerCase())) : null;
-                        for (const collection of wanted ? choosableCollections(builder?.categories ?? []) : []) {
+                        for (const collection of wanted ? [...choosableCollections(builder?.categories ?? []), ...rowCollections(builder?.rows)] : []) {
                             const was = collection.has.includes(product.id);
                             const now = wanted.has(String(collection.title).toLowerCase());
                             if (was === now) continue;

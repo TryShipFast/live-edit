@@ -1,3 +1,4 @@
+import { rowCollections } from './products.js';
 /**
  * The page as the chat sends it to the assistant: every word, link and photo the editor marks, the sections it can
  * show or hide, and the lists it can add to or reorder (LIVE-EDIT-STRUCTURE.md section 13).
@@ -536,6 +537,8 @@ export function pageForTheChat(root = document) {
             collections: (doc.defaultView.liveEditPages.categories ?? [])
                 .filter((category) => category.productsKey && Array.isArray(category.has))
                 .map((category) => ({ title: cut(category.title, 120) })),
+            // the theme's rows of products (a gift guide's budgets): a product is put in one by name, as in a collection
+            rows: rowCollections(doc.defaultView.liveEditPages.rows).slice(0, 40).map((row) => ({ title: cut(row.title, 120) })),
         } : { available: false, collections: [] },
         // the page's own photos, for a section Ask AI builds to use one (the host's build_section): each address as the
         // page's base reads it (from the site's root), and what it shows; never a logo or an icon
@@ -769,7 +772,8 @@ const productsOf = (doc) => {
     if (!read?.products?.length) return [];
     const join = read.join ?? ' · ';
     const builder = view.liveEditPages ?? {};
-    const collections = (builder.categories ?? []).filter((category) => category.productsKey && Array.isArray(category.has));
+    // a store theme's rows of products (a gift guide's budgets) are collections a product is put in by name too
+    const collections = [...(builder.categories ?? []).filter((category) => category.productsKey && Array.isArray(category.has)), ...rowCollections(builder.rows)];
     const onThisPage = new Set([...doc.querySelectorAll('main [data-kit-product], main [data-kit-record]')]
         .map((node) => node.getAttribute('data-kit-product') || node.getAttribute('data-kit-record')).filter(Boolean));
     // the product whose own page this is: "make this ₦16,000" on it means it, not a card for another one below
