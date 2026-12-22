@@ -14181,6 +14181,18 @@ const bootLiveEdit = () => {
                      */
                     const bar = { brand: ui.brandButton, pages: ui.pagesButton, preview: ui.previewButton, add_section: ui.sectionsButton, add_form: ui.formButton, search: ui.searchButton };
                     const tabs = { brand: 'Brand', seo: 'SEO', shop: 'Shop', search: 'Search', changes: 'Changes', history: 'Changes' };
+                    /*
+                     * A shop's theme (Go Live's Themes, STORE-THEMES.md 7e: "Ask AI ('change my theme to Headroom
+                     * Culture') opens the same Try"): its Try theme page, gone to once the answer is shown, as a page is.
+                     * Only an address on this host: the chat never sends the owner anywhere else.
+                     */
+                    if (action.what === 'theme') {
+                        let to = null;
+                        try { to = new URL(String(action.href ?? ''), window.location.href); } catch { to = null; }
+                        if (!to || to.origin !== window.location.origin) return { ok: false, error: 'That theme cannot be opened from here.' };
+
+                        return { ok: true, goTo: to.href };
+                    }
                     if (action.what === 'page') {
                         const page = (window.liveEditPages?.pages ?? []).find((p) => String(p.id ?? '') === String(action.page_id ?? ''));
                         if (!page || !window.liveEditPages?.editorBase) return { ok: false, error: 'That page is not on this website.' };
