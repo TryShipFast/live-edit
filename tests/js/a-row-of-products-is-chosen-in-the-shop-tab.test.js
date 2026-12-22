@@ -55,3 +55,25 @@ describe('a row of products in the Shop tab', () => {
         expect(done).toEqual(['Gifts under ₦15,000 now shows 2 products.']);
     });
 });
+
+describe('a row of products by chat', () => {
+    it('tells the chat each product\u2019s rows among its collections, by the row\u2019s name', async () => {
+        const { pageForTheChat } = await import('../../resources/js/chat-page.js');
+        const { rowCollections } = await import('../../resources/js/products.js');
+        document.body.innerHTML = '<main><p>Home</p></main>';
+        window.liveEditPages = { categories: [{ id: 'shop', title: 'Shop all', productsKey: 'p.shop', has: ['satin-bonnet', 'mug'] }], rows };
+        window.liveEditShop = { records: '/x', recordsRead: { join: ' · ', products: [
+            { id: 'satin-bonnet', record: { name: 'Satin-lined bonnet', price: '₦6,500', photos: [] } },
+            { id: 'mug', record: { name: 'Ceramic mugs, pair', price: '₦9,000', photos: [] } },
+        ] } };
+        const { products } = pageForTheChat(document);
+        expect(products.find((p) => p.id === 'satin-bonnet').collections).toEqual(['Shop all', 'Gifts under ₦15,000']);
+        expect(products.find((p) => p.id === 'mug').collections).toEqual(['Shop all', 'Gifts under ₦15,000']);
+        // change_product's collections are saved to a row under its own key, as Choose products saves it
+        expect(rowCollections(rows).map((one) => [one.title, one.productsKey, one.row])).toEqual([
+            ['Gifts under ₦15,000', 'structure:products:rows/gifts-under-15000', true], ['New in', 'structure:products:rows/new-in', true],
+        ]);
+        delete window.liveEditShop;
+        delete window.liveEditPages;
+    });
+});
