@@ -6450,7 +6450,9 @@ const bootLiveEdit = () => {
             // product"): each part is its own key, so none waits on another
             const saving = [];
             const save = fewAtATime();
-            const blank = (key, value = '') => { for (const one of keysFor(key)) saving.push(save(() => patiently(() => saveSetting(one, value, said)))); };
+            // `suffix` goes after the card's own copy key (`tpl:…@id` + Alt), never before it (`tpl:…Alt@id`), which
+            // nothing reads: a new dish kept the sample's photo description ("Party jollof rice…", 4e walk, 22 Dec 2026)
+            const blank = (key, value = '', suffix = '') => { for (const one of keysFor(key)) saving.push(save(() => patiently(() => saveSetting(`${one}${suffix}`, value, said)))); };
             const inside = listsInCard(copy);
             const inALine = (node) => inside.some((one) => one.list.contains(node));
             const isLabel = (node) => node.matches('b, strong, dt, label') || /^before\b/i.test(node.getAttribute('data-edit-label') ?? '');
@@ -6473,7 +6475,7 @@ const bootLiveEdit = () => {
                 const key = (picture.getAttribute('data-edit-img') ?? '').replace(/^setting:/, '');
                 if (!key) continue;
                 blank(key);
-                blank(`${key}Alt`);
+                blank(key, '', 'Alt');
             }
             for (const one of inside) {
                 const first = one.items[0];
