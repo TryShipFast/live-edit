@@ -37,7 +37,7 @@ import { uploadWidget } from './upload.js';
 import { renderSeoPanel } from './seo.js';
 import { productCardsSaid } from './product-cards-said.js';
 import { attachADownload, downloadAttachedWords, jsonObjectAt, mainShopCollection, priceLike, renderShopPanel, shopPriceSample, withWhatsappNumber } from './shop.js';
-import { PRODUCT_VIDEO_BYTES, productChanged, renderProductForm, renderProductsList } from './product-form.js';
+import { PRODUCT_VIDEO_BYTES, photoShown, photoSwapped, productChanged, renderProductForm, renderProductsList } from './product-form.js';
 import { showTheSavedPhotos } from './saved-photos.js';
 import { cardOf as productCardOf, cardSettingsChanged, listsOf as listsInCard, renderCardParts } from './card-parts.js';
 import { lineForPart, rowsFrom } from './made-from.js';
@@ -4662,6 +4662,52 @@ const bootLiveEdit = () => {
             not_stored: 'The picture was made but could not be saved here, so you have not been charged. The reason is in the server log.',
             nothing_to_work_with: 'Describe the picture you want first.',
         }[reason] ?? 'Could not make a picture just now. You have not been charged.');
+
+        /*
+         * Remove background (CleanAPhoto): a product photo put on plain white, five credits, queued and read back as
+         * a made picture is. The photo is sent as the file the page already shows where the browser can read it, or
+         * else by its address, which the server accepts only as one of the site's own stored photos. Answers the new
+         * photo's address, or throws the reason in the owner's words. Used by the product form and by Ask AI.
+         */
+        const cleanExcuse = (reason) => ({
+            not_enough_credits: 'Not enough AI credits to remove a background (it uses 5). You can buy more from your account.',
+            not_configured: 'Removing backgrounds is not switched on for this website yet.',
+            photo_unreadable: 'That photo could not be read. Upload it again, then remove its background.',
+            storage_full: 'Your storage is full, so the new photo could not be kept. Nothing was charged.',
+            timed_out: 'That took too long and was stopped. Your credits are back. Try again.',
+            provider_refused: 'The picture service turned this photo down, so you have not been charged.',
+            provider_unreachable: 'The picture service could not be reached just now, so you have not been charged. Try again in a moment.',
+        }[reason] ?? 'The background could not be removed just now. You have not been charged.');
+
+        const removeTheBackground = async (src) => {
+            const body = new FormData();
+            const address = new URL(src, document.baseURI).href;
+            try {
+                const read = await fetch(address, { credentials: 'same-origin' });
+                const blob = read.ok ? await read.blob() : null;
+                if (blob && /^image\/(jpeg|png|webp)$/.test(blob.type) && blob.size < 20 * 1024 * 1024) {
+                    body.append('file', new File([blob], `photo.${blob.type.split('/')[1]}`, { type: blob.type }));
+                }
+            } catch { /* another site's photo the browser may not read: sent by its address */ }
+            if (!body.has('file')) body.append('photo', address);
+            body.append('request_id', crypto.randomUUID());
+            let payload = await (await request('/live-edit/clean-photo', { method: 'POST', body })).json();
+            const id = payload?.generation_id;
+            const deadline = Date.now() + 180_000;
+            while (id && !['completed', 'failed'].includes(payload?.status) && Date.now() < deadline) {
+                await new Promise((resolve) => setTimeout(resolve, 5000));
+                try {
+                    payload = await (await request(`/live-edit/imagine/${id}`, { method: 'GET' })).json();
+                } catch (error) {
+                    if (!/generation not found/i.test(error?.message ?? '')) throw error;
+                }
+            }
+            if (typeof payload?.balance === 'number') credits = { ...(credits ?? {}), balance: payload.balance };
+            const made = payload?.images?.[0];
+            if (made) return made;
+            if (payload?.status === 'queued' || payload?.status === 'processing') throw new Error('It is still being worked on. Your credits are held; try again in a minute and nothing is charged twice.');
+            throw new Error(payload?.reason === 'storage_full' && payload?.message ? payload.message : cleanExcuse(payload?.reason));
+        };
 
         const appendLinkFields = (element) => {
             current.hrefKey = element.dataset.editHref;
@@ -10327,6 +10373,8 @@ const bootLiveEdit = () => {
                 },
                 ask: askTo,
                 notify,
+                // Remove background on each photo, where the site's AI can do it (credits.clean)
+                cleanPhoto: credits?.clean ? removeTheBackground : null,
                 // The page is drawn again by the design's own script (its prices, sale badges, filters, counts), so it
                 // is asked again, faded across where the page allows it, and the owner is back where they were.
                 done: (message) => {
@@ -13864,7 +13912,21 @@ const bootLiveEdit = () => {
                     } else if (action.attachment) {
                         return { ok: false, error: 'That photo did not come through. Please add it again.' };
                     }
-                    const changed = productChanged(product.record ?? {}, { ...(action.changes ?? {}), ...(photo ? { photo } : {}), ...(video ? { video } : {}) }, { join: answer.join, limits: answer.limits });
+                    // Remove background by chat or voice (clean_photo, by its place): the form's own button, then saved
+                    let startFrom = product.record ?? {};
+                    const { clean_photo: cleanAt, ...otherChanges } = action.changes ?? {};
+                    if (cleanAt) {
+                        const before = startFrom.photos?.[cleanAt - 1];
+                        if (!before) return { ok: false, error: `${name} has no photo ${cleanAt}.` };
+                        if (!credits?.clean) return { ok: false, error: 'Removing backgrounds is not switched on for this website yet.' };
+                        try {
+                            const after = await removeTheBackground(photoShown(before, answer.photoBase ?? ''));
+                            startFrom = photoSwapped(JSON.parse(JSON.stringify(startFrom)), before, after);
+                        } catch (error) {
+                            return { ok: false, error: error.message };
+                        }
+                    }
+                    const changed = productChanged(startFrom, { ...otherChanges, ...(photo ? { photo } : {}), ...(video ? { video } : {}) }, { join: answer.join, limits: answer.limits });
                     if (changed.error) return { ok: false, error: changed.error };
                     // its card's settings, as the form's Details ticks them, checked against the card's own choices
                     const card = Array.isArray(action.changes?.card_settings) && action.changes.card_settings.length ? productCardOf(String(product.id)) : null;

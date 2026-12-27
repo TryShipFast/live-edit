@@ -229,6 +229,20 @@ export const productToSave = (draft, { join = PRODUCT_FORM_JOIN, limits = { phot
         ...(captions ? { captions } : {}), ...(fields ? { fields } : {}), ...keptAsItIs(draft) } };
 };
 
+/**
+ * One photo put in another's place in a product (Remove background): in its photos, with its caption, and in the
+ * choices it shows. Changes `held` (a record, or the form's draft) and answers it.
+ */
+export const photoSwapped = (held, from, to) => {
+    held.photos = (held.photos ?? []).map((src) => (src === from ? to : src));
+    if (held.captions && held.captions[from] !== undefined) { held.captions[to] = held.captions[from]; delete held.captions[from]; }
+    (held.options ?? []).forEach((option) => Object.values(option.looks ?? {}).forEach((look) => {
+        if (Array.isArray(look?.photos)) look.photos = look.photos.map((src) => (src === from ? to : src));
+    }));
+
+    return held;
+};
+
 /** Where a photo is shown from: an upload as it is, a design's own photo ("assets/images/wax.jpg") from `photoBase`. */
 /**
  * A product's record with a change asked by chat (Ask AI's change_product, clicks, chat and voice as one product): the
@@ -382,7 +396,7 @@ export const moved = (list, from, to) => {
 export const renderProductForm = ({
     container, product, collections = [], featured = null, save, upload = null, uploadVideo = null, ask = null, done = () => {}, notify = () => {},
     remove = null, join = PRODUCT_FORM_JOIN, limits = { photos: 12, options: 6, combinations: 300 }, photoBase = '', doc = document,
-    more = null, shopProducts = [], thing = 'product', partThing = 'product', priceSample = '',
+    more = null, shopProducts = [], thing = 'product', partThing = 'product', priceSample = '', cleanPhoto = null,
 }) => {
     /*
      * The shop's own word for what this is, as its Shop tab says it (data-kit-shop-thing: a kitchen's "dish", "package",
@@ -661,6 +675,13 @@ export const renderProductForm = ({
             gone.addEventListener('click', () => { draft.photos.splice(n, 1); drawPhotos(); });
             tools.append(earlier, later, replace, gone);
             li.append(tools);
+            // Remove background: the photo put on plain white, as Shopify's, Canva's and Wix's own button does
+            if (cleanPhoto) {
+                const white = button('le-chip-btn le-product-photo-clean', 'Remove background', `Remove the background of photo ${n + 1}`);
+                white.disabled = cleaning;
+                white.addEventListener('click', () => void whiten(n));
+                li.append(white);
+            }
             grid.append(li);
         });
         if (!draft.photos.length) grid.append(el('li', 'le-hint le-product-no-photo', 'No photos yet. Its cards show a plain square until you add one.'));
@@ -710,6 +731,40 @@ export const renderProductForm = ({
         chosen = then;
         picker.click();
     };
+    /*
+     * Remove background (STORE-THEMES 6c, the AI tools): the photo put on plain white by the site's AI, five credits,
+     * about a minute. It takes the photo's place in the form, its caption and the choices it shows kept with it, and
+     * is kept only when the form is saved; Undo puts the photo back as it was.
+     */
+    let cleaning = false;
+    const cleanNote = el('div', 'le-product-clean-note');
+    cleanNote.setAttribute('role', 'status');
+    cleanNote.hidden = true;
+    const swapPhoto = (from, to) => photoSwapped(draft, from, to);
+    const whiten = async (n) => {
+        const before = draft.photos[n];
+        if (!before || cleaning) return;
+        if (ask && !await ask({ title: `Remove the background of photo ${n + 1}?`, subtitle: `Your ${thing} is put on plain white. It uses 5 AI credits and takes about a minute. You see it before it is kept.`, yes: 'Remove background', no: 'Cancel' })) return;
+        cleaning = true;
+        cleanNote.hidden = false;
+        cleanNote.replaceChildren(el('p', 'le-hint', `Removing the background of photo ${n + 1}… about a minute.`));
+        drawPhotos();
+        try {
+            const after = await cleanPhoto(photoShown(before, photoBase));
+            const at = draft.photos.indexOf(before);
+            if (at === -1) { cleanNote.hidden = true; return; }
+            swapPhoto(before, after);
+            const undo = button('le-btn-link le-product-clean-undo', 'Undo', `Put photo ${at + 1} back as it was`);
+            undo.addEventListener('click', () => { swapPhoto(after, before); cleanNote.hidden = true; drawPhotos(); });
+            cleanNote.replaceChildren(el('p', 'le-hint', `Photo ${at + 1} is on white now. Save to keep it.`), undo);
+        } catch (error) {
+            cleanNote.hidden = true;
+            notify(error?.message || 'The background could not be removed just now. You have not been charged.');
+        } finally {
+            cleaning = false;
+            drawPhotos();
+        }
+    };
     const captionPart = el('div', 'le-product-captions');
     captionPart.append(el('h4', 'le-label', 'The line under each photo (optional)'));
     const captionList = el('ul', 'le-product-caption-list');
@@ -720,7 +775,7 @@ export const renderProductForm = ({
     const working = el('p', 'le-hint le-product-uploading', 'Uploading the photo…');
     working.setAttribute('role', 'status');
     working.hidden = true;
-    photosPart.append(grid, add, full, working, captionPart, picker);
+    photosPart.append(grid, cleanNote, add, full, working, captionPart, picker);
 
     /* ---------------- Its video ---------------- */
     /*

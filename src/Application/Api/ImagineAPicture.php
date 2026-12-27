@@ -35,9 +35,9 @@ class ImagineAPicture
      * refused (provider_refused), could not be reached (provider_unreachable), the picture could not
      * be stored (not_stored), or nothing usable came back (no_suggestion).
      */
-    private string $whyNothing = 'no_suggestion';
+    protected string $whyNothing = 'no_suggestion';
 
-    public function __construct(private readonly Credits $credits) {}
+    public function __construct(protected readonly Credits $credits) {}
 
     /**
      * A full storage, before anything is made or paid for: a picture made now could not be kept. The host's words
@@ -45,7 +45,7 @@ class ImagineAPicture
      *
      * @return array{reason: string, message: string, upgrade?: string}|null
      */
-    private function storageFull(Site $site): ?array
+    protected function storageFull(Site $site): ?array
     {
         if (Meter::allows($site, Meter::UPLOAD, 1)) {
             return null;
@@ -242,8 +242,10 @@ class ImagineAPicture
 
             $site = Site::query()->useWritePdo()->find($generation->site_id);
             $balance = $site
-                ? $this->credits->refund($site, 'generate_image', ['generation' => $generation->uuid])
+                ? $this->credits->refund($site, $generation->source ? 'clean_photo' : 'generate_image', ['generation' => $generation->uuid])
                 : (int) ($generation->balance ?? 0);
+
+            CleanAPhoto::letGo($generation);
 
             $generation->update([
                 'status' => 'failed',

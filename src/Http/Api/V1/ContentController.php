@@ -11,6 +11,7 @@ use ShipFast\LiveEdit\Domain\Content\EditPolicy;
 use ShipFast\LiveEdit\Application\Api\AssistWithText;
 use ShipFast\LiveEdit\Application\Api\ExportMarkup;
 use ShipFast\LiveEdit\Application\Api\FindPhotos;
+use ShipFast\LiveEdit\Application\Api\CleanAPhoto;
 use ShipFast\LiveEdit\Application\Api\ImagineAPicture;
 use ShipFast\LiveEdit\Application\Api\ListAttributions;
 use ShipFast\LiveEdit\Application\Api\ListChanges;
@@ -33,6 +34,7 @@ use ShipFast\LiveEdit\Domain\Team\SectionLocks;
 use ShipFast\LiveEdit\Domain\Team\TeamWrite;
 use ShipFast\LiveEdit\Http\Api\ApiContext;
 use ShipFast\LiveEdit\Models\Draft;
+use ShipFast\LiveEdit\Models\ImageGeneration;
 use ShipFast\LiveEdit\Models\Version;
 
 /**
@@ -586,6 +588,38 @@ class ContentController
             ->withHeaders(['Cache-Control' => 'no-store, private']);
     }
 
+    /**
+     * A product photo put on plain white (Remove background). Five credits, queued as a picture is; its progress
+     * and result are read as one (imagineStatus). The photo comes as a file the browser read, or as one of the
+     * site's own stored addresses; nothing is fetched from anywhere else (CleanAPhoto).
+     */
+    public function cleanPhoto(Request $request, CleanAPhoto $clean): JsonResponse
+    {
+        $validated = $request->validate([
+            'file' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.(int) config('live-edit.clean_photo_max_kb', 20480)],
+            'photo' => ['nullable', 'string', 'max:2000'],
+            'request_id' => ['required', 'uuid'],
+        ]);
+        $site = ApiContext::site($request);
+
+        $existing = ImageGeneration::query()->useWritePdo()->where('site_id', $site->id)->where('uuid', $validated['request_id'])->exists();
+        if ($existing) {
+            $status = $clean->status($site, $validated['request_id']);
+
+            return response()->json($status, in_array($status['status'] ?? '', ['queued', 'processing'], true) ? 202 : 200)
+                ->withHeaders(['Cache-Control' => 'no-store, private']);
+        }
+
+        $source = $clean->sourceOf($site, $request->file('file'), $validated['photo'] ?? null);
+
+        $result = $source === null
+            ? ['images' => [], 'balance' => app(Credits::class)->balance($site), 'reason' => 'photo_unreadable']
+            : $clean->enqueueClean($site, $source[0], $source[1], $validated['request_id']);
+
+        return response()->json($result, isset($result['generation_id']) ? 202 : 200)
+            ->withHeaders(['Cache-Control' => 'no-store, private']);
+    }
+
     /** The progress and result of one generation, scoped to this site's key. */
     public function imagineStatus(Request $request, string $site, string $generation, ImagineAPicture $imagine): JsonResponse
     {
@@ -611,6 +645,8 @@ class ContentController
             // is worse than a tab that is not there.
             'photos' => app(FindPhotos::class)->available(),
             'imagine' => app(ImagineAPicture::class)->available(),
+            // Remove background, on a product's photos
+            'clean' => app(CleanAPhoto::class)->available(),
         ])->withHeaders(['Cache-Control' => 'no-store, private']);
     }
 

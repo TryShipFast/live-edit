@@ -645,6 +645,9 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-product-photo-remove { color: var(--le-danger); }
 .le-product-photo-tools .le-product-photo-remove:not(:disabled) { border-color: rgba(225,29,72,.35); }
 .le-product-no-photo, .le-product-uploading { grid-column: 1 / -1; margin: 0; }
+.le-product-form .le-product-photo-clean { box-sizing: border-box; width: 100%; min-height: 36px; margin: 0; padding: 4px 6px; border-radius: 10px; font-size: 12px; line-height: 1.2; white-space: normal; }
+.le-product-clean-note { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.le-product-clean-note .le-hint { margin: 0; }
 .le-product-options-list { display: grid; gap: 12px; }
 .le-product-form .le-product-option { display: grid; gap: 8px; margin: 0; padding: 12px; border: 1px solid var(--le-line); border-radius: 12px; min-width: 0; }
 .le-product-values { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }

@@ -173,6 +173,40 @@ class ImageStore
     }
 
     /**
+     * The stored path behind one of our own addresses, or null for any other address.
+     *
+     * A photo is read back (to remove its background, CleanAPhoto) only from where this store keeps them: never
+     * fetched from an address somebody typed, which could point anywhere the server can reach.
+     */
+    public function pathOf(string $url, string $under): ?string
+    {
+        $base = rtrim((string) config('live-edit.media_url', ''), '/');
+        $base = $base !== '' ? $base.'/' : rtrim(Storage::disk($this->disk())->url(''), '/').'/';
+        $url = (string) strtok($url, '?#');
+
+        if ($base === '/' || ! str_starts_with($url, $base)) {
+            return null;
+        }
+
+        $path = rawurldecode(substr($url, strlen($base)));
+        $under = trim($under, '/').'/';
+
+        return str_starts_with($path, $under) && ! str_contains($path, '..') && Storage::disk($this->disk())->exists($path) ? $path : null;
+    }
+
+    /** A stored file's bytes, or null when it cannot be read. */
+    public function read(string $path): ?string
+    {
+        return rescue(fn () => Storage::disk($this->disk())->get($path), null, false);
+    }
+
+    /** A stored file taken away (a photo kept only while its background was removed). */
+    public function forget(string $path): void
+    {
+        rescue(fn () => Storage::disk($this->disk())->delete($path), null, false);
+    }
+
+    /**
      * Keep bytes we already hold, rather than a file somebody uploaded.
      *
      * A generated picture arrives as bytes in an HTTP response, with no file

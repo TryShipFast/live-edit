@@ -25,6 +25,8 @@ class Credits
         'shorten' => 1,
         'translate_block' => 2,
         'generate_image' => 5,
+        // a product photo put on plain white (CleanAPhoto): the same model and about the same cost as making one
+        'clean_photo' => 5,
         'translate_page' => 10,
     ];
 

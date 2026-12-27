@@ -168,6 +168,7 @@ export const productChangeSaid = (change) => {
         change.attachment ? (change.video ? 'your video on it' : c.photo_as === 'added' ? 'your photo added after the others' : 'your photo first') : null,
         c.remove_video ? 'its video taken off' : null,
         c.main_photo ? `photo ${c.main_photo} now first, on its cards` : null,
+        c.clean_photo ? `photo ${c.clean_photo} on a white background` : null,
         ...(c.remove_photos?.length ? [`photo ${list(c.remove_photos)} taken out`] : []),
     ].filter(Boolean);
 
