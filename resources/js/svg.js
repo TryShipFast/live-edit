@@ -44,6 +44,11 @@ const COMMENT_NODE = 8;
  * The drawing stripped to what is allowed, as an element ready to be put in
  * the page — or null when there is no usable SVG in it at all.
  */
+/** The drawing's markup with the SVG namespace on its root, which a drawing copied out of an HTML page lacks. */
+export const withSvgNamespace = (markup) => (/<svg\b[^>]*\sxmlns\s*=/i.test(markup)
+    ? markup
+    : String(markup).replace(/<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"'));
+
 export const cleanSvg = (svg) => {
     const source = String(svg ?? '').trim();
 
@@ -55,7 +60,10 @@ export const cleanSvg = (svg) => {
     // and SVG is case-sensitive: viewBox would become viewbox and the drawing
     // would lose its coordinate system. A DOMParser never fetches what the
     // document points at and never runs what is in it.
-    const parsed = new DOMParser().parseFromString(source, 'image/svg+xml');
+    // A drawing copied from an HTML page has no xmlns (HTML writes none): read as XML without it, it became a plain
+    // element in no namespace, which draws nothing and has no dataset, so every hover over it threw (the editor walk
+    // on FixPoint, 27 Dec 2026). The namespace is given to it when it has none.
+    const parsed = new DOMParser().parseFromString(withSvgNamespace(source), 'image/svg+xml');
     const root = parsed.documentElement;
 
     if (!root || root.tagName?.toLowerCase() !== 'svg' || parsed.querySelector('parsererror')) {
