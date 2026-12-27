@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CUSTOM, fromTheLink, fromTheLinkWords, isCustom, partsOf, renderConnectedList, said, sameAsTheDesign, showTheLinksRows, shownAs } from '../../resources/js/connected-list.js';
+import { CUSTOM, atPath, choiceOf, fromTheLink, pathTo, fromTheLinkWords, isCustom, partsOf, renderConnectedList, said, sameAsTheDesign, showTheLinksRows, shownAs } from '../../resources/js/connected-list.js';
 
 /*
  * The parts of a list's first item, read for "Get these from a link" (LIVE-EDIT-STRUCTURE.md "A list from a link").
@@ -231,5 +231,73 @@ describe('the owner decides what fills what (learnkasts /pricing/trainer, 27 Dec
         pick.value = 'id';
         await panel.querySelector('[data-act="connected-save"]').leRun();
         expect(saved[1].matches[nameKey].field).toBe('id');
+    });
+});
+
+describe('a Monthly/Annual switch: parts only the paid cards have (learnkasts, 27 Dec 2026)', () => {
+    let k = 0x900;
+    const at = () => `setting:tpl:${(++k).toString(16).padStart(12, '0')}.text`;
+    const free = () => `<div data-edit-item="p"><h3 data-edit="${at()}">Pay as you go</h3>
+        <div><div><span data-edit="${at()}">Free</span><span data-edit="${at()}">forever</span></div><p></p></div>
+        <span data-edit="${at()}">2% platform fee</span></div>`;
+    const paid = (name, monthly, annual, total) => `<div data-edit-item="p"><h3 data-edit="${at()}">${name}</h3>
+        <div><div><span data-when="billing:monthly" data-edit="${at()}">${monthly}</span><span data-when="billing:annual" style="display:none" data-edit="${at()}">${annual}</span><span data-edit="${at()}">per month</span></div>
+        <p data-when="billing:monthly"></p><p data-when="billing:annual" style="display:none" data-edit="${at()}">${total}</p></div>
+        <span data-edit="${at()}">2% platform fee</span></div>`;
+    const pricing = () => {
+        const box = list(free(), paid('Creator', '₦15,000', '₦13,500', '₦162,000 billed annually'), paid('Pro', '₦35,000', '₦31,500', '₦378,000 billed annually'));
+        box.setAttribute('data-edit-list', `setting:tpl:${(++k).toString(16).padStart(12, '0')}.list`);
+        return box;
+    };
+    const rows = [
+        { id: 'free', title: 'Pay as you go', price_label: '₦0', price_unit: 'a month, 5% per sale', annual_price_label: '₦0', annual_total_label: '', fee_label: '5% platform fee' },
+        { id: 'creator', title: 'Creator', price_label: '₦15,000', price_unit: 'per month', annual_price_label: '₦13,500', annual_total_label: '₦162,000 billed annually', fee_label: '2.5% platform fee' },
+        { id: 'pro', title: 'Pro', price_label: '₦35,000', price_unit: 'per month', annual_price_label: '₦31,500', annual_total_label: '₦378,000 billed annually', fee_label: '2% platform fee' },
+    ];
+
+    it('lines a paid card\'s Monthly parts up with the free card\'s, past its hidden Annual ones', () => {
+        const box = pricing();
+        const [one, two] = box.children;
+        const period = one.querySelectorAll('span')[1];
+        expect(atPath(two, pathTo(one, period)).textContent).toBe('per month');
+        expect(choiceOf(two.querySelector('[data-when="billing:annual"]'))).toBe('billing:annual');
+        expect(choiceOf(two.querySelector('[data-when="billing:monthly"]'))).toBe('');
+    });
+
+    it('offers the Annual price and the billed-annually line once, read from the first card that has them', () => {
+        const box = pricing();
+        const extras = partsOf(box.firstElementChild, [...box.children]).filter((p) => p.role === 'choice');
+        expect(extras.map((p) => [p.words, p.as, p.choice, p.item])).toEqual([['₦13,500', 'price', 'Annual', 1], ['₦162,000 billed annually', 'words', 'Annual', 1]]);
+    });
+
+    it('pre-selects them from the link\'s row for that card, previews them on the cards that have them, and draws them in the editor', async () => {
+        const box = pricing();
+        document.body.append(box);
+        const fields = Object.keys(rows[0]).map((field) => ({ field, example: String(rows[0][field]), kind: 'words' }));
+        globalThis.fetch = vi.fn(async (url, init) => {
+            const body = JSON.parse(init.body);
+            if (url === '/look') return { ok: true, json: async () => ({ ok: true, count: 3, host: 'app.learnkasts.example', at: 'data', choices: [], fields, rows, smallest: false, guess: { name: 'title', price: 'price_label', period: 'price_unit' } }) };
+            const drawn = rows.map((row) => Object.fromEntries(Object.entries(body.matches).map(([part, m]) => [part, row[m.field]]).filter(([, v]) => v)));
+            return { ok: true, json: async () => ({ ok: true, list: { list: body.list, from: 'app.learnkasts.example', url: body.url, matches: body.matches, rows: drawn } }) };
+        });
+        const panel = renderConnectedList({ list: box, config: { lists: [], check: '/check', look: '/look', save: '/save', stop: '/stop', token: 't' } });
+        panel.querySelector('[data-act="connected-open"]').click();
+        panel.querySelector('[data-connected="url"]').value = 'https://app.learnkasts.example/api/v1/pricing/trainer';
+        await panel.querySelector('[data-act="connected-look"]').leRun();
+        const extras = partsOf(box.firstElementChild, [...box.children]).filter((p) => p.role === 'choice');
+        expect(panel.querySelector(`[data-connected="part:${extras[0].key}"]`).value).toBe('annual_price_label');
+        expect(panel.querySelector(`[data-connected="part:${extras[1].key}"]`).value).toBe('annual_total_label');
+        const preview = [...panel.querySelectorAll('.le-connected-row')].map((row) => row.textContent);
+        expect(preview[0]).not.toContain('Annual');
+        expect(preview[1]).toContain('(Annual: ₦13,500, ₦162,000 billed annually)');
+
+        await panel.querySelector('[data-act="connected-save"]').leRun();
+        expect(panel.querySelector('[data-connected="fills"]').textContent).toContain('\u201C₦13,500\u201D (Annual): annual_price_label');
+        const creator = box.children[1];
+        expect(creator.querySelector('[data-when="billing:annual"]').textContent).toBe('₦13,500');
+        expect(creator.querySelector('p[data-when="billing:annual"]').textContent).toBe('₦162,000 billed annually');
+        expect(creator.querySelectorAll('span')[2].textContent).toBe('per month');
+        expect(box.children[2].querySelector('[data-when="billing:annual"]').textContent).toBe('₦31,500');
+        box.remove();
     });
 });

@@ -29,6 +29,7 @@ export function sameAsTheDesign(part, fields, row, smallest = false, preferred =
         if (part.as !== 'price' && part.as !== 'number' && /(^|\.)(id|slug|uuid|key|code)$/i.test(field)) return false;
         const value = valueAt(row, field);
         if (value === undefined || value === null || typeof value === 'object') return false;
+        if (part.as === 'price' && typeof value === 'string' && plain(value) === words) return true;
         if (part.as === 'price' || part.as === 'number') {
             const mine = figure(part.words);
             if (mine === null || typeof value === 'boolean') return false;
@@ -182,18 +183,43 @@ export function fromTheLinkWords(where) {
  */
 const KEPT = new WeakMap();
 
-function pathTo(item, node) {
+/**
+ * Which choice of a switch an element belongs to (a Monthly/Annual switch: data-when="billing:annual"), or '' for what
+ * every card shows: the first choice among its neighbours is what shows by default, so a card without the switch (a
+ * free plan's single price) lines up with the Monthly parts of a card that has it (LearnKasts, 27 Dec 2026). The same
+ * reading is kit-connected.js's on the published page.
+ */
+export function choiceOf(el) {
+    const when = el?.getAttribute?.('data-when');
+    if (!when) return '';
+    const first = [...(el.parentElement?.children ?? [])].find((one) => one.hasAttribute('data-when'));
+
+    return first && first.getAttribute('data-when') !== when ? when : '';
+}
+
+/** Where a part sits in its card: at each level its place among the neighbours of the same choice. */
+export function pathTo(item, node) {
     const path = [];
-    for (let at = node; at && at !== item; at = at.parentElement) path.unshift([...at.parentElement.children].indexOf(at));
+    for (let at = node; at && at !== item; at = at.parentElement) {
+        const c = choiceOf(at);
+        path.unshift({ i: [...at.parentElement.children].filter((one) => choiceOf(one) === c).indexOf(at), c });
+    }
 
     return path;
 }
 
-function atPath(item, path) {
+export function atPath(item, path) {
     let at = item;
-    for (const i of path) at = at?.children?.[i];
+    for (const { i, c } of path) at = at ? [...at.children].filter((one) => choiceOf(one) === c)[i] : null;
 
     return at ?? null;
+}
+
+/** The name of a switch's choice as a person says it ("billing:annual" is Annual). */
+function choiceName(when) {
+    const value = String(when ?? '').split(':').pop().replace(/[-_]+/g, ' ').trim();
+
+    return value ? value[0].toUpperCase() + value.slice(1) : '';
 }
 
 function putRow(item, row, slots) {
@@ -236,15 +262,19 @@ export function showTheLinksRows(list, connection) {
     KEPT.set(list, items.map((item) => ({ item, html: item.innerHTML, shown: item.style.display })));
     const first = items[0];
     const slots = Object.entries(connection.matches).flatMap(([key, match]) => {
-        const node = first.querySelector(`[data-edit="setting:${CSS.escape(key)}"], [data-edit="setting:${CSS.escape(key)}.text"], [data-edit-img="setting:${CSS.escape(key)}"]`);
+        const at = `[data-edit="setting:${CSS.escape(key)}"], [data-edit="setting:${CSS.escape(key)}.text"], [data-edit-img="setting:${CSS.escape(key)}"]`;
+        const node = first.querySelector(at);
+        if (node) return [{ path: pathTo(first, node), tag: node.tagName, key, as: match.as }];
+        // a part only some cards have (the Annual price under a switch): filled where a card has it, never required
+        const holder = items.find((item) => item.querySelector(at));
 
-        return node ? [{ path: pathTo(first, node), tag: node.tagName, key, as: match.as }] : [];
+        return holder ? [{ path: pathTo(holder, holder.querySelector(at)), tag: holder.querySelector(at).tagName, key, as: match.as, extra: true }] : [];
     });
     const design = first.cloneNode(true);
     let last = items[items.length - 1];
     rows.slice(0, 24).forEach((row, i) => {
         const own = items[i];
-        const fits = own && slots.every(({ path, tag }) => atPath(own, path)?.tagName === tag);
+        const fits = own && slots.every(({ path, tag, extra }) => extra || atPath(own, path)?.tagName === tag);
         if (own && fits) { putRow(own, row, slots); return; }
         const copy = design.cloneNode(true);
         [copy, ...copy.querySelectorAll('*')].forEach((node) => [...node.attributes].forEach(({ name }) => { if (/^data-edit/.test(name) || name === 'id') node.removeAttribute(name); }));
@@ -297,8 +327,9 @@ const baseKey = (key) => String(key ?? '').replace(/^setting:/, '').split('@')[0
  *
  * @returns {{ key: string, as: string, role: string, words: string, symbol?: string }[]}
  */
-export function partsOf(item) {
+export function partsOf(item, others = []) {
     if (!item) return [];
+    const extras = choicePartsOf(item, others);
     const parts = [];
     const lists = new Set();
     let priceAt = null;
@@ -376,7 +407,37 @@ export function partsOf(item) {
         if (part.role === 'name' || part.role === 'words') part.role = part === named ? 'name' : (part === told ? 'description' : 'words');
     }
 
-    return parts;
+    return [...parts, ...extras];
+}
+
+/**
+ * The parts only some cards have, shown for another choice of a switch (a paid plan's Annual price and its "billed
+ * annually" line, which the free first plan has not): offered too, each once, with the card it was read from
+ * (`item`, its row in the link) and its choice ("Annual"). Never pre-filled from a guess: only where the link's row
+ * for that card says what the design does (LearnKasts /pricing/trainer, 27 Dec 2026).
+ */
+function choicePartsOf(first, others) {
+    const extras = [];
+    const seen = new Set();
+    others.forEach((card, index) => {
+        if (card === first) return;
+        for (const el of card.querySelectorAll('[data-edit^="setting:"]')) {
+            let choice = '';
+            for (let at = el; at && at !== card; at = at.parentElement) choice = choice || choiceOf(at);
+            if (!choice) continue;
+            const key = baseKey(el.getAttribute('data-edit'));
+            if (!/^tpl:[0-9a-f]{12}(\.text)?$/.test(key)) continue;
+            const path = pathTo(card, el);
+            const where = JSON.stringify(path);
+            if (seen.has(where) || atPath(first, path)?.tagName === el.tagName) continue;
+            seen.add(where);
+            const words = (el.textContent ?? '').replace(/\s+/g, ' ').trim();
+            const priced = MONEY.test(words) && /\d/.test(words) && !/\s/.test(words);
+            extras.push({ key, as: priced ? 'price' : 'words', role: 'choice', words, item: index, choice: choiceName(choice), path, tag: el.tagName, ...(priced ? { symbol: (words.match(SYMBOL) ?? [])[1] ?? '' } : {}) });
+        }
+    });
+
+    return extras;
 }
 
 /** A field's choice in words: its name and an example from the owner's own rows. */
@@ -422,7 +483,7 @@ export function renderConnectedList({ list, label = 'This list', notify = () => 
     if (list.matches?.('[data-kit-container-blocks]')) return null;
     const key = list.dataset.editList;
     const first = list.querySelector(':scope > [data-edit-item]');
-    const parts = partsOf(first);
+    const parts = partsOf(first, [...list.querySelectorAll(':scope > [data-edit-item]')]);
     if (!parts.length) return null;
 
     const block = el('div', 'le-connected');
@@ -487,7 +548,7 @@ export function renderConnectedList({ list, label = 'This list', notify = () => 
         fills.append(el('div', 'le-section-heading', 'What fills what'));
         for (const part of parts) {
             const match = one.matches?.[part.key];
-            const named = part.as === 'link' ? 'Where its button goes' : part.as === 'picture' ? 'Its photo' : `\u201C${part.words.length > 40 ? `${part.words.slice(0, 40)}\u2026` : part.words}\u201D`;
+            const named = part.as === 'link' ? 'Where its button goes' : part.as === 'picture' ? 'Its photo' : `\u201C${part.words.length > 40 ? `${part.words.slice(0, 40)}\u2026` : part.words}\u201D${part.choice ? ` (${part.choice})` : ''}`;
             const from = !match?.field ? 'your own words' : match.as === 'post' ? 'its own page on this website' : match.field;
             fills.append(el('p', 'le-hint', `${named}: ${from}`));
         }
@@ -679,7 +740,9 @@ export function renderConnectedList({ list, label = 'This list', notify = () => 
                 // a part already matched keeps its field; else the field whose first row reads as the design does at
                 // that place (its own words, figure or price), else the field the link's names suggest for its role
                 const offered = [...pick.options].map((o) => o.value).filter((v) => v && v !== '@post');
-                pick.value = opensItsOwn ? '@post' : (was?.matches?.[part.key]?.field ?? sameAsTheDesign(part, offered, answer.rows?.[0], answer.smallest, guessFor[part.role]) ?? guessFor[part.role] ?? '');
+                pick.value = opensItsOwn ? '@post' : (was?.matches?.[part.key]?.field ?? (part.role === 'choice'
+                    ? sameAsTheDesign(part, offered, answer.rows?.[part.item], answer.smallest)
+                    : sameAsTheDesign(part, offered, answer.rows?.[0], answer.smallest, guessFor[part.role]) ?? guessFor[part.role]) ?? '');
                 if (pick.selectedIndex < 0) pick.value = '';
                 if (part.as === 'picture') {
                     const wrap = el('label', 'le-field');
@@ -693,7 +756,7 @@ export function renderConnectedList({ list, label = 'This list', notify = () => 
                     picks.push([part, pick]);
                     continue;
                 }
-                const named = part.as === 'link' ? 'Where its button goes' : `“${part.words.length > 40 ? `${part.words.slice(0, 40)}…` : part.words}”`;
+                const named = part.as === 'link' ? 'Where its button goes' : `“${part.words.length > 40 ? `${part.words.slice(0, 40)}…` : part.words}”${part.choice ? ` (${part.choice})` : ''}`;
                 matching.append(field(named, pick));
                 picks.push([part, pick]);
             }
@@ -717,13 +780,22 @@ export function renderConnectedList({ list, label = 'This list', notify = () => 
                 smallestField.hidden = priceKind !== 'number';
                 // a price of nothing shown in the design's word ("Free") keeps the design's period too ("forever")
                 const isFree = (row) => price?.[0].free && price[1].value && shownAs(valueAt(row, price[1].value), 'price', { smallest: smallest.checked, free: price[0].free }) === price[0].free;
-                const lines = (answer.rows ?? []).slice(0, 3).map((row) => picks
-                    .filter(([part, pick]) => pick.value && part.as !== 'link' && part.as !== 'picture' && part.role !== 'features' && part.role !== 'button')
+                const cards = [...list.querySelectorAll(':scope > [data-edit-item]')];
+                const lines = (answer.rows ?? []).slice(0, 3).map((row, i) => picks
+                    .filter(([part, pick]) => pick.value && part.as !== 'link' && part.as !== 'picture' && part.role !== 'features' && part.role !== 'button' && part.role !== 'choice')
                     .filter(([part]) => !(part.as === 'period' && (isFree(row) || isCustom(row))))
                     .map(([part, pick]) => (part.as === 'price' && isCustom(row) ? CUSTOM : shownAs(valueAt(row, pick.value), part.as, { symbol: part.symbol, smallest: smallest.checked, format: part.format, free: part.free })))
                     .map((words) => (words.length > 70 ? `${words.slice(0, 70).replace(/\s+\S*$/, '')}\u2026` : words))
                     .filter(Boolean)
-                    .join(', '));
+                    .join(', ')
+                    // a card's own Annual parts, on the cards that have them (never "Annual: ₦0" on the free plan)
+                    + [...new Set(picks.filter(([part, pick]) => part.role === 'choice' && pick.value && atPath(cards[i], part.path)?.tagName === part.tag).map(([part]) => part.choice))]
+                        .map((choice) => {
+                            const said = picks.filter(([part, pick]) => part.choice === choice && pick.value && atPath(cards[i], part.path)?.tagName === part.tag)
+                                .map(([part, pick]) => (part.as === 'price' && isCustom(row) ? CUSTOM : shownAs(valueAt(row, pick.value), part.as, { symbol: part.symbol, smallest: smallest.checked })))
+                                .filter(Boolean);
+                            return said.length ? ` (${choice}: ${said.join(', ')})` : '';
+                        }).join(''));
                 const photo = picks.find(([p]) => p.as === 'picture')?.[1].value;
                 const rowsShown = lines.map((line, i) => {
                     const row = el('div', 'le-connected-row');
