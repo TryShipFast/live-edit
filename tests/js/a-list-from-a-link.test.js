@@ -166,6 +166,17 @@ describe('the owner decides what fills what (learnkasts /pricing/trainer, 27 Dec
         { field: 'price', example: '0', kind: 'number' }, { field: 'interval', example: 'monthly', kind: 'words' },
     ];
 
+    it('fills the fee line and the trial line from the link\'s fields that say the same with their own figures', () => {
+        const row = { id: 'free', title: 'Pay as you go', fee_label: '5% platform fee', trial_label: 'No trial needed', tagline: 'For testing LearnKasts.' };
+        const parts = partsOf(list(plan('₦0', 'forever')).firstElementChild);
+        const fee = parts.find((p) => p.words === '2% platform fee');
+        const fields = Object.keys(row);
+        expect(sameAsTheDesign(fee, fields, row)).toBe('fee_label');
+        expect(sameAsTheDesign(fee, fields, { ...row, fee_label: '2.5% platform fee' })).toBe('fee_label');
+        expect(sameAsTheDesign({ as: 'words', words: 'No trial needed' }, fields, row)).toBe('trial_label');
+        expect(sameAsTheDesign({ as: 'words', words: 'Includes' }, fields, row)).toBeNull();
+    });
+
     it('never matches a plan\'s id to its name because the design\'s first card says Free', () => {
         const name = partsOf(list(plan('₦0', 'forever')).firstElementChild).find((p) => p.role === 'name');
         expect(sameAsTheDesign(name, ['id', 'name'], rows[0], false, 'name')).toBeNull();

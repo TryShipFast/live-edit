@@ -38,6 +38,19 @@ export function sameAsTheDesign(part, fields, row, smallest = false, preferred =
         }
         return plain(value) === words || (words.length >= 12 && plain(value).startsWith(words.replace(/\s*…$/, '')));
     });
+    // A line that differs from the design's only by its figures ("2% platform fee" against the link's "5% platform fee",
+    // LearnKasts /pricing/trainer, 27 Dec 2026): the field that says the same thing with its own figures.
+    if (!found.length && part.as === 'words') {
+        const shape = (w) => plain(w).replace(/\d+(?:\s\d+)*/g, '#').replace(/\s+/g, ' ').trim();
+        const mine = shape(part.words);
+        if (/#/.test(mine) && /\p{L}{3}/u.test(mine)) {
+            const alike = fields.filter((field) => {
+                const value = valueAt(row, field);
+                return typeof value === 'string' && !/(^|\.)(id|slug|uuid|key|code)$/i.test(field) && shape(value) === mine;
+            });
+            if (alike.length === 1) return alike[0];
+        }
+    }
 
     if (preferred && found.includes(preferred)) return preferred;
 
