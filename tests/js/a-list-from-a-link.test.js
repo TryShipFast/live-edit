@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fromTheLink, fromTheLinkWords, partsOf, renderConnectedList, said, sameAsTheDesign, showTheLinksRows, shownAs } from '../../resources/js/connected-list.js';
+import { CUSTOM, fromTheLink, fromTheLinkWords, isCustom, partsOf, renderConnectedList, said, sameAsTheDesign, showTheLinksRows, shownAs } from '../../resources/js/connected-list.js';
 
 /*
  * The parts of a list's first item, read for "Get these from a link" (LIVE-EDIT-STRUCTURE.md "A list from a link").
@@ -152,5 +152,84 @@ describe('a list from a link reads its first item', () => {
         panel.querySelector('[data-connected="headers"]').value = 'X-Tenant-Id: 42\nAuthorization: Bearer sk_1';
         await panel.querySelector('[data-act="connected-look"]').leRun();
         expect(asked[0].key).toBe('X-Tenant-Id: 42\nAuthorization: Bearer sk_1');
+    });
+});
+
+describe('the owner decides what fills what (learnkasts /pricing/trainer, 27 Dec 2026)', () => {
+    const rows = [
+        { id: 'free', name: 'Pay as you go', price: 0, interval: 'monthly' },
+        { id: 'creator', name: 'Creator', price: 15000, interval: 'monthly' },
+        { id: 'enterprise', name: 'Enterprise', price: 0, interval: 'monthly', contact_sales: true },
+    ];
+    const fields = [
+        { field: 'id', example: 'free', kind: 'words' }, { field: 'name', example: 'Pay as you go', kind: 'words' },
+        { field: 'price', example: '0', kind: 'number' }, { field: 'interval', example: 'monthly', kind: 'words' },
+    ];
+
+    it('fills the fee line and the trial line from the link\'s fields that say the same with their own figures', () => {
+        const row = { id: 'free', title: 'Pay as you go', fee_label: '5% platform fee', trial_label: 'No trial needed', tagline: 'For testing LearnKasts.' };
+        const parts = partsOf(list(plan('₦0', 'forever')).firstElementChild);
+        const fee = parts.find((p) => p.words === '2% platform fee');
+        const fields = Object.keys(row);
+        expect(sameAsTheDesign(fee, fields, row)).toBe('fee_label');
+        expect(sameAsTheDesign(fee, fields, { ...row, fee_label: '2.5% platform fee' })).toBe('fee_label');
+        expect(sameAsTheDesign({ as: 'words', words: 'No trial needed' }, fields, row)).toBe('trial_label');
+        expect(sameAsTheDesign({ as: 'words', words: 'Includes' }, fields, row)).toBeNull();
+    });
+
+    it('never matches a plan\'s id to its name because the design\'s first card says Free', () => {
+        const name = partsOf(list(plan('₦0', 'forever')).firstElementChild).find((p) => p.role === 'name');
+        expect(sameAsTheDesign(name, ['id', 'name'], rows[0], false, 'name')).toBeNull();
+        expect(isCustom(rows[2])).toBe(true);
+        expect(isCustom(rows[0])).toBe(false);
+    });
+
+    it('shows each part\'s choice and the plans as they will read, Enterprise as Custom; Save keeps them, and the list then shows what fills what and what they read', async () => {
+        const box = list(plan('₦0', 'forever'), plan('₦15,000', 'per month'));
+        box.setAttribute('data-edit-list', 'setting:tpl:learnkasts00');
+        const config = { lists: [], check: '/check', look: '/look', save: '/save', stop: '/stop', token: 't' };
+        const saved = [];
+        globalThis.fetch = vi.fn(async (url, init) => {
+            const body = JSON.parse(init.body);
+            if (url === '/look') return { ok: true, json: async () => ({ ok: true, count: 3, host: 'api.learnkasts.example', at: 'data', choices: [], fields, rows, smallest: false, guess: { name: 'name', price: 'price', period: 'interval' } }) };
+            saved.push(body);
+            const shown = [{}, {}, {}];
+            for (const [k, m] of Object.entries(body.matches)) {
+                if (m.field === 'name') rows.forEach((r, i) => { shown[i][k] = r.name; });
+                if (m.as === 'price') { shown[0][k] = 'Free'; shown[1][k] = '₦15,000'; shown[2][k] = CUSTOM; }
+            }
+            return { ok: true, json: async () => ({ ok: true, list: { list: body.list, from: 'api.learnkasts.example', url: body.url, matches: body.matches, rows: shown } }) };
+        });
+        const panel = renderConnectedList({ list: box, config });
+        panel.querySelector('[data-act="connected-open"]').click();
+        panel.querySelector('[data-connected="url"]').value = 'https://api.learnkasts.example/pricing/trainer';
+        await panel.querySelector('[data-act="connected-look"]').leRun();
+
+        const parts = partsOf(box.firstElementChild);
+        const nameKey = parts.find((p) => p.role === 'name').key;
+        expect(panel.querySelector(`[data-connected="part:${nameKey}"]`).value).toBe('name');
+        const preview = panel.querySelector('.le-connected-preview').textContent;
+        expect(preview).toContain('Pay as you go');
+        expect(preview).toContain('Enterprise, Custom');
+        expect(preview).not.toContain('Enterprise, Free');
+
+        await panel.querySelector('[data-act="connected-save"]').leRun();
+        expect(saved[0].matches[nameKey].field).toBe('name');
+        const fills = panel.querySelector('[data-connected="fills"]').textContent;
+        expect(fills).toContain('What fills what');
+        expect(fills).toContain('\u201CFree\u201D: name');
+        expect(fills).toContain('your own words');
+        const read = panel.querySelector('[data-connected="preview"]').textContent;
+        expect(read).toContain('Pay as you go, Free');
+        expect(read).toContain('Enterprise, Custom');
+        // Change what fills what: the link is checked again at once, each part as saved, for the owner to change and Save
+        panel.querySelector('[data-act="connected-change"]').click();
+        await vi.waitFor(() => expect(panel.querySelector(`[data-connected="part:${nameKey}"]`)).not.toBeNull());
+        const pick = panel.querySelector(`[data-connected="part:${nameKey}"]`);
+        expect(pick.value).toBe('name');
+        expect([...pick.options].map((o) => o.value)).toEqual(['', 'id', 'name', 'price', 'interval']);
+        pick.value = 'id';
+        await panel.querySelector('[data-act="connected-save"]').leRun();
+        expect(saved[1].matches[nameKey].field).toBe('id');
     });
 });
