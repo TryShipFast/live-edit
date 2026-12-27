@@ -25,8 +25,9 @@ export function sameAsTheDesign(part, fields, row, smallest = false, preferred =
     const words = plain(part.words);
     if (!words) return null;
     const found = fields.filter((field) => {
-        // a plan's id ("free") is never its name ("Pay as you go"), whatever the design's first card says ("Free")
-        if (part.as !== 'price' && part.as !== 'number' && /(^|\.)(id|slug|uuid|key|code)$/i.test(field)) return false;
+        // a plan's id ("free") is never its name ("Pay as you go") nor its price, whatever the design's first card says
+        // ("Free"; LearnKasts' real page, 27 Dec 2026)
+        if (part.as !== 'number' && /(^|\.)(id|slug|uuid|key|code)$/i.test(field)) return false;
         const value = valueAt(row, field);
         if (value === undefined || value === null || typeof value === 'object') return false;
         if (part.as === 'price' && typeof value === 'string' && plain(value) === words) return true;
@@ -116,8 +117,11 @@ export function shownAs(value, as, { symbol = '', smallest = false, format = nul
     }
     if (as === 'period') {
         const words = plainWords(value);
+        // words already written for people ("per month", "a month, 5% per sale") kept as the link wrote them; a code
+        // ("monthly", "/mo") said as a card says it
+        if (/^(?:per|every|a|an)\s+\S/i.test(words)) return words;
 
-        return PERIODS[words.toLowerCase().replace(/^(?:(?:per|every|a|an)\s+|\/\s*)/, '')] ?? words;
+        return PERIODS[words.toLowerCase().replace(/^\/\s*/, '')] ?? words;
     }
     if (as === 'link') return '';
     if (as === 'number') {
@@ -263,8 +267,10 @@ export function showTheLinksRows(list, connection) {
     const first = items[0];
     const slots = Object.entries(connection.matches).flatMap(([key, match]) => {
         const at = `[data-edit="setting:${CSS.escape(key)}"], [data-edit="setting:${CSS.escape(key)}.text"], [data-edit-img="setting:${CSS.escape(key)}"]`;
-        const node = first.querySelector(at);
-        if (node) return [{ path: pathTo(first, node), tag: node.tagName, key, as: match.as }];
+        // every copy on the card: a button drawn twice, one shown when the plan is the one recommended and the other
+        // when it is not (LearnKasts' plan cards, 27 Dec 2026)
+        const nodes = [...first.querySelectorAll(at)];
+        if (nodes.length) return nodes.map((node) => ({ path: pathTo(first, node), tag: node.tagName, key, as: match.as }));
         // a part only some cards have (the Annual price under a switch): filled where a card has it, never required
         const holder = items.find((item) => item.querySelector(at));
 

@@ -300,4 +300,19 @@ describe('a Monthly/Annual switch: parts only the paid cards have (learnkasts, 2
         expect(box.children[2].querySelector('[data-when="billing:annual"]').textContent).toBe('₦31,500');
         box.remove();
     });
+    it('keeps a period the link wrote for people, and never fills a price from a plan\'s id (LearnKasts, 27 Dec 2026)', () => {
+        expect(shownAs('per month', 'period')).toBe('per month');
+        expect(shownAs('monthly', 'period')).toBe('a month');
+        expect(shownAs('/mo', 'period')).toBe('a month');
+        const fields = ['id', 'price_label'];
+        expect(sameAsTheDesign({ as: 'price', words: 'Free' }, fields, { id: 'free', price_label: '₦0' })).toBe(null);
+        expect(sameAsTheDesign({ as: 'price', words: '₦15,000' }, fields, { id: 'creator', price_label: '₦15,000' })).toBe('price_label');
+    });
+    it('fills every copy of a part on a card: a button drawn twice, one shown by the recommended plan (LearnKasts, 27 Dec 2026)', () => {
+        document.body.innerHTML = '<div data-edit-list="setting:tpl:l"><div data-edit-item="p"><h3 data-edit="setting:tpl:n.text">Free</h3>'
+            + '<div data-rec-is="free" style="display:none"><a data-edit="setting:tpl:b.text">Start free</a></div><div data-rec-not="free"><a data-edit="setting:tpl:b.text">Start free</a></div></div></div>';
+        const list = document.querySelector('[data-edit-list]');
+        showTheLinksRows(list, { matches: { 'tpl:n': { field: 'title', as: 'words' }, 'tpl:b': { field: 'cta', as: 'words' } }, rows: [{ 'tpl:n': 'Pay as you go', 'tpl:b': 'Start with no monthly fee' }] });
+        expect([...list.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Start with no monthly fee', 'Start with no monthly fee']);
+    });
 });
