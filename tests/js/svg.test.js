@@ -84,6 +84,17 @@ describe('an inline drawing, applied by the server and by the browser', () => {
 });
 
 describe('rebuilding a drawing from what is allowed', () => {
+    it('draws a drawing copied out of an HTML page, which has no xmlns', () => {
+        // HTML writes no xmlns, and read as XML without one the drawing was an element in no namespace: it drew
+        // nothing and had no dataset, so every hover over it threw (the editor walk on FixPoint, 27 Dec 2026)
+        const svg = cleanSvg('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0"/></svg>');
+
+        expect(svg.namespaceURI).toBe('http://www.w3.org/2000/svg');
+        expect(svg.getAttribute('viewBox')).toBe('0 0 24 24');
+        expect(svg.dataset).toBeDefined();
+        expect(svg.querySelector('path').namespaceURI).toBe('http://www.w3.org/2000/svg');
+    });
+
     it('keeps the coordinate system', () => {
         // Parsed as HTML, viewBox becomes viewbox and the drawing loses the
         // box it is drawn in — a 24px glyph renders at its natural size.

@@ -1,3 +1,4 @@
+import { withSvgNamespace } from './svg.js';
 import { createChrome } from './chrome.js';
 import { placeOfCard } from './card-place.js';
 import { renderConnectedList, connectionOf, fromTheLink, fromTheLinkWords, showEveryLinksRows } from './connected-list.js';
@@ -11317,7 +11318,9 @@ const bootLiveEdit = () => {
                 // Show the change on the page straight away, keeping its size,
                 // editor identity, and accessibility information.
                 const live = document.querySelector(`[data-edit-svg="${element.dataset.editSvg}"]`) ?? element;
-                const next = new DOMParser().parseFromString(markup, 'image/svg+xml').documentElement;
+                // A drawing copied from the page has no xmlns (HTML writes none): read as XML without it, it became a
+                // plain element in no namespace, which draws nothing and has no dataset (svg.js, withSvgNamespace).
+                const next = new DOMParser().parseFromString(withSvgNamespace(markup), 'image/svg+xml').documentElement;
                 ['class', 'width', 'height', 'style', 'role', 'aria-label', 'aria-hidden', 'focusable', 'data-edit-svg', 'data-edit-label']
                     .forEach((name) => {
                         if (live.hasAttribute(name)) next.setAttribute(name, live.getAttribute(name));
