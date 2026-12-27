@@ -13915,6 +13915,26 @@ const bootLiveEdit = () => {
 
                     return { ok: true, reload: true };
                 }
+                if (action.type === 'shop_codes') {
+                    /*
+                     * A discount code made, changed, ended or turned on again by chat or voice (STORE-THEMES.md 6c, the
+                     * AI tools): the host plans the whole list as the Shop tab's Offers saves it (one setting, its key
+                     * from the host), so the tab shows the same codes; it works on the website once published.
+                     */
+                    const key = String(action.key ?? '');
+                    if (!key || typeof action.value !== 'string') return { ok: false, error: 'The codes could not be saved. Try again.' };
+                    try {
+                        await saveSetting(key, action.value, 'Discount codes');
+                    } catch (error) {
+                        return { ok: false, error: error.message || 'The codes could not be saved.' };
+                    }
+                    const offers = window.liveEditShop?.offers;
+                    if (offers?.key === key) {
+                        try { offers.list = JSON.parse(action.value); } catch { /* drawn again on the next load */ }
+                    }
+
+                    return { ok: true, reload: true };
+                }
                 if (action.type === 'shop_term') {
                     /*
                      * A shop's term (a delivery price, free delivery over, the code on offer, WhatsApp for orders) saved
