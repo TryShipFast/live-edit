@@ -419,6 +419,19 @@ to be safe going in.
 Uploads are counted on their own throttle, far tighter than a text save, because
 one costs bandwidth, storage and CPU rather than a row.
 
+**Remove background** (`POST /clean-photo`, a write key): a product photo put on
+plain white by the image model, five credits (`clean_photo`), queued and read
+back as a made picture is (`GET /imagine/{id}`). It takes multipart `file` (the
+photo the browser shows) or `photo`, an address that must be one of this
+site's own stored photos: nothing is fetched from an address somebody typed.
+`request_id` makes a retry safe. A photo sent as a file is kept only while it is
+worked on; the result is stored as the site's own picture and counted in its
+storage. Nothing usable back, or a refusal, gives the credits back.
+
+```
+LIVE_EDIT_AI_IMAGE_EDIT_ENDPOINT=https://api.openai.com/v1/images/edits
+```
+
 ## Provisioning
 
 Creating sites and minting their keys, for whatever runs a signup. Behind a

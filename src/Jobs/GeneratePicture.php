@@ -7,6 +7,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use ShipFast\LiveEdit\Application\Api\CleanAPhoto;
 use ShipFast\LiveEdit\Application\Api\ImagineAPicture;
 use ShipFast\LiveEdit\Domain\Credits\Credits;
 use ShipFast\LiveEdit\Domain\Site\Site;
@@ -48,8 +49,13 @@ class GeneratePicture implements ShouldQueue
             return;
         }
 
+        // a photo whose background is being removed (CleanAPhoto) starts from its stored photo, not from words
+        $maker = $generation->source ? app(CleanAPhoto::class) : $imagine;
+
         try {
-            $images = $imagine->generate($site, $generation->prompt, 2);
+            $images = $maker instanceof CleanAPhoto
+                ? $maker->clean($site, $generation)
+                : $imagine->generate($site, $generation->prompt, 2);
         } catch (\Throwable) {
             $imagine->giveUp($this->generationId, 'provider_error');
 
@@ -57,10 +63,12 @@ class GeneratePicture implements ShouldQueue
         }
 
         if ($images === []) {
-            $imagine->giveUp($this->generationId, $imagine->whyNothing());
+            $imagine->giveUp($this->generationId, $maker->whyNothing());
 
             return;
         }
+
+        CleanAPhoto::letGo($generation);
 
         // Only a generation still being made: one given up meanwhile has had its credits back, and must
         // not now read as delivered.

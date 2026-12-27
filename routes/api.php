@@ -170,6 +170,8 @@ Route::prefix(config('live-edit.api.prefix', 'api/live-edit/v1').'/{site}')
             Route::post('/imagine', [ContentController::class, 'imagine'])->name('live-edit.api.imagine');
             Route::get('/imagine/{generation}', [ContentController::class, 'imagineStatus'])
                 ->whereUuid('generation')->name('live-edit.api.imagine.status');
+            // A product photo put on plain white (Remove background), read back as a generation is.
+            Route::post('/clean-photo', [ContentController::class, 'cleanPhoto'])->name('live-edit.api.clean-photo');
         });
 
         /*
