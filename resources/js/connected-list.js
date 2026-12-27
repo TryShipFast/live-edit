@@ -25,6 +25,8 @@ export function sameAsTheDesign(part, fields, row, smallest = false, preferred =
     const words = plain(part.words);
     if (!words) return null;
     const found = fields.filter((field) => {
+        // a plan's id ("free") is never its name ("Pay as you go"), whatever the design's first card says ("Free")
+        if (part.as !== 'price' && part.as !== 'number' && /(^|\.)(id|slug|uuid|key|code)$/i.test(field)) return false;
         const value = valueAt(row, field);
         if (value === undefined || value === null || typeof value === 'object') return false;
         if (part.as === 'price' || part.as === 'number') {
@@ -40,6 +42,15 @@ export function sameAsTheDesign(part, fields, row, smallest = false, preferred =
     if (preferred && found.includes(preferred)) return preferred;
 
     return found.length === 1 ? found[0] : (found.length > 1 && part.as !== 'price' ? found[0] : null);
+}
+
+/** What a plan sold by its own contract shows for its price, as the server draws it (TheRowsAListShows::CUSTOM). */
+export const CUSTOM = 'Custom';
+
+/** Whether a row is a plan sold by contract ("contact_sales": true): its price reads Custom, never "Free". */
+export function isCustom(row) {
+    return Object.entries(row ?? {}).some(([field, value]) => /^(contact_?sales|contact_?us|talk_?to_?sales|custom|custom_?pric(e|ing)|on_?request|by_?quote|quote_?only|is_?custom|is_?enterprise)$/i.test(field)
+        && (value === true || value === 1 || value === '1' || value === 'true'));
 }
 
 /** The symbol the other items of a list write their prices in (a "Free" first plan has none of its own). */
@@ -456,11 +467,31 @@ export function renderConnectedList({ list, label = 'This list', notify = () => 
         block.replaceChildren();
         block.append(el('div', 'le-section-heading', `${label} from a link`));
         block.append(el('p', 'le-hint', `From ${one.from}, checked every 5 minutes. Change them there, and your website shows the change.`));
+        // What fills what: each part of the first card, and the field of the link that fills it or "Your words",
+        // so a wrong match is seen here and changed with "Change the link or what fills what" (learnkasts, 27 Dec 2026)
+        const fills = el('div', 'le-connected-fills');
+        fills.dataset.connected = 'fills';
+        fills.append(el('div', 'le-section-heading', 'What fills what'));
+        for (const part of parts) {
+            const match = one.matches?.[part.key];
+            const named = part.as === 'link' ? 'Where its button goes' : part.as === 'picture' ? 'Its photo' : `\u201C${part.words.length > 40 ? `${part.words.slice(0, 40)}\u2026` : part.words}\u201D`;
+            const from = !match?.field ? 'your own words' : match.as === 'post' ? 'its own page on this website' : match.field;
+            fills.append(el('p', 'le-hint', `${named}: ${from}`));
+        }
+        block.append(fills);
         if (one.rows?.length) {
-            const nameKey = parts.find((p) => p.role === 'name')?.key;
-            const priceKey = parts.find((p) => p.role === 'price')?.key;
-            const said = one.rows.slice(0, 6).map((row) => [row[nameKey], row[priceKey]].filter(Boolean).join(' ')).filter(Boolean);
-            if (said.length) block.append(el('p', 'le-hint', `Now showing: ${said.join(' · ')}${one.rows.length > 6 ? ` and ${one.rows.length - 6} more` : ''}.`));
+            // They read: the first ones as the published page draws them (the server's own words, Custom included)
+            const preview = el('div', 'le-connected-preview');
+            preview.dataset.connected = 'preview';
+            preview.append(el('div', 'le-section-heading', 'They read'));
+            for (const row of one.rows.slice(0, 6)) {
+                const line = parts
+                    .filter((p) => p.as !== 'link' && p.as !== 'picture' && typeof row[p.key] === 'string' && row[p.key] !== '')
+                    .map((p) => row[p.key]).join(', ');
+                if (line) preview.append(el('p', 'le-hint', line));
+            }
+            if (one.rows.length > 6) preview.append(el('p', 'le-hint', `and ${one.rows.length - 6} more`));
+            block.append(preview);
         }
         if (one.problem) block.append(el('p', 'le-hint le-problem', `${one.problem} Your website keeps showing the last ones it had.`));
         const row = el('div', 'le-row');
@@ -475,7 +506,8 @@ export function renderConnectedList({ list, label = 'This list', notify = () => 
                 notify(answer.list?.problem ? answer.list.problem : 'Checked ✓');
             } catch (error) { notify(error.message); check.disabled = false; }
         });
-        const change = el('button', 'le-chip-btn', 'Change the link or what fills what');
+        const change = el('button', 'le-chip-btn', 'Change what fills what');
+        change.dataset.act = 'connected-change';
         change.type = 'button';
         change.addEventListener('click', () => showSteps(one));
         const stop = el('button', 'le-btn-danger', 'Stop using the link');
@@ -674,8 +706,8 @@ export function renderConnectedList({ list, label = 'This list', notify = () => 
                 const isFree = (row) => price?.[0].free && price[1].value && shownAs(valueAt(row, price[1].value), 'price', { smallest: smallest.checked, free: price[0].free }) === price[0].free;
                 const lines = (answer.rows ?? []).slice(0, 3).map((row) => picks
                     .filter(([part, pick]) => pick.value && part.as !== 'link' && part.as !== 'picture' && part.role !== 'features' && part.role !== 'button')
-                    .filter(([part]) => !(part.as === 'period' && isFree(row)))
-                    .map(([part, pick]) => shownAs(valueAt(row, pick.value), part.as, { symbol: part.symbol, smallest: smallest.checked, format: part.format, free: part.free }))
+                    .filter(([part]) => !(part.as === 'period' && (isFree(row) || isCustom(row))))
+                    .map(([part, pick]) => (part.as === 'price' && isCustom(row) ? CUSTOM : shownAs(valueAt(row, pick.value), part.as, { symbol: part.symbol, smallest: smallest.checked, format: part.format, free: part.free })))
                     .map((words) => (words.length > 70 ? `${words.slice(0, 70).replace(/\s+\S*$/, '')}\u2026` : words))
                     .filter(Boolean)
                     .join(', '));
@@ -739,6 +771,10 @@ export function renderConnectedList({ list, label = 'This list', notify = () => 
                 }
             });
         };
+
+        // Opened from a list already connected: its link is checked at once (its key is kept on our side), so what
+        // fills each part is there to change, chosen as before, and Save keeps it (learnkasts, 27 Dec 2026)
+        if (one?.url) look.leRun(one.at ?? null);
     };
 
     const kept = connectionOf(key, config);
