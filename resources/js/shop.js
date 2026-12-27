@@ -35,7 +35,7 @@
  *   delivery: { listKey, ids, max, copyOf, source: { nameKeys, priceKeys }, choices: [{ id, standard, name, nameKeys, price, priceKeys }] },
  *             // delivery choices the owner adds and removes, where the checkout's choices are a list
  *   payOnDelivery: { key, ways: [..] },   // the delivery choices (by `way`) customers can pay for when it arrives
- *   offers:   { key, list: [{ code, kind, value, ends, limit, on }], used: { CODE: n }, kinds: [{ value, label }] },
+ *   offers:   { key, list: [{ code, kind, value, ends, limit, on, first? }], used: { CODE: n }, kinds: [{ value, label }] },
  *   giftCards: { href, listKey, ids, max, copyOf, source: { priceKeys }, amounts: [{ id, price, priceKeys }] },
  *             // the gift card amounts, a list the owner adds to and takes from, as the delivery choices are
  *   fields:   [{ keys: [..], label, kind: 'rate' | 'text' | 'whatsapp', value, name?, nameKeys? }],
@@ -1731,6 +1731,8 @@ export const renderShopPanel = ({
             ends: item.ends || null,
             limit: item.limit === null || item.limit === undefined || item.limit === '' ? null : Number(item.limit),
             on: item.on !== false,
+            // a welcome code: only a shopper with no order at the shop yet (by email or phone) can use it
+            ...(item.first ? { first: true } : {}),
         });
         const listNow = () => rows.map((row) => row.read());
         let made = 0;
@@ -1787,6 +1789,13 @@ export const renderShopPanel = ({
             onBox.type = 'checkbox';
             onBox.checked = item.on !== false;
             on.append(onBox, doc.createTextNode(' Customers can use it now'));
+            // Shopify's "Customer eligibility", in one tick: a welcome code for a first order
+            const first = el('label', 'le-check le-shop-code-first');
+            const firstBox = el('input');
+            firstBox.type = 'checkbox';
+            firstBox.checked = item.first === true;
+            first.append(firstBox, doc.createTextNode(' First order only'));
+            const firstHint = el('p', 'le-hint', 'For new customers: someone who has ordered before, with the same email or phone, cannot use it.');
             box.append(
                 field('Code', code),
                 field('Gives', kind),
@@ -1794,6 +1803,7 @@ export const renderShopPanel = ({
                 field('Last day (optional)', ends, 'Leave empty to keep it running.'),
                 field('How many orders can use it (optional)', limit, 'Leave empty for no limit.'),
             );
+            box.append(first, firstHint);
             if (saved) box.append(el('p', 'le-hint le-shop-code-used', times === 1 ? 'Used by 1 order.' : `Used by ${times} orders.`));
             box.append(on);
             const remove = button('le-btn-danger le-shop-remove le-shop-remove-code', 'Remove this code', `Remove ${item.code || 'this code'}`);
@@ -1807,6 +1817,7 @@ export const renderShopPanel = ({
                     ends: ends.value || null,
                     limit: limit.value.trim() === '' ? null : Number(limit.value.trim()),
                     on: onBox.checked,
+                    first: firstBox.checked,
                     typedLimit: limit.value.trim(),
                     typedValue: amount.value.trim(),
                 }),

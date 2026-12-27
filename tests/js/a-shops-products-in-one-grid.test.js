@@ -277,11 +277,14 @@ describe('the Shop tab: products, collections, pay on delivery and discount code
         added.querySelector('.le-shop-code-kind').value = 'amount';
         added.querySelector('.le-shop-code-value').value = '₦2,000';
         added.querySelector('.le-shop-code-ends').value = '2026-12-31';
+        // a welcome code: the first order only
+        expect(added.querySelector('.le-shop-code-first').textContent.trim()).toBe('First order only');
+        added.querySelector('.le-shop-code-first input').click();
         container.querySelector('.le-row button.le-btn').click();
         await new Promise((r) => setTimeout(r, 0));
         expect(saved).toEqual([['shop.offers', JSON.stringify([
             { code: 'WELCOME10', kind: 'percent', value: 10, ends: null, limit: 100, on: true },
-            { code: 'LAGOS2K', kind: 'amount', value: 2000, ends: '2026-12-31', limit: null, on: true },
+            { code: 'LAGOS2K', kind: 'amount', value: 2000, ends: '2026-12-31', limit: null, on: true, first: true },
         ])]]);
         container.remove();
     });
