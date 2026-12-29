@@ -35,3 +35,12 @@ describe('a widget in a column', () => {
         expect(editor).toContain('template[data-kit-block-prototype="${CSS.escape(action.block)}"]');
     });
 });
+
+describe('a container\'s bank of widget prototypes', () => {
+    it('is looked in after the column\'s own, in the browser and on the server', () => {
+        expect(source('resources/js/content.js')).toContain("container.closest?.('.kit-layout')?.querySelector(':scope > [data-kit-block-bank]')");
+        const scanner = source('src/Mapper/MarkupScanner.php');
+        expect(scanner).toContain("hasAttribute('data-kit-block-bank')");
+        expect(scanner).toContain("$prototypes['block-'.$kind] ??= $item;");
+    });
+});

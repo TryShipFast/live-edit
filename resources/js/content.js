@@ -865,7 +865,9 @@ const blockPrototypeFor = (container, id) => {
     const match = id.match(/^n[0-9a-z]+_(block-[A-Za-z0-9-]+)$/);
     if (!match) return null;
     const kind = match[1].slice('block-'.length);
-    const prototype = [...container.querySelectorAll(':scope > template[data-kit-block-prototype]')]
+    // the column's own first, then its container's bank (one set of widgets for all its columns)
+    const bank = container.closest?.('.kit-layout')?.querySelector(':scope > [data-kit-block-bank]');
+    const prototype = [...container.querySelectorAll(':scope > template[data-kit-block-prototype]'), ...(bank?.querySelectorAll(':scope > template[data-kit-block-prototype]') ?? [])]
         .find((entry) => entry.getAttribute('data-kit-block-prototype') === kind);
     const item = prototype?.content?.firstElementChild;
     if (!item) return null;
