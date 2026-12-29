@@ -7060,7 +7060,38 @@ const bootLiveEdit = () => {
         let draggedContainerBlock = null;
         let draggedPaletteBlock = null;
         const blockIdsIn = (list) => [...list.children].filter((child) => child.dataset.editItem).map((child) => child.dataset.editItem);
-        const blockIcon = (kind) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${BUILDER_BLOCKS[kind].icon}</svg>`;
+        // The groups an owner reads the blocks under (PAGE-BUILDER-REORGANISATION.md 3a, owner, 29 Dec 2026: "they should
+        // added to the drawer", "to be added into a container via drag and drop"). The host can offer more blocks
+        // (window.liveEditPages.blocks: kind, label, group), each drawn from its prototype in the column like these.
+        const BLOCK_GROUPS = ['Basics', 'Media', 'Interactive', 'Selling', 'Connect'];
+        const BLOCK_GROUP_OF = {
+            heading: 'Basics', text: 'Basics', button: 'Basics', card: 'Basics', quote: 'Basics', divider: 'Basics', spacer: 'Basics', list: 'Basics', callout: 'Basics',
+            image: 'Media', 'image-caption': 'Media', gallery: 'Media', video: 'Media', map: 'Media',
+            accordion: 'Interactive', 'icon-text': 'Interactive', stats: 'Interactive',
+            form: 'Connect', 'social-links': 'Connect',
+        };
+        const HOST_BLOCK_ICONS = {
+            slider: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="m8 11-2 0m12 0h-2M10 20h.01M12 20h.01M14 20h.01"/>',
+            tabs: '<path d="M3 8h6V5h6v3h6v11H3z"/><path d="M9 8h12"/>',
+            countdown: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',
+            'icon-list': '<path d="m4 6 1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17M11 6h9M11 12h9M11 18h9"/>',
+            'icon-boxes': '<rect x="3" y="4" width="8" height="8" rx="2"/><rect x="13" y="4" width="8" height="8" rx="2"/><path d="M3 16h8M13 16h8M3 20h6M13 20h6"/>',
+            'price-list': '<path d="M4 6h10M4 12h10M4 18h10"/><path d="M15 6h1M15 12h1M15 18h1" stroke-dasharray="1 2"/><path d="M18 6h2M18 12h2M18 18h2"/>',
+            'pricing-plans': '<rect x="2" y="6" width="6" height="13" rx="1"/><rect x="9" y="3" width="6" height="16" rx="1"/><rect x="16" y="6" width="6" height="13" rx="1"/>',
+            paynow: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>',
+            testimonials: '<path d="M4 5h16v10H9l-5 4z"/><path d="m9 9 1 1 2-2"/>',
+            frame: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 13h3M8 16h6"/>',
+        };
+        const builderBlocks = () => {
+            const host = (window.liveEditPages?.blocks ?? []).filter((block) => typeof block?.kind === 'string' && /^[a-z0-9-]{1,40}$/.test(block.kind) && !BUILDER_BLOCKS[block.kind]);
+            const all = [
+                ...Object.entries(BUILDER_BLOCKS).map(([kind, block]) => ({ kind, label: block.label, icon: block.icon, group: BLOCK_GROUP_OF[kind] ?? 'Basics' })),
+                ...host.map((block) => ({ kind: block.kind, label: String(block.label || block.kind), icon: HOST_BLOCK_ICONS[block.kind] ?? '<rect x="4" y="4" width="16" height="16" rx="2"/>', group: BLOCK_GROUPS.includes(block.group) ? block.group : 'Interactive' })),
+            ];
+            return BLOCK_GROUPS.map((group) => ({ group, blocks: all.filter((block) => block.group === group) })).filter((entry) => entry.blocks.length);
+        };
+        const blockLabel = (kind) => BUILDER_BLOCKS[kind]?.label ?? (window.liveEditPages?.blocks ?? []).find((block) => block?.kind === kind)?.label ?? kind;
+        const blockIcon = (kind) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${BUILDER_BLOCKS[kind]?.icon ?? HOST_BLOCK_ICONS[kind] ?? '<rect x="4" y="4" width="16" height="16" rx="2"/>'}</svg>`;
 
         const addContainerBlock = async (list, sourceId, label, beforeId = null) => {
             if (!list?.isConnected || !list.closest('.kit-layout')) return;
@@ -7191,9 +7222,15 @@ const bootLiveEdit = () => {
             blocksTitle.className = 'le-section-heading le-builder-blocks-title';
             blocksTitle.textContent = 'Add a block';
             drawerFields.append(blocksTitle);
+            for (const { group, blocks } of builderBlocks()) {
+            const groupTitle = document.createElement('div');
+            groupTitle.className = 'le-builder-group';
+            groupTitle.textContent = group;
             const choices = document.createElement('div');
             choices.className = 'le-builder-blocks';
-            for (const [kind, block] of Object.entries(BUILDER_BLOCKS)) {
+            choices.dataset.group = group;
+            for (const block of blocks) {
+                const { kind } = block;
                 const option = document.createElement('button');
                 option.type = 'button';
                 option.className = 'le-builder-block';
@@ -7240,7 +7277,8 @@ const bootLiveEdit = () => {
                 });
                 choices.append(option);
             }
-            drawerFields.append(choices);
+            if (choices.children.length) drawerFields.append(groupTitle, choices);
+            }
             refreshContainerBlockControls();
         };
 
@@ -7939,12 +7977,28 @@ const bootLiveEdit = () => {
             // The card's category when its words do not show it (choice.js): chosen from the filter's own options.
             // or a part's own settings when the card is one (a group of extras: how customers choose from it), said as the part says
             const partHint = item?.getAttribute('data-kit-part-hint') || undefined;
-            const choicePicker = !sections && item ? renderChoice({ item, list, save: saveSetting, notify, hint: partHint }) : null;
+            let choicePicker = !sections && item ? renderChoice({ item, list, save: saveSetting, notify, hint: partHint }) : null;
             if (choicePicker && item.hasAttribute('data-kit-part-title')) {
                 const heading = document.createElement('div');
                 heading.className = 'le-section-heading';
                 heading.textContent = item.getAttribute('data-kit-part-title');
                 block.append(heading);
+            }
+            /*
+             * A widget dragged into a container's column as a block (a countdown, tabs, a slider; owner, 29 Dec 2026: "to be
+             * added into a container via drag and drop"): pressing it opens the block's panel, so the widget's own settings
+             * (how the slider moves, what the clock does at zero) sit here, under its name, as they do on its own section.
+             */
+            const widget = !choicePicker && !sections && item?.parentElement?.hasAttribute('data-kit-container-blocks')
+                ? [...item.querySelectorAll('[data-edit-choices][data-edit-choice]')].find((part) => part.closest('[data-edit-item]') === item) ?? null : null;
+            if (widget) {
+                choicePicker = renderChoice({ item: widget, list: widget, save: saveSetting, notify, hint: widget.getAttribute('data-kit-part-hint') || 'Visitors see the result on your website.' });
+                if (choicePicker) {
+                    const heading = document.createElement('div');
+                    heading.className = 'le-section-heading';
+                    heading.textContent = widget.getAttribute('data-kit-part-title') || item.getAttribute('data-label') || 'Settings';
+                    block.append(heading);
+                }
             }
             if (choicePicker) block.append(choicePicker);
             /*
@@ -14025,10 +14079,11 @@ const bootLiveEdit = () => {
                     const destination = lists.find((list) => list.dataset.editList === action.column);
                     if (!layout || !destination || !layout.contains(destination)) return { ok: false, error: 'That column is not in this container any more.' };
                     if (action.type === 'container_block_add') {
-                        const supported = ['heading', 'text', 'image', 'button', 'card', 'quote', 'divider', 'spacer', 'list', 'callout', 'image-caption', 'gallery', 'accordion', 'icon-text', 'social-links', 'stats'];
-                        if (!supported.includes(action.block)) return { ok: false, error: 'That block cannot be added here.' };
+                        // what the drawer offers here: its own blocks, and the widgets the website sends (a countdown, tabs, a slider)
+                        const supported = builderBlocks().flatMap((group) => group.blocks.map((block) => block.kind));
+                        if (!supported.includes(action.block) || !layout.querySelector(`template[data-kit-block-prototype="${CSS.escape(action.block)}"]`)) return { ok: false, error: 'That block cannot be added here.' };
                         const before = action.after && [...destination.children].some((item) => item.dataset.editItem === action.after) ? action.after : null;
-                        const id = await addContainerBlock(destination, `block-${action.block}`, action.label || BUILDER_BLOCKS[action.block].label, before);
+                        const id = await addContainerBlock(destination, `block-${action.block}`, action.label || blockLabel(action.block), before);
                         return id ? { ok: true, reload: true } : { ok: false, error: 'That block could not be added. Try again.' };
                     }
                     const source = lists.find((list) => list.dataset.editList === action.from_column);

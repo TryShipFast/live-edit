@@ -471,6 +471,29 @@ class MarkupScanner
                     $prototypes['block-'.$kind] = $item;
                 }
             }
+            // A container keeps one set of widget prototypes for all its columns (data-kit-block-bank): a column's own
+            // come first.
+            for ($layout = $container->parentNode; $layout instanceof DOMElement; $layout = $layout->parentNode) {
+                if (preg_match('/(^|\s)kit-layout(\s|$)/', $layout->getAttribute('class')) !== 1) {
+                    continue;
+                }
+                foreach ($layout->childNodes as $bank) {
+                    if (! $bank instanceof DOMElement || ! $bank->hasAttribute('data-kit-block-bank')) {
+                        continue;
+                    }
+                    foreach ($bank->childNodes as $prototype) {
+                        if (! $prototype instanceof DOMElement || strtolower($prototype->tagName) !== 'template') {
+                            continue;
+                        }
+                        $kind = trim($prototype->getAttribute('data-kit-block-prototype'));
+                        $item = $prototype->firstElementChild;
+                        if ($kind !== '' && $item instanceof DOMElement) {
+                            $prototypes['block-'.$kind] ??= $item;
+                        }
+                    }
+                }
+                break;
+            }
 
             $ticked = $container->hasAttribute('data-kit-ticked');
             foreach ($order as $position => $id) {
