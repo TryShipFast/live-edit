@@ -1465,6 +1465,7 @@ a.le-chip-btn { display: inline-flex; align-items: center; justify-content: cent
 .le-builder-block-icon { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 9px; background: var(--le-soft); color: var(--le-ink); }
 .le-builder-block-icon svg { display: block; width: 22px; height: 22px; }
 .le-builder-blocks-title { margin-top: 16px; }
+.le-builder-group { margin: 14px 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--le-muted, #6b6d73); }
 .le-builder-layout:focus-visible, .le-builder-block:focus-visible { outline: 2px solid var(--le-blue); outline-offset: 2px; }
 .le-color { width: 56px; height: 38px; cursor: pointer; border: 1px solid var(--le-field); border-radius: 10px; background: #fff; padding: 3px; }
 .le-range { display: block; width: 100%; accent-color: var(--le-accent, #2563eb); cursor: pointer; }
