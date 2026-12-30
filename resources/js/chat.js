@@ -132,6 +132,7 @@ export function startersFor(page) {
  *                                           { reload: true } draws the page again
  * @param {Function} deps.openPhoto          opens the photo panel for the picture with this key
  * @param {Function} deps.openPublish        opens the editor's own Publish window
+ * @param {Function} deps.publishNow         publishes what is waiting, as Publish now does, and reloads the page
  * @param {Function} deps.act                carries out one planned change the way a press does (live-edit.js)
  * @param {Function} deps.snapshot           what is waiting to publish now, for Undo
  * @param {Function} deps.undoPlan           what Undo takes back, from a snapshot before and after
@@ -175,7 +176,7 @@ export const productChangeSaid = (change) => {
     return said.join(', ') || 'changed';
 };
 
-export function createChat({ shadow, request, showSaved, openPhoto, openPublish, shown = () => {}, act = async () => ({ ok: false }), snapshot = async () => null, undoPlan = () => ({ revert: [], restore: [] }), undo: takeBack = async () => {}, busy: heldNow = () => [], selected = () => null, site = '' }) {
+export function createChat({ shadow, request, showSaved, openPhoto, openPublish, publishNow = async () => { throw new Error('Publishing is not set up here.'); }, shown = () => {}, act = async () => ({ ok: false }), snapshot = async () => null, undoPlan = () => ({ revert: [], restore: [] }), undo: takeBack = async () => {}, busy: heldNow = () => [], selected = () => null, site = '' }) {
     // one conversation for the whole website, carried from page to page (owner, 13 Nov 2026: "seems ask AI feels new on
     // each page"): "take me to the Book page" and then what to change there is one conversation
     const memoryKey = `le-chat:${site}`;
@@ -189,12 +190,18 @@ export function createChat({ shadow, request, showSaved, openPhoto, openPublish,
     let credits = typeof window.liveEditChat?.balance?.balance === 'number' ? { ...window.liveEditChat.balance } : null;
     /** The message that ran out of credits, sent again once credits are added (here, or back from a card page). */
     let waitingToSend = typeof remembered?.waiting === 'string' ? remembered.waiting : null;
+    /*
+     * A request about another page ("change the heading on my About page"), carried there: the chat goes to that page
+     * and sends it again once it is open (owner, 30 Dec 2026: "let's fix up", of "change a page you don't have open").
+     * Kept with the conversation, for the page it was going to, and sent once.
+     */
+    let carrying = remembered?.carry && typeof remembered.carry.text === 'string' && typeof remembered.carry.to === 'string' ? remembered.carry : null;
     let busy = false;
     let about = null;
 
     const remember = () => {
         try {
-            sessionStorage.setItem(memoryKey, JSON.stringify({ log: log.slice(-40), open: !panel.hidden, waiting: waitingToSend }));
+            sessionStorage.setItem(memoryKey, JSON.stringify({ log: log.slice(-40), open: !panel.hidden, waiting: waitingToSend, ...(carrying ? { carry: carrying } : {}) }));
         } catch { /* private mode: the chat still works */ }
     };
 
@@ -595,7 +602,7 @@ export function createChat({ shadow, request, showSaved, openPhoto, openPublish,
     /* ── sending ──────────────────────────────────────────────── */
 
     // `again`: the message that ran out of credits, sent once they are in; it is already in the conversation
-    async function ask(again = null) {
+    async function ask(again = null, { carried = false } = {}) {
         let text = typeof again === 'string' ? again : input.value.trim();
         const sending = typeof again === 'string' ? null : attached;
         if (!text && sending) text = 'Put this photo on my page';
@@ -627,7 +634,7 @@ export function createChat({ shadow, request, showSaved, openPhoto, openPublish,
             const response = await request('/live-edit/assistant/chat', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ message: text, history, page: pageForTheChat(document), tapped: about, busy: await heldNow(), attachments: sending ? [{ id: sending.id, name: String(sending.file.name || 'photo').slice(0, 120) }] : [], voice_seconds: Math.min(voiceSeconds, 600) }),
+                body: JSON.stringify({ message: text, ...(carried ? { carried: true } : {}), history, page: pageForTheChat(document), tapped: about, busy: await heldNow(), attachments: sending ? [{ id: sending.id, name: String(sending.file.name || 'photo').slice(0, 120) }] : [], voice_seconds: Math.min(voiceSeconds, 600) }),
             });
             let data = await response.json();
             // the host answers on its queue (no web worker waits on the model): collect the answer when it is ready
@@ -651,14 +658,19 @@ export function createChat({ shadow, request, showSaved, openPhoto, openPublish,
                 let drawAgain = false;
                 // another page, gone to once the answer is shown
                 let goTo = null;
+                // the owner's request carried to that page; publishing once the answer is kept
+                let carry = false;
+                let goLive = false;
                 for (const action of planned) {
                     // a photo the owner attached goes with the change that asks for it
                     // the attached photo goes with the change that uses it: a picture on the page, or the logo
                     const doing = action.type === 'image' || action.type === 'download' || (action.type === 'business' && action.attachment) || (action.type === 'product_change' && action.attachment) ? { ...action, file: sending?.id === action.attachment ? sending.file : null, name: sending?.file?.name } : action;
                     const done = await act(doing).catch((error) => ({ ok: false, error: error.message }));
-                    if (done?.ok && !done.unchanged) entry.changes.push(done.final ? { ...action, final: true, fileName: done.file?.name, said: done.said } : action);
+                    // going to another page with the request, or publishing, is not a change of this page: no Keep and Undo for it
+                    if (done?.ok && !done.unchanged && !done.carry && !done.goLive) entry.changes.push(done.final ? { ...action, final: true, fileName: done.file?.name, said: done.said } : action);
                     if (done?.ok && done.reload) drawAgain = true;
-                    if (done?.ok && done.goTo) goTo = done.goTo;
+                    if (done?.ok && done.goLive) goLive = true;
+                    if (done?.ok && done.goTo) { goTo = done.goTo; carry = carry || Boolean(done.carry); }
                     else if (!done?.ok) entry.missed.push({ label: action.label, locked: done?.locked ?? null, error: done?.error ?? null });
                 }
                 if (entry.changes.length && before) entry.undo = undoPlan(before, await snapshot());
@@ -667,14 +679,16 @@ export function createChat({ shadow, request, showSaved, openPhoto, openPublish,
                 if (saidAsTheShop.length && entry.changes.every((change) => change.final)) entry.text = saidAsTheShop.join(' ');
                 entry.drawAgain = drawAgain;
                 entry.goTo = goTo;
+                entry.carry = carry && goTo && !sending ? text : null;
+                entry.goLive = goLive;
                 // a file refused (too big, a kind that cannot be sold, no room left): its reason, as the Shop tab says it
                 const refusedFile = planned.length && planned.every((action) => action.type === 'download') ? entry.missed.find((missed) => missed.error) : null;
-                const refusedPage = planned.length === 1 && planned[0].type === 'page' && planned[0].do === 'add'
+                const refusedPage = planned.length === 1 && ((planned[0].type === 'page' && planned[0].do === 'add') || planned[0].type === 'publish_now')
                     ? entry.missed.find((missed) => missed.error)
                     : null;
                 if (!entry.changes.length && refusedFile) entry.text = refusedFile.error;
                 else if (!entry.changes.length && refusedPage) entry.text = refusedPage.error;
-                else if (!entry.changes.length) entry.text = entry.missed.some((missed) => missed.locked)
+                else if (!entry.changes.length && !carry && !goLive) entry.text = entry.missed.some((missed) => missed.locked)
                     ? 'I could not change that: someone else is working on that part right now.'
                     : 'I could not make that change on this page.';
             }
@@ -694,9 +708,21 @@ export function createChat({ shadow, request, showSaved, openPhoto, openPublish,
         send.disabled = false;
         input.focus();
         // the conversation is kept (sessionStorage), so the page can be drawn again to show every copy
-        if (entry?.goTo) {
+        if (entry?.goLive) {
+            entry.goLive = false;
+            remember();
+            try {
+                await publishNow();
+            } catch (error) {
+                say({ role: 'assistant', text: error?.message ? `I could not publish: ${error.message}` : 'I could not publish just now. Please press Publish, or ask me again in a moment.' });
+            }
+        } else if (entry?.goTo) {
             const where = entry.goTo;
             entry.goTo = null;
+            if (entry.carry) {
+                carrying = { text: entry.carry, to: new URL(where, location.href).pathname };
+                entry.carry = null;
+            }
             remember();
             setTimeout(() => { window.location.href = where; }, 900);
         } else if (entry?.drawAgain) {
@@ -990,6 +1016,15 @@ export function createChat({ shadow, request, showSaved, openPhoto, openPublish,
     if (waitingToSend && /[?&]ai-credits=back\b/.test(location.search)) {
         try { history.replaceState(history.state, '', location.pathname + location.search.replace(/[?&]ai-credits=back\b/, '').replace(/^&/, '?') + location.hash); } catch { /* the address keeps it */ }
         setTimeout(sendTheWaiting, 0);
+    }
+
+    // a request carried from another page: sent again here, once, when this is the page it was going to
+    if (carrying) {
+        const here = carrying.to.replace(/\/+$/, '') === location.pathname.replace(/\/+$/, '');
+        const text = carrying.text;
+        carrying = null;
+        remember();
+        if (here) setTimeout(() => ask(text, { carried: true }), 300);
     }
 
     /*

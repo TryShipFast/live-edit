@@ -425,6 +425,9 @@ const bootLiveEdit = () => {
         // The product grid can run a product's option action on this page or on the product page after a visit.
         // Keep Ask AI's action handler in the editor scope so both paths use the same saved list action.
         let chatAct = null;
+        // Publishing asked for in Ask AI ("publish my changes"): the Publish button's own checks and request, set once
+        // the editor knows what is waiting (whenPublishingKnown, below)
+        let publishFromChat = null;
         // Set with Undo, below: changes one panel saved together, undone together.
         let savedTogether = () => {};
 
@@ -14675,7 +14678,8 @@ const bootLiveEdit = () => {
                         const page = (window.liveEditPages?.pages ?? []).find((p) => String(p.id ?? '') === String(action.page_id ?? ''));
                         if (!page || !window.liveEditPages?.editorBase) return { ok: false, error: 'That page is not on this website.' };
 
-                        return { ok: true, goTo: `${window.liveEditPages.editorBase}${page.id}` };
+                        // `carry`: the owner's request is about that page, so the chat sends it again there (chat.js)
+                        return { ok: true, goTo: `${window.liveEditPages.editorBase}${page.id}`, ...(action.carry ? { carry: true } : {}) };
                     }
                     const button = bar[action.what];
                     if (button && !button.hidden) {
@@ -14689,6 +14693,14 @@ const bootLiveEdit = () => {
                     if (action.what === 'history') ui.drawerSubtabs?.History?.click();
 
                     return { ok: true };
+                }
+                if (action.type === 'publish_now') {
+                    // checked here, published by the chat once its answer is kept (chat.js), as the page then reloads
+                    if (!publishFromChat) return { ok: false, error: 'The editor is still loading. Please ask me again in a moment.' };
+                    const refused = publishFromChat.refused();
+                    if (refused) return { ok: false, error: refused };
+
+                    return { ok: true, goLive: true };
                 }
                 if (action.type === 'start_afresh') {
                     // the Shop tab's Start afresh, its question and all: the samples go only on the owner's yes
@@ -15301,6 +15313,7 @@ const bootLiveEdit = () => {
                     picture.scrollIntoView({ block: 'center', behavior: 'smooth' });
                     openNode(picture);
                 },
+                publishNow: () => (publishFromChat ? publishFromChat.now() : Promise.reject(new Error('The editor is still loading. Please ask me again in a moment.'))),
                 openPublish: () => {
                     if (ui.publishButton?.disabled) {
                         ui.toast('Nothing is waiting to publish.');
@@ -15651,6 +15664,34 @@ const bootLiveEdit = () => {
                 sheet.foot.hidden = false;
                 sheet.foot.append(ok);
                 ok.focus();
+            };
+
+            /*
+             * Ask AI publishes when the owner asks it to (owner, 30 Dec 2026: "let's fix up", of "publish for you"), with
+             * the Publish button's own checks: nothing waiting, an account that may not publish, a shop's sample WhatsApp
+             * number. The chat asks "Publish them now?" first and goes on the owner's yes (the host's ChatAboutThePage);
+             * this is the same request Publish now sends, and the same "Live on …" once it is done.
+             */
+            publishFromChat = {
+                refused: () => {
+                    if (pending === 0) return 'Nothing is waiting to publish: your website already shows every change.';
+                    if (mayPublish === false) return `Your ${pending === 1 ? 'change is' : `${pending} changes are`} saved, but your account can edit this website and not publish it. Someone who can publish puts ${pending === 1 ? 'it' : 'them'} live.`;
+                    const shop = window.liveEditShop;
+                    const sample = (shop?.fields ?? []).find((field) => field.kind === 'whatsapp' && field.sample);
+                    if (sample && (shop?.checkout?.modes ?? []).some((mode) => mode.id === 'whatsapp')) {
+                        return 'Your shop still has the design\u2019s WhatsApp number, so orders sent on WhatsApp would reach someone else. Tell me your number first, or press Publish yourself to publish anyway.';
+                    }
+
+                    return null;
+                },
+                now: async () => {
+                    const where = publishing.domain ?? window.location.host;
+                    document.activeElement?.blur?.();
+                    await request('/live-edit/publish', { method: 'POST' });
+                    pending = 0;
+                    showPending();
+                    reloadWithToast(`Live on ${where} \u2713`);
+                },
             };
 
             ui.publishButton.addEventListener('click', () => {
