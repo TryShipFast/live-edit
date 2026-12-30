@@ -196,9 +196,10 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1440]) {
                 await tabOn('Search');
                 await closeDrawer();
 
+                // + Section opens the drawer's Add panel at Sections (owner, 29 Dec 2026: "One Add panel")
                 await press(page, '+ Section', 'Sections');
-                await expect(ui(page).locator('.le-scrim')).toBeVisible();
-                await page.keyboard.press('Escape');
+                await tabOn('Add');
+                await closeDrawer();
 
                 await press(page, 'Pages', 'Pages');
                 await expect(ui(page).locator('.le-scrim')).toBeVisible();

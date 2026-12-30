@@ -34,6 +34,16 @@ describe('the Add panel', () => {
     });
 });
 
+describe('a block dropped between two sections', () => {
+    it('gets a single container made for it there, holding only that block', () => {
+        const editor = source('resources/js/live-edit.js');
+        expect(editor).toContain("if (!list) { await blockBetweenSections?.(palette, event); return; }");
+        expect(editor).toContain("section.from === 'kit.layout.container'");
+        expect(editor).toContain("void addContainerBlock(blockList, blockFor.source, String(blockFor.label || 'Block'), null, true);");
+        expect(editor).toContain('const ids = alone ? [] : blockIdsIn(list);');
+    });
+});
+
 describe('the add window, opened on one section', () => {
     it('shows that section first, not the first in the list', () => {
         const container = document.createElement('div');

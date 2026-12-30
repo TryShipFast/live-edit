@@ -135,10 +135,13 @@ test('the end of a page the design came with offers a section, and it goes last'
     await expect(page.locator(`[data-edit-item="s-${id}"] p`)).toHaveText('Neroli picked at dawn, laid over cedar.');
 });
 
-test('the bar\'s + Section opens the add window at the end of the page; an added one can be taken off again', async ({ page }) => {
+test('the bar\'s + Section opens the Add panel, whose add window adds at the end of the page; an added one can be taken off again', async ({ page }) => {
     await openAsEditor(page, 'journal/salt-air');
     // First-time owner walk, 7 Nov 2026: "+ Section" opened a list of the page's sections, and adding was one more press.
+    // One Add panel (owner, 29 Dec 2026): it opens the drawer's Add at Sections; the window is one press from there.
     await ui(page).getByRole('button', { name: '+ Section' }).click();
+    await expect(ui(page).locator('.le-add-tab[aria-selected="true"]')).toHaveText('Sections');
+    await ui(page).getByRole('button', { name: 'See them all with a preview' }).click();
     await addFromLibrary(page, 'Story');
     const [id] = Object.keys(site.host.builderFor('journal/salt-air', '').added);
     expect(sectionsOf('journal/salt-air')).toEqual(['s-article=Post', 's-related=More posts', `s-${id}=Story`]);
@@ -232,6 +235,7 @@ test('+ Add a form opens on the forms, shows the form, and puts it where the own
 
     // The bar's + Section offers forms too, in the add window.
     await ui(page).getByRole('button', { name: /^\+ Section$|^Sections$/ }).first().click();
+    await ui(page).getByRole('button', { name: 'See them all with a preview' }).click();
     await expect(ui(page).locator('.le-modal').getByRole('button', { name: 'Forms', exact: true })).toBeVisible();
 });
 
