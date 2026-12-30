@@ -43,7 +43,7 @@ import { cardOf as productCardOf, cardSettingsChanged, listsOf as listsInCard, r
 import { lineForPart, rowsFrom } from './made-from.js';
 import { renderCsvImport, renderNewCollection, renderSearchPanel, renderTableEditor } from './collections-panel.js';
 import { renderImport, undoTheLastImport, UNDO_KEY } from './catalogue.js';
-import { AT_THE_TOP, aChartOrTable, addedWith, besidePlace, describeStructure, factTargets, hrefTo, legalPageCopy, namesItsPage, newAddedId, pageSharedByCards, nounFor, orderWith, pageBase, pageOfLink, firstLike, makeCategory, renderCategoryProducts, renderNewCategory, renderNewPage, renderSectionBrowser, renamedPageAddress } from './pages.js';
+import { AT_THE_TOP, aChartOrTable, addedWith, besidePlace, describeStructure, factTargets, hrefTo, legalPageCopy, namesItsPage, newAddedId, pageSharedByCards, nounFor, orderWith, pageBase, pageOfLink, firstLike, makeCategory, renderCategoryProducts, renderNewCategory, renderNewPage, renderSectionBrowser, renamedPageAddress, OWN_START } from './pages.js';
 import { legalPageStart, menuOrder, renderPagesList, startsOffered, whenSaid } from './pages-list.js';
 import { LEAVE_QUESTION, guardLeaving } from './unsaved.js';
 import { insertionNear, sectionName, sectionUnder, shownSectionLists, shownSections } from './section-inserter.js';
@@ -1486,7 +1486,7 @@ const bootLiveEdit = () => {
             else seoPanel?.unpreview();
             if (name === 'Shop') renderShop();
             if (name === 'Search') renderSearch();
-            if (name === 'Page builder') renderPageBuilder();
+            if (name === 'Add') renderAdd();
             drawerTabs[name]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         };
 
@@ -1512,7 +1512,7 @@ const bootLiveEdit = () => {
         };
         // New page: a window of its own (pages.js), opened from the bar.
         // `made`: Ask AI is told the new page's address rather than the page going there at once (chatAct 'page')
-        const openNewPage = (made = null) => {
+        const openNewPage = (made = null, start = null) => {
             if (!window.liveEditPages) return null;
             if (!document.body.classList.contains('editing')) setEditing(true);
             closeDrawer(true);
@@ -1530,6 +1530,7 @@ const bootLiveEdit = () => {
                 notify,
                 // Never a checkout, a bag, a brand sheet, a notice or one product as a kind of page (pages-list.js).
                 offer: startsOffered,
+                start,
             });
 
             return handle;
@@ -7033,7 +7034,7 @@ const bootLiveEdit = () => {
         /** Whether this page can be given sections from the design's library. */
         const canAddSections = () => Boolean(window.liveEditPages?.library?.length) && !detailMode;
 
-        // Page builder: the drawer is the workspace. Layout previews and illustrated block tiles
+        // The Add panel's Blocks: the drawer is the workspace. Layout previews and illustrated block tiles
         // keep the choices visible and understandable without opening another window.
         const BUILDER_BLOCKS = {
             heading: { label: 'Heading', icon: '<path d="M4 6h16M4 12h11M4 18h16M7 6v12M17 6v12"/>' },
@@ -7116,9 +7117,7 @@ const bootLiveEdit = () => {
             }
         };
 
-        const renderPageBuilder = () => {
-            drawerTitle.textContent = 'Page builder';
-            drawerFields.replaceChildren();
+        const renderBlocksPane = () => {
             const intro = document.createElement('p');
             intro.className = 'le-hint le-builder-intro';
             intro.textContent = selectedContainerList?.isConnected
@@ -7164,9 +7163,11 @@ const bootLiveEdit = () => {
             const containersTitle = document.createElement('div');
             containersTitle.className = 'le-section-heading';
             containersTitle.textContent = 'Start with a container';
+            containersTitle.dataset.leAddTitle = '';
             drawerFields.append(containersTitle);
             const containerChoices = document.createElement('div');
             containerChoices.className = 'le-builder-layouts';
+            containerChoices.dataset.leAddGroup = '';
             const layouts = (window.liveEditPages?.library ?? []).filter((section) => section.kind === 'layout');
             layouts.forEach((section) => {
                 const single = section.from === 'kit.layout.container';
@@ -7174,6 +7175,7 @@ const bootLiveEdit = () => {
                 const add = document.createElement('button');
                 add.type = 'button';
                 add.className = 'le-builder-layout';
+                add.dataset.leAddItem = '';
                 add.setAttribute('aria-label', single ? 'Add a single container' : `Add a ${columns} column container`);
                 const preview = document.createElement('span');
                 preview.className = 'le-builder-layout-preview';
@@ -7225,15 +7227,18 @@ const bootLiveEdit = () => {
             for (const { group, blocks } of builderBlocks()) {
             const groupTitle = document.createElement('div');
             groupTitle.className = 'le-builder-group';
+            groupTitle.dataset.leAddTitle = '';
             groupTitle.textContent = group;
             const choices = document.createElement('div');
             choices.className = 'le-builder-blocks';
+            choices.dataset.leAddGroup = '';
             choices.dataset.group = group;
             for (const block of blocks) {
                 const { kind } = block;
                 const option = document.createElement('button');
                 option.type = 'button';
                 option.className = 'le-builder-block';
+                option.dataset.leAddItem = '';
                 option.innerHTML = `<span class="le-builder-block-icon">${blockIcon(kind)}</span><span>${block.label}</span>`;
                 const needsSetup = ['map', 'video', 'form'].includes(kind);
                 const available = kind !== 'form' || (window.liveEditPages?.library ?? []).some((section) => section.kind === 'form');
@@ -7282,10 +7287,179 @@ const bootLiveEdit = () => {
             refreshContainerBlockControls();
         };
 
+        /*
+         * One Add panel (PAGE-BUILDER-REORGANISATION.md, direction A; owner, 29 Dec 2026: picked "A. One Add panel"):
+         * + Section, the Page builder tab and New page became one panel in the drawer, the way Wix's Add panel and
+         * Elementor's widget panel hold everything one adds. Blocks go into a container's columns; Sections are whole
+         * sections, each opening the add window on it to see it and say where it goes; Pages starts a new page like one
+         * of the design's; Site-wide holds what shows over every page (the host's rows marked `sitewide`), set once.
+         */
+        const ADD_PANES = [['blocks', 'Blocks'], ['sections', 'Sections'], ['pages', 'Pages'], ['site', 'Site-wide']];
+        let addPane = 'blocks';
+        let addQuery = '';
+        const sitewideRows = () => (window.liveEditPages?.library ?? []).filter((section) => section?.sitewide);
+        const panesOffered = () => ADD_PANES.filter(([key]) => (key !== 'site' || sitewideRows().length) && (key !== 'pages' || Boolean(window.liveEditPages?.pages)));
+        const addRow = (label, meta, onPress, disabled = false) => {
+            const row = document.createElement('button');
+            row.type = 'button';
+            row.className = 'le-add-row';
+            row.dataset.leAddItem = '';
+            const name = document.createElement('span');
+            name.className = 'le-add-row-name';
+            name.textContent = label;
+            row.append(name);
+            if (meta) {
+                const said = document.createElement('span');
+                said.className = 'le-add-row-meta';
+                said.textContent = meta;
+                row.append(said);
+            }
+            row.disabled = disabled;
+            row.addEventListener('click', onPress);
+
+            return row;
+        };
+        const addGroup = (title, rows) => {
+            if (!rows.length) return;
+            const heading = document.createElement('div');
+            heading.className = 'le-builder-group';
+            heading.dataset.leAddTitle = '';
+            heading.textContent = title;
+            const holder = document.createElement('div');
+            holder.className = 'le-add-rows';
+            holder.dataset.leAddGroup = '';
+            holder.append(...rows);
+            drawerFields.append(heading, holder);
+        };
+        const renderSectionsPane = () => {
+            const list = endList();
+            const can = canAddSections() && arrangementIsFree() && Boolean(list);
+            const intro = document.createElement('p');
+            intro.className = 'le-hint';
+            intro.textContent = can
+                ? 'Choose one to see it, then say where it goes on this page.'
+                : 'Sections cannot be added to this page.';
+            drawerFields.append(intro);
+            // containers are in Blocks, and what shows over every page in Site-wide: each in one place
+            const sections = (window.liveEditPages?.library ?? []).filter((section) => section?.from && section.kind !== 'layout' && !section.sitewide);
+            const groups = new Map();
+            for (const section of sections) {
+                const group = section.page || 'More';
+                if (!groups.has(group)) groups.set(group, []);
+                groups.get(group).push(section);
+            }
+            for (const [group, inGroup] of groups) {
+                addGroup(inGroup.some((section) => section.kind) ? group : `From your ${group} page`, inGroup.map((section) => addRow(
+                    section.label.replace(/ · \d+ left$/, ''),
+                    '',
+                    () => { if (endList()) openSectionPicker({ list: endList(), after: null, chosen: section.from }); },
+                    !can,
+                )));
+            }
+        };
+        const renderPagesPane = () => {
+            const intro = document.createElement('p');
+            intro.className = 'le-hint';
+            intro.textContent = 'A new page starts as a copy of one of yours. You name it next.';
+            drawerFields.append(intro);
+            const kinds = startsOffered(window.liveEditPages ?? {});
+            addGroup('New page', [
+                addRow('Build it from sections', 'Choose the sections yourself, one by one', () => openNewPage(null, OWN_START)),
+                ...kinds.map((kind) => addRow(`A page like ${kind.title}`, kind.alike ? `and ${kind.alike} like it` : '', () => openNewPage(null, kind.id))),
+            ]);
+            const all = document.createElement('button');
+            all.type = 'button';
+            all.className = 'le-btn-outline le-wide';
+            all.textContent = 'See all your pages';
+            all.addEventListener('click', () => { closeDrawer(true); openPages(); });
+            drawerFields.append(all);
+        };
+        const renderSitewidePane = () => {
+            const intro = document.createElement('p');
+            intro.className = 'le-hint';
+            intro.textContent = 'These show over every page of your website. Add one once, from any page.';
+            drawerFields.append(intro);
+            const builder = window.liveEditPages ?? {};
+            const here = (from) => Object.entries(builder.added ?? {}).find(([, added]) => added === from)?.[0] ?? null;
+            const rows = sitewideRows().map((section) => {
+                const label = section.label.replace(/ · \d+ left$/, '');
+                const id = here(section.from);
+                if (id) {
+                    return addRow(label, 'On · added on this page · press to change it', () => {
+                        const item = document.querySelector(`[data-edit-item="s-${CSS.escape(id)}"]`);
+                        const first = item?.matches?.('[data-edit]') ? item : item?.querySelector?.('[data-edit], [data-edit-img]');
+                        if (first) { first.scrollIntoView?.({ block: 'center' }); openNode(first); }
+                    });
+                }
+                const elsewhere = (Array.isArray(section.sitewide?.pages) ? section.sitewide.pages : []).find((page) => page?.href);
+                if (elsewhere) {
+                    return addRow(label, `On · added on ${elsewhere.title || 'another page'} · press to change it there`, () => leaving.leave(() => {
+                        sessionStorage.setItem('tb_editing', '1');
+                        window.location.href = elsewhere.href;
+                    }));
+                }
+                const list = endList();
+                return addRow(label, 'Off · press to add it', () => { if (endList()) openSectionPicker({ list: endList(), after: null, chosen: section.from }); }, !(canAddSections() && arrangementIsFree() && list));
+            });
+            addGroup('Over every page', rows);
+        };
+        const filterAddPanel = () => {
+            const words = addQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
+            drawerFields.querySelectorAll('[data-le-add-item]').forEach((item) => {
+                item.hidden = !words.every((word) => item.textContent.toLowerCase().includes(word));
+            });
+            drawerFields.querySelectorAll('[data-le-add-group]').forEach((group) => {
+                const shown = [...group.querySelectorAll('[data-le-add-item]')].some((item) => !item.hidden) || !group.querySelector('[data-le-add-item]');
+                group.hidden = !shown;
+                const title = group.previousElementSibling;
+                if (title?.matches?.('[data-le-add-title]')) title.hidden = !shown;
+            });
+        };
+        const renderAdd = (pane = null) => {
+            const offered = panesOffered();
+            if (pane) addPane = pane;
+            if (!offered.some(([key]) => key === addPane)) addPane = 'blocks';
+            if (selectedContainerList?.isConnected) addPane = 'blocks';
+            drawerTitle.textContent = 'Add';
+            drawerFields.replaceChildren();
+            const head = document.createElement('div');
+            head.className = 'le-add-head';
+            const search = document.createElement('input');
+            search.type = 'search';
+            search.className = 'le-input le-add-search';
+            search.placeholder = 'Find: countdown, prices, a booking page…';
+            search.setAttribute('aria-label', 'Find something to add');
+            search.value = addQuery;
+            search.addEventListener('input', () => { addQuery = search.value; filterAddPanel(); });
+            const panes = document.createElement('div');
+            panes.className = 'le-add-panes';
+            panes.setAttribute('role', 'tablist');
+            panes.setAttribute('aria-label', 'What to add');
+            for (const [key, label] of offered) {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'le-add-pane';
+                b.dataset.addPane = key;
+                b.setAttribute('role', 'tab');
+                b.setAttribute('aria-selected', key === addPane ? 'true' : 'false');
+                b.textContent = label;
+                b.addEventListener('click', () => { if (key !== 'blocks') selectedContainerList = null; renderAdd(key); });
+                panes.append(b);
+            }
+            head.append(search, panes);
+            drawerFields.append(head);
+            if (addPane === 'sections') renderSectionsPane();
+            else if (addPane === 'pages') renderPagesPane();
+            else if (addPane === 'site') renderSitewidePane();
+            else renderBlocksPane();
+            filterAddPanel();
+        };
+
         const chooseContainerBlock = (list = null) => {
             selectedContainerList = list?.isConnected ? list : null;
             if (!document.body.classList.contains('editing')) setEditing(true);
-            showTab('Page builder');
+            addPane = 'blocks';
+            showTab('Add');
             if (!drawer.classList.contains('is-open')) openDrawer();
         };
         const listUnder = (target) => target?.closest?.('[data-kit-container-blocks]')
@@ -7432,7 +7606,7 @@ const bootLiveEdit = () => {
         const formsGroup = () => (window.liveEditPages?.library ?? []).find((section) => section.kind === 'form')?.page ?? null;
 
         // `added`: Ask AI is told once it is added, and draws the page again after its answer (chatAct 'add_section')
-        const openSectionPicker = ({ list, after = null, only = null, added = null }) => {
+        const openSectionPicker = ({ list, after = null, only = null, added = null, chosen = null }) => {
             const builder = window.liveEditPages;
             if (!canAddSections() || !list?.dataset?.editList) return null;
             if (!arrangementIsFree()) return null;
@@ -7480,7 +7654,9 @@ const bootLiveEdit = () => {
             };
             const picker = renderSectionBrowser({
                 container: handle.body,
-                library: builder.library,
+                // what shows over every page is added from the Add panel's Site-wide tab, one place for it
+                library: (builder.library ?? []).filter((section) => !section.sitewide || section.from === chosen),
+                chosen,
                 drawWith: builder.kitData ?? null,
                 only,
                 places: shown.length ? places : [],
@@ -12762,7 +12938,8 @@ const bootLiveEdit = () => {
          * there from any section's own panel.
          */
         const refreshSectionsButton = () => {
-            if (ui.sectionsButton) ui.sectionsButton.hidden = !(canAddSections() && shownSectionLists().length);
+            // one Add panel (direction A): + Section is its Sections tab, so the bar shows + Add alone
+            if (ui.sectionsButton) ui.sectionsButton.hidden = true;
             if (ui.formButton) ui.formButton.hidden = !(canAddSections() && formsGroup() && shownSectionLists().length);
             refreshContainerBlockControls();
             if (document.body.classList.contains('editing')) drawEndInsert();
@@ -12770,14 +12947,17 @@ const bootLiveEdit = () => {
         };
         ui.sectionsButton?.addEventListener('click', () => {
             if (!document.body.classList.contains('editing')) setEditing(true);
-            const list = endList();
-            if (list) openSectionPicker({ list, after: null });
+            onceItIsSafe(() => {
+                openDrawer();
+                addPane = 'sections';
+                showTab('Add');
+            });
         });
         ui.pageBuilderButton?.addEventListener('click', () => {
             if (!document.body.classList.contains('editing')) setEditing(true);
             onceItIsSafe(() => {
                 openDrawer();
-                showTab('Page builder');
+                showTab('Add');
             });
         });
         ui.formButton?.addEventListener('click', () => {
@@ -14331,7 +14511,7 @@ const bootLiveEdit = () => {
                      * 13 Nov 2026: "even open branding tab"; "or open shop catalog"). Another page is gone to once the
                      * answer is shown (chat.js), the way the Pages list goes there.
                      */
-                    const bar = { brand: ui.brandButton, pages: ui.pagesButton, preview: ui.previewButton, add_section: ui.sectionsButton, add_form: ui.formButton, search: ui.searchButton };
+                    const bar = { brand: ui.brandButton, pages: ui.pagesButton, preview: ui.previewButton, add_section: ui.pageBuilderButton, add_form: ui.formButton, search: ui.searchButton };
                     const tabs = { brand: 'Brand', seo: 'SEO', shop: 'Shop', search: 'Search', changes: 'Changes', history: 'Changes' };
                     /*
                      * A shop's theme (Go Live's Themes, STORE-THEMES.md 7e: "Ask AI ('change my theme to Headroom
@@ -16045,7 +16225,7 @@ const bootLiveEdit = () => {
             if (back === 'Shop' || back === 'Your products') setTimeout(() => drawer.classList.remove('le-still'), 600);
             // back from saving a grid: the grid again, where the owner was (owner, 5 Dec 2026: no reload should lose
             // their place; the grids reload because a sale is drawn by the design's own script as the page loads)
-            // back from adding a container: at it, with its first column chosen in the Page builder
+            // back from adding a container: at it, with its first column chosen in the Add panel's Blocks
             let shownContainer = null;
             try { shownContainer = sessionStorage.getItem('le-show-container'); sessionStorage.removeItem('le-show-container'); } catch { /* a convenience */ }
             const container = shownContainer ? [...document.querySelectorAll('[data-edit-item]')].find((entry) => entry.dataset.editItem === shownContainer) : null;
@@ -16075,7 +16255,7 @@ const bootLiveEdit = () => {
                     ?? null;
                 if (form && formsAreShaped()) {
                     selectedContainerList = list;
-                    showTab('Page builder');
+                    showTab('Add');
                     openDrawer();
                     window.setTimeout(() => openFormBuilder(form), 250);
                 }

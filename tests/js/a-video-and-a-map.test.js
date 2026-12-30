@@ -363,7 +363,7 @@ describe('the add window', () => {
         const container = document.createElement('div');
         document.body.append(container);
         const add = vi.fn();
-        renderSectionBrowser({ container, library, add, actionLabel: (s) => `Add this ${nounFor(s)}` });
+        renderSectionBrowser({ container, library, add, actionLabel: (s) => `Add this ${nounFor(s)}`, chosen: 'kit.embed.video' });
         await new Promise((resolve) => setTimeout(resolve, 0));
         const box = container.querySelector('.le-embed-value');
         expect(box.closest('label').firstChild.textContent).toBe('Video link');
@@ -393,7 +393,7 @@ describe('the add window', () => {
         const container = document.createElement('div');
         document.body.append(container);
         const withSample = [{ ...library[0], preview: '<section class="kit-video">Your video</section>' }];
-        renderSectionBrowser({ container, library: withSample, add: vi.fn(), actionLabel: () => 'Add this video' });
+        renderSectionBrowser({ container, library: withSample, add: vi.fn(), actionLabel: () => 'Add this video', chosen: withSample[0].from });
         await new Promise((resolve) => setTimeout(resolve, 0));
         const box = container.querySelector('.le-embed-value');
         const sample = container.querySelector('.le-browser-shot');

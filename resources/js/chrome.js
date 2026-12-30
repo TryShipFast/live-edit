@@ -1466,6 +1466,19 @@ a.le-chip-btn { display: inline-flex; align-items: center; justify-content: cent
 .le-builder-block-icon svg { display: block; width: 22px; height: 22px; }
 .le-builder-blocks-title { margin-top: 16px; }
 .le-builder-group { margin: 14px 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--le-muted, #6b6d73); }
+/* The Add panel (direction A): a search, then Blocks / Sections / Pages / Site-wide as one segmented row, then rows. */
+.le-add-head { position: sticky; top: 0; z-index: 2; display: flex; flex-direction: column; gap: 10px; padding-bottom: 10px; background: #fff; }
+.le-add-panes { display: flex; gap: 4px; padding: 4px; border-radius: 10px; background: var(--le-soft, #f1f0ec); }
+.le-add-pane { flex: 1 1 0; min-width: 0; min-height: 36px; border: 0; border-radius: 7px; background: transparent; font: inherit; font-size: 13px; color: var(--le-muted, #45474d); cursor: pointer; white-space: nowrap; }
+.le-add-pane[aria-selected="true"] { background: #fff; color: var(--le-ink, #1b1c1e); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.1); }
+.le-add-pane:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--le-accent-soft); }
+.le-add-rows { display: flex; flex-direction: column; gap: 6px; }
+.le-add-row { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--le-line, #dcd9d0); border-radius: 8px; background: #fff; font: inherit; text-align: left; color: var(--le-ink, #1b1c1e); cursor: pointer; }
+.le-add-row:hover:not(:disabled) { background: var(--le-soft, #f1f0ec); }
+.le-add-row:focus-visible { outline: none; border-color: var(--le-accent); box-shadow: 0 0 0 3px var(--le-accent-soft); }
+.le-add-row:disabled { opacity: .55; cursor: default; }
+.le-add-row-name { font-size: 14px; font-weight: 500; }
+.le-add-row-meta { font-size: 12px; color: var(--le-muted, #6b6d73); }
 .le-builder-layout:focus-visible, .le-builder-block:focus-visible { outline: 2px solid var(--le-blue); outline-offset: 2px; }
 .le-color { width: 56px; height: 38px; cursor: pointer; border: 1px solid var(--le-field); border-radius: 10px; background: #fff; padding: 3px; }
 .le-range { display: block; width: 100%; accent-color: var(--le-accent, #2563eb); cursor: pointer; }
@@ -2594,9 +2607,10 @@ export function createChrome() {
     pagesButton.hidden = !window.liveEditPages;
 
     /* The builder needs a route before the first container exists. */
-    const pageBuilderButton = el('button', 'le-bar-btn le-when-roomy', 'Page builder');
+    /* One Add panel (direction A, owner 29 Dec 2026): blocks, sections, pages and what shows over every page. */
+    const pageBuilderButton = el('button', 'le-bar-btn le-when-roomy', '+ Add');
     pageBuilderButton.type = 'button';
-    pageBuilderButton.title = 'Add a container or blocks to this page';
+    pageBuilderButton.title = 'Add blocks, sections, a page, or something for every page';
     pageBuilderButton.hidden = !window.liveEditPages?.library?.length;
 
     /* Adding a section to the page being looked at, beside adding a page: a page
@@ -2837,7 +2851,7 @@ export function createChrome() {
         { control: redoButton, label: 'Redo', icon: 'redo' },
         { control: pagesButton, label: 'Pages', icon: 'page' },
         { control: shopButton, label: 'Shop', icon: 'shop' },
-        { control: pageBuilderButton, label: 'Page builder', icon: 'section' },
+        { control: pageBuilderButton, label: 'Add', icon: 'section' },
         { control: sectionsButton, label: 'Sections', icon: 'section' },
         { control: formButton, label: 'Add a form', icon: 'form' },
         { control: brandButton, label: 'Brand', icon: 'brand' },
@@ -2981,11 +2995,11 @@ export function createChrome() {
         toolbar.classList.remove('is-tight', 'is-folded', 'has-more');
         /*
          * Kept in More at every width (first-time owner walk, 4 Dec 2026: fourteen controls on the bar before the
-         * first edit): Brand, Changes and Page builder are also tabs of the panel, Redo follows Undo, and Help is
-         * asked for least. The bar keeps Edit or Done, Undo, Pages, + Section, + Form (owner, 8 Nov 2026), Ask AI,
-         * Preview and Publish.
+         * first edit): Brand and Changes are also tabs of the panel, Redo follows Undo, and Help is asked for least.
+         * The bar keeps Edit or Done, Undo, Pages, + Add (in + Section's place since the one Add panel, direction A),
+         * + Form (owner, 8 Nov 2026), Ask AI, Preview and Publish.
          */
-        const tucked = [redoButton, helpButton, brandButton, changesButton, pageBuilderButton].filter((node) => node && !node.hidden);
+        const tucked = [redoButton, helpButton, brandButton, changesButton].filter((node) => node && !node.hidden);
         tucked.forEach((node) => node.classList.add('le-out'));
         if (tucked.length) toolbar.classList.add('has-more');
         let fold = false;
@@ -3054,7 +3068,7 @@ export function createChrome() {
     if (window.liveEditShop?.products?.length || window.liveEditShop?.fields?.length) tabNames.push('Shop');
     // The collections visitors search, where the host hands them over (window.liveEditCollections, collections-panel.js).
     if (window.liveEditCollections) tabNames.push('Search');
-    if (window.liveEditPages?.library?.length) tabNames.push('Page builder');
+    if (window.liveEditPages?.library?.length) tabNames.push('Add');
     tabNames.forEach((name) => {
         const tab = el('button', 'le-tab', name);
         tab.type = 'button';
@@ -3064,7 +3078,7 @@ export function createChrome() {
         drawerTabs[name] = tab;
         tabs.append(tab);
     });
-    /* More tabs than the panel is wide (Edit to Page builder on a shop) cut the last one mid-word ("Page b") with no
+    /* More tabs than the panel is wide (Edit to Add on a shop) cut the last one mid-word with no
        sign that the row scrolls: the cut edge fades while there is more to the right. */
     const markClippedTabs = () => tabs.classList.toggle('is-clipped', tabs.scrollLeft + tabs.clientWidth < tabs.scrollWidth - 2);
     tabs.addEventListener('scroll', markClippedTabs, { passive: true });

@@ -292,7 +292,7 @@ describe('the Pages tab', () => {
         // The site's own drawing script, as kit-data.js leaves it on window.
         window.kitData = { draw: (root) => root.querySelectorAll('[data-chart]').forEach((chart) => chart.insertAdjacentHTML('beforeend', '<svg class="drawn"></svg>')) };
         const library = [{ from: 'kit.chart.bar', label: 'Chart: bars', page: 'Charts and tables', at: null, kind: 'bar', preview: '<section data-chart="bar"><table><tr><td>Jan</td><td>120</td></tr></table></section>' }];
-        renderSectionBrowser({ container, library, add: () => {}, drawWith: '/kit-data.js' });
+        renderSectionBrowser({ container, library, add: () => {}, drawWith: '/kit-data.js', chosen: 'kit.chart.bar' });
         await vi.waitFor(() => expect(container.querySelector('.le-browser-frame')?.srcdoc ?? '').toContain('class="drawn"'), { timeout: 2000 });
         // Drawn off the page and taken away again.
         expect(document.querySelectorAll('[data-chart]').length).toBe(0);

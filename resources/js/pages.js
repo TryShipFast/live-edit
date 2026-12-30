@@ -194,6 +194,8 @@ export function nounFor(section) {
     if (section.kind === 'video') return 'video';
     if (section.kind === 'map') return 'map';
     if (KINDS[section.kind]) return 'chart';
+    // a widget the website names itself ("Add this countdown", not "Add this section"): a few plain lowercase words
+    if (typeof section.noun === 'string' && /^[a-z][a-z -]{0,30}$/.test(section.noun)) return section.noun;
 
     return 'section';
 }
@@ -640,6 +642,9 @@ function thumbnail(href, title, names = []) {
     return holder;
 }
 
+/** The Add panel's "Build it from sections": New page opened on choosing sections one by one. */
+export const OWN_START = '__own__';
+
 /**
  * New page: two short steps in a window of its own.
  *
@@ -654,7 +659,7 @@ function thumbnail(href, title, names = []) {
  * `ui` is the editor's modal handle (chrome.js `modal()`); `save(key, value)`
  * saves one setting; `go(href)` opens the page just made.
  */
-export function renderNewPage({ ui, config, save, go, notify, offer = startingPoints }) {
+export function renderNewPage({ ui, config, save, go, notify, offer = startingPoints, start = null }) {
     const library = config.library ?? [];
     const taken = config.taken ?? [];
     // `offer` narrows the kinds (pages-list.js startsOffered: never a checkout, a brand sheet or one product).
@@ -907,8 +912,17 @@ export function renderNewPage({ ui, config, save, go, notify, offer = startingPo
         title.focus();
     };
 
-    if (kinds.length) chooseKind();
-    else chooseSections();
+    /*
+     * Opened on a page already chosen, from the Add panel's Pages tab (PAGE-BUILDER-REORGANISATION.md, direction A:
+     * "New page" became part of one Add panel): straight to naming it, or to choosing its sections.
+     */
+    const startWith = start === OWN_START ? null : kinds.find((kind) => kind.id === start);
+    if (startWith) {
+        state.kind = startWith;
+        state.sections = [...startWith.own];
+        nameIt();
+    } else if (start === OWN_START || !kinds.length) chooseSections();
+    else chooseKind();
 
     return { kinds };
 }
@@ -967,7 +981,7 @@ export async function drawnOffScreen(markup, width, script) {
     }
 }
 
-export function renderSectionBrowser({ container, library, add, multiple = false, onChange = () => {}, fetchPage = (href) => fetch(href).then((r) => r.text()), actionLabel = 'Add this section', only = null, places = [], place = null, drawWith = null, upgrade = null, onLook = null }) {
+export function renderSectionBrowser({ container, library, add, multiple = false, onChange = () => {}, fetchPage = (href) => fetch(href).then((r) => r.text()), actionLabel = 'Add this section', only = null, places = [], place = null, drawWith = null, upgrade = null, onLook = null, chosen = null }) {
     // A label may follow what is being looked at ("Add this table"), or be one for everything.
     const labelFor = (section) => (typeof actionLabel === 'function' ? actionLabel(section) : actionLabel);
     const wrap = el('div', 'le-browser');
@@ -1307,8 +1321,15 @@ export function renderSectionBrowser({ container, library, add, multiple = false
     };
     search.addEventListener('input', draw);
     draw();
-    const first = grouped(library).find((group) => showing === null || group.page === showing)?.sections[0];
+    /*
+     * What it opens on (owner, 29 Dec 2026, on the screenshots: opened from + Add a section it said "Add a form", the
+     * contact form already chosen): the section asked for (the Add panel's Sections tab), the first of a group asked
+     * for (+ Form), or nothing, with "Choose a section to see it", for the owner to choose.
+     */
+    const askedFor = chosen ? (library ?? []).find((section) => section.from === chosen) : null;
+    const first = askedFor ?? (only !== null || multiple ? grouped(library).find((group) => showing === null || group.page === showing)?.sections[0] : null);
     if (first) show(first);
+    if (askedFor) list.querySelector('.le-library-item.is-looking')?.scrollIntoView?.({ block: 'nearest' });
 
     return { chosen: () => [...on], focus: () => search.focus(), say };
 }
