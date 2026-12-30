@@ -1605,6 +1605,8 @@ select.le-input {
    stays after the last section, so the end of the page always says it. */
 .le-insert { position: fixed; z-index: 2147482999; height: 0; display: none; pointer-events: none; }
 .le-insert.is-visible { display: block; }
+/* a section or block dragged from the Add panel: the guide line is drawn under the pointer and must not take the drop */
+.le-insert.is-drop-guide, .le-insert.is-drop-guide * { pointer-events: none !important; }
 .le-insert-line { position: absolute; left: 0; right: 0; top: -1px; border-top: 2px dashed var(--le-ink); opacity: .55; }
 .le-insert-end .le-insert-line { opacity: 0; transition: opacity .15s ease; }
 .le-insert-end:has(.le-insert-btn:hover) .le-insert-line, .le-insert-end:has(.le-insert-btn:focus-visible) .le-insert-line,

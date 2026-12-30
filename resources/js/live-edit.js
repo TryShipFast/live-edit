@@ -7060,6 +7060,10 @@ const bootLiveEdit = () => {
         let selectedContainerList = null;
         let draggedContainerBlock = null;
         let draggedPaletteBlock = null;
+        // a section dragged from the Add panel's Sections, dropped between two sections (renderSectionsPane)
+        let draggedPaletteSection = null;
+        // set where the page's sections are known (below): a block dropped between two sections
+        let blockBetweenSections = null;
         const blockIdsIn = (list) => [...list.children].filter((child) => child.dataset.editItem).map((child) => child.dataset.editItem);
         // The groups an owner reads the blocks under (PAGE-BUILDER-REORGANISATION.md 3a, owner, 29 Dec 2026: "they should
         // added to the drawer", "to be added into a container via drag and drop"). The host can offer more blocks
@@ -7094,9 +7098,10 @@ const bootLiveEdit = () => {
         const blockLabel = (kind) => BUILDER_BLOCKS[kind]?.label ?? (window.liveEditPages?.blocks ?? []).find((block) => block?.kind === kind)?.label ?? kind;
         const blockIcon = (kind) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${BUILDER_BLOCKS[kind]?.icon ?? HOST_BLOCK_ICONS[kind] ?? '<rect x="4" y="4" width="16" height="16" rx="2"/>'}</svg>`;
 
-        const addContainerBlock = async (list, sourceId, label, beforeId = null) => {
+        // `alone`: the column holds only this block (a container made for it, its starting heading and line left out)
+        const addContainerBlock = async (list, sourceId, label, beforeId = null, alone = false) => {
             if (!list?.isConnected || !list.closest('.kit-layout')) return;
-            const ids = blockIdsIn(list);
+            const ids = alone ? [] : blockIdsIn(list);
             const id = `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}_${sourceId}`;
             const before = beforeId ? ids.indexOf(beforeId) : -1;
             ids.splice(before < 0 ? ids.length : before, 0, id);
@@ -7279,6 +7284,8 @@ const bootLiveEdit = () => {
                     event.dataTransfer?.setData('text/plain', option.dataset.kitBlockSource);
                     if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
                     drawer.style.pointerEvents = 'none';
+                    // dropped between two sections it gets a container there: the guide line must not take the drop
+                    [ui.sectionInsert, ui.sectionInsertEnd].forEach((handle) => handle?.line.classList.add('is-drop-guide'));
                 });
                 choices.append(option);
             }
@@ -7337,7 +7344,7 @@ const bootLiveEdit = () => {
             const intro = document.createElement('p');
             intro.className = 'le-hint';
             intro.textContent = can
-                ? 'Choose one to see it, then say where it goes on this page.'
+                ? 'Choose one to see it, then say where it goes on this page. Or drag it between two sections.'
                 : 'Sections cannot be added to this page.';
             drawerFields.append(intro);
             // containers are in Blocks, and what shows over every page in Site-wide: each in one place
@@ -7348,13 +7355,28 @@ const bootLiveEdit = () => {
                 if (!groups.has(group)) groups.set(group, []);
                 groups.get(group).push(section);
             }
+            // dragged between two sections on the page, the add window opens on it pointed there (the drop, below)
+            const draggable = (row, section) => {
+                if (!can) return row;
+                row.draggable = true;
+                row.addEventListener('dragstart', (event) => {
+                    draggedPaletteSection = section;
+                    event.dataTransfer?.setData('text/plain', section.from);
+                    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
+                    drawer.style.pointerEvents = 'none';
+                    // the line that shows where it goes is drawn under the pointer: it must not take the drop itself
+                    [ui.sectionInsert, ui.sectionInsertEnd].forEach((handle) => handle?.line.classList.add('is-drop-guide'));
+                });
+
+                return row;
+            };
             for (const [group, inGroup] of groups) {
-                addGroup(inGroup.some((section) => section.kind) ? group : `From your ${group} page`, inGroup.map((section) => addRow(
+                addGroup(inGroup.some((section) => section.kind) ? group : `From your ${group} page`, inGroup.map((section) => draggable(addRow(
                     section.label.replace(/ · \d+ left$/, ''),
                     '',
                     () => { if (endList()) openSectionPicker({ list: endList(), after: null, chosen: section.from }); },
                     !can,
-                )));
+                ), section)));
             }
         };
         const renderPagesPane = () => {
@@ -7527,7 +7549,9 @@ const bootLiveEdit = () => {
                 const palette = draggedPaletteBlock;
                 draggedPaletteBlock = null;
                 drawer.style.pointerEvents = '';
-                if (!list) return;
+                [ui.sectionInsert, ui.sectionInsertEnd].forEach((handle) => handle?.line.classList.remove('is-drop-guide'));
+                // between two sections, not in a column: a container is made for it there (blockBetweenSections)
+                if (!list) { await blockBetweenSections?.(palette, event); return; }
                 event.preventDefault();
                 const target = event.target.closest?.('[data-edit-item]');
                 await addContainerBlock(list, palette.sourceId, palette.label, target?.parentElement === list ? target.dataset.editItem : null);
@@ -7568,6 +7592,7 @@ const bootLiveEdit = () => {
             draggedContainerBlock?.item.classList.remove('kit-layout__block--dragging');
             draggedContainerBlock = null; draggedPaletteBlock = null; drawer.style.pointerEvents = '';
             clearContainerDropTargets();
+            if (!draggedPaletteSection) [ui.sectionInsert, ui.sectionInsertEnd].forEach((handle) => handle?.line.classList.remove('is-drop-guide'));
         });
 
         /*
@@ -12899,6 +12924,72 @@ const bootLiveEdit = () => {
                 drawEndInsert();
             });
         });
+        /*
+         * A section dragged from the Add panel: the line shows where it would go, between two sections, and dropping it
+         * opens the add window on it, pointed there, to set it up and Add (as + between two sections does).
+         */
+        let sectionDropAt = null;
+        const endSectionDrag = () => {
+            draggedPaletteSection = null;
+            sectionDropAt = null;
+            drawer.style.pointerEvents = '';
+            [ui.sectionInsert, ui.sectionInsertEnd].forEach((handle) => handle?.line.classList.remove('is-drop-guide'));
+            drawInsert(ui.sectionInsert, null);
+        };
+        /*
+         * A block dropped between two sections, not in a column (owner, 29 Dec 2026, direction A: "Drag it between
+         * sections and a container is made for it"): a single container is added there, and the block goes in it once
+         * the page is drawn again with it (le-block-for-container, at load).
+         */
+        blockBetweenSections = async (palette, event) => {
+            const under = sectionUnder(event.target);
+            const at = under ? insertionNear(under.list, under.section, event.clientY) : null;
+            drawInsert(ui.sectionInsert, null);
+            const single = (window.liveEditPages?.library ?? []).find((section) => section.from === 'kit.layout.container');
+            const builder = window.liveEditPages;
+            if (!at || !single || !canAddSections() || !arrangementIsFree()) return;
+            event.preventDefault();
+            const id = newAddedId();
+            try {
+                await saveSetting(builder.structureKey, addedWith(builder.added, id, single.from, builder.beside, null));
+                await saveListOrder(at.list, orderWith(blockIdsIn(at.list), `s-${id}`, at.after));
+                try { sessionStorage.setItem('le-block-for-container', JSON.stringify({ container: `s-${id}`, source: palette.sourceId, label: palette.label })); } catch { /* a convenience */ }
+                reloadWithToast(`${palette.label} added ✓`);
+            } catch (error) {
+                notify(error.message || 'That block could not be added there. Try again.');
+            }
+        };
+        document.addEventListener('dragover', (event) => {
+            if (draggedPaletteBlock && !listUnder(event.target)) {
+                const under = sectionUnder(event.target);
+                const at = under ? insertionNear(under.list, under.section, event.clientY) : null;
+                if (!at) return;
+                event.preventDefault();
+                if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+                drawInsert(ui.sectionInsert, at);
+
+                return;
+            }
+            if (!draggedPaletteSection) return;
+            const under = sectionUnder(event.target);
+            const at = under ? insertionNear(under.list, under.section, event.clientY) : null;
+            sectionDropAt = at ?? (endList() ? { list: endList(), after: null } : null);
+            if (!sectionDropAt) return;
+            event.preventDefault();
+            if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+            drawInsert(ui.sectionInsert, at);
+        });
+        document.addEventListener('drop', (event) => {
+            if (!draggedPaletteSection) return;
+            const section = draggedPaletteSection;
+            const at = sectionDropAt;
+            endSectionDrag();
+            if (!at) return;
+            event.preventDefault();
+            closeDrawer(true);
+            openSectionPicker({ list: at.list, after: at.after, chosen: section.from });
+        });
+        document.addEventListener('dragend', () => { if (draggedPaletteSection) endSectionDrag(); });
         const followInserts = () => {
             insertHere = null;
             drawInsert(ui.sectionInsert, null);
@@ -16228,6 +16319,16 @@ const bootLiveEdit = () => {
             // back from adding a container: at it, with its first column chosen in the Add panel's Blocks
             let shownContainer = null;
             try { shownContainer = sessionStorage.getItem('le-show-container'); sessionStorage.removeItem('le-show-container'); } catch { /* a convenience */ }
+            // a block dropped between two sections: its new container is on the page now, and the block goes in it
+            let blockFor = null;
+            try { blockFor = JSON.parse(sessionStorage.getItem('le-block-for-container') ?? 'null'); sessionStorage.removeItem('le-block-for-container'); } catch { /* a convenience */ }
+            const forContainer = blockFor ? [...document.querySelectorAll('[data-edit-item]')].find((entry) => entry.dataset.editItem === blockFor.container) : null;
+            const blockList = forContainer?.querySelector('[data-kit-container-blocks]');
+            if (blockList && typeof blockFor.source === 'string' && /^block-[a-z0-9-]+$/.test(blockFor.source)) {
+                if (!document.body.classList.contains('editing')) setEditing(true);
+                forContainer.scrollIntoView({ block: 'center' });
+                void addContainerBlock(blockList, blockFor.source, String(blockFor.label || 'Block'), null, true);
+            }
             const container = shownContainer ? [...document.querySelectorAll('[data-edit-item]')].find((entry) => entry.dataset.editItem === shownContainer) : null;
             if (container) {
                 if (!document.body.classList.contains('editing')) setEditing(true);
