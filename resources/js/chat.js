@@ -666,7 +666,8 @@ export function createChat({ shadow, request, showSaved, openPhoto, openPublish,
                     // the attached photo goes with the change that uses it: a picture on the page, or the logo
                     const doing = action.type === 'image' || action.type === 'download' || (action.type === 'business' && action.attachment) || (action.type === 'product_change' && action.attachment) ? { ...action, file: sending?.id === action.attachment ? sending.file : null, name: sending?.file?.name } : action;
                     const done = await act(doing).catch((error) => ({ ok: false, error: error.message }));
-                    if (done?.ok && !done.unchanged) entry.changes.push(done.final ? { ...action, final: true, fileName: done.file?.name, said: done.said } : action);
+                    // going to another page with the request, or publishing, is not a change of this page: no Keep and Undo for it
+                    if (done?.ok && !done.unchanged && !done.carry && !done.goLive) entry.changes.push(done.final ? { ...action, final: true, fileName: done.file?.name, said: done.said } : action);
                     if (done?.ok && done.reload) drawAgain = true;
                     if (done?.ok && done.goLive) goLive = true;
                     if (done?.ok && done.goTo) { goTo = done.goTo; carry = carry || Boolean(done.carry); }
@@ -687,7 +688,7 @@ export function createChat({ shadow, request, showSaved, openPhoto, openPublish,
                     : null;
                 if (!entry.changes.length && refusedFile) entry.text = refusedFile.error;
                 else if (!entry.changes.length && refusedPage) entry.text = refusedPage.error;
-                else if (!entry.changes.length) entry.text = entry.missed.some((missed) => missed.locked)
+                else if (!entry.changes.length && !carry && !goLive) entry.text = entry.missed.some((missed) => missed.locked)
                     ? 'I could not change that: someone else is working on that part right now.'
                     : 'I could not make that change on this page.';
             }

@@ -59,6 +59,9 @@ describe('Ask AI on any page, and publishing', () => {
 
         const kept = JSON.parse(sessionStorage.getItem('le-chat:oxbow'));
         expect(kept.carry).toEqual({ text: 'Change the heading on my About page to Our story', to: '/live-edit/oxbow/about' });
+        // going there is not a change of this page: no Keep and Undo, and no "could not"
+        expect(host.querySelector('.le-chat-card')).toBeNull();
+        expect(host.textContent).toContain('Going to About.');
     });
 
     it('sends a carried request once, on that page, marked carried, without saying it twice', async () => {
@@ -96,6 +99,7 @@ describe('Ask AI on any page, and publishing', () => {
 
         expect(deps.publishNow).toHaveBeenCalledTimes(1);
         expect(host.textContent).toContain('Publishing your changes now.');
+        expect(host.querySelector('.le-chat-card')).toBeNull();
     });
 
     it('says why it could not publish, in the Publish button\'s own words', async () => {
