@@ -137,4 +137,20 @@ describe('the Add panel', () => {
         expect(editor).toContain("if (title?.matches?.('[data-le-add-title]')) title.hidden = !shown;");
         expect(chrome).toContain('.le-add-panes {');
     });
+
+    // the design's canvas: "Drag a widget between sections to make a new container"; first built in PR #78
+    it('opens the add window pointed between two sections when a section is dragged there', () => {
+        expect(editor).toContain("row.title = 'Press to see it, or drag it between two sections';");
+        expect(editor).toContain('draggedPaletteSection = section;');
+        expect(editor).toContain('openSectionPicker({ list: at.list, after: at.after, chosen: section.from });');
+        expect(chrome).toContain('.le-insert.is-drop-guide, .le-insert.is-drop-guide * { pointer-events: none !important; }');
+    });
+
+    it('makes a container for a block dropped between two sections, the block alone in it', () => {
+        expect(editor).toContain('if (!list) { await blockBetweenSections?.(palette, event); return; }');
+        expect(editor).toContain("(window.liveEditPages?.library ?? []).find((section) => section.from === 'kit.layout.container')");
+        expect(editor).toContain("sessionStorage.setItem('le-block-for-container'");
+        expect(editor).toContain("void addContainerBlock(blockList, blockFor.source, String(blockFor.label || 'Block'), null, true);");
+        expect(editor).toContain('const ids = alone ? [] : blockIdsIn(list);');
+    });
 });

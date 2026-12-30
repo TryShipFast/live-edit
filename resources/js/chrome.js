@@ -1479,6 +1479,7 @@ a.le-chip-btn { display: inline-flex; align-items: center; justify-content: cent
 .le-add-row:disabled { opacity: .55; cursor: default; }
 .le-add-row-name { font-size: 14px; font-weight: 500; }
 .le-add-row-meta { font-size: 12px; color: var(--le-muted, #6b6d73); }
+.le-insert.is-drop-guide, .le-insert.is-drop-guide * { pointer-events: none !important; }
 .le-builder-layout:focus-visible, .le-builder-block:focus-visible { outline: 2px solid var(--le-blue); outline-offset: 2px; }
 .le-color { width: 56px; height: 38px; cursor: pointer; border: 1px solid var(--le-field); border-radius: 10px; background: #fff; padding: 3px; }
 .le-range { display: block; width: 100%; accent-color: var(--le-accent, #2563eb); cursor: pointer; }

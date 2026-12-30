@@ -7094,9 +7094,10 @@ const bootLiveEdit = () => {
         const blockLabel = (kind) => BUILDER_BLOCKS[kind]?.label ?? (window.liveEditPages?.blocks ?? []).find((block) => block?.kind === kind)?.label ?? kind;
         const blockIcon = (kind) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${BUILDER_BLOCKS[kind]?.icon ?? HOST_BLOCK_ICONS[kind] ?? '<rect x="4" y="4" width="16" height="16" rx="2"/>'}</svg>`;
 
-        const addContainerBlock = async (list, sourceId, label, beforeId = null) => {
+        // `alone`: the column holds only this block (a container made for it, its starting heading and line left out)
+        const addContainerBlock = async (list, sourceId, label, beforeId = null, alone = false) => {
             if (!list?.isConnected || !list.closest('.kit-layout')) return;
-            const ids = blockIdsIn(list);
+            const ids = alone ? [] : blockIdsIn(list);
             const id = `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}_${sourceId}`;
             const before = beforeId ? ids.indexOf(beforeId) : -1;
             ids.splice(before < 0 ? ids.length : before, 0, id);
@@ -7297,6 +7298,9 @@ const bootLiveEdit = () => {
         const ADD_PANES = [['blocks', 'Blocks'], ['sections', 'Sections'], ['pages', 'Pages'], ['site', 'Site-wide']];
         let addPane = 'blocks';
         let addQuery = '';
+        // a section dragged from Sections, and a block dropped between two sections (set below, with the page's inserts)
+        let draggedPaletteSection = null;
+        let blockBetweenSections = null;
         const sitewideRows = () => (window.liveEditPages?.library ?? []).filter((section) => section?.sitewide);
         const panesOffered = () => ADD_PANES.filter(([key]) => (key !== 'site' || sitewideRows().length) && (key !== 'pages' || Boolean(window.liveEditPages?.pages)));
         const addRow = (label, meta, onPress, disabled = false) => {
@@ -7349,12 +7353,27 @@ const bootLiveEdit = () => {
                 groups.get(group).push(section);
             }
             for (const [group, inGroup] of groups) {
-                addGroup(inGroup.some((section) => section.kind) ? group : `From your ${group} page`, inGroup.map((section) => addRow(
-                    section.label.replace(/ · \d+ left$/, ''),
-                    '',
-                    () => { if (endList()) openSectionPicker({ list: endList(), after: null, chosen: section.from }); },
-                    !can,
-                )));
+                addGroup(inGroup.some((section) => section.kind) ? group : `From your ${group} page`, inGroup.map((section) => {
+                    const row = addRow(
+                        section.label.replace(/ · \d+ left$/, ''),
+                        '',
+                        () => { if (endList()) openSectionPicker({ list: endList(), after: null, chosen: section.from }); },
+                        !can,
+                    );
+                    // or dragged between two sections: the add window opens on it, pointed there (the design's canvas)
+                    row.draggable = can;
+                    row.title = 'Press to see it, or drag it between two sections';
+                    row.addEventListener('dragstart', (event) => {
+                        draggedPaletteSection = section;
+                        event.dataTransfer?.setData('text/plain', section.from);
+                        if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
+                        drawer.style.pointerEvents = 'none';
+                        // the line that shows where it goes is drawn under the pointer: it must not take the drop itself
+                        [ui.sectionInsert, ui.sectionInsertEnd].forEach((handle) => handle?.line.classList.add('is-drop-guide'));
+                    });
+
+                    return row;
+                }));
             }
         };
         const renderPagesPane = () => {
@@ -7527,7 +7546,8 @@ const bootLiveEdit = () => {
                 const palette = draggedPaletteBlock;
                 draggedPaletteBlock = null;
                 drawer.style.pointerEvents = '';
-                if (!list) return;
+                // between two sections, not in a column: a container is made for it there (blockBetweenSections)
+                if (!list) { await blockBetweenSections?.(palette, event); return; }
                 event.preventDefault();
                 const target = event.target.closest?.('[data-edit-item]');
                 await addContainerBlock(list, palette.sourceId, palette.label, target?.parentElement === list ? target.dataset.editItem : null);
@@ -12899,6 +12919,70 @@ const bootLiveEdit = () => {
                 drawEndInsert();
             });
         });
+        /*
+         * Dragging from the Add panel (direction A's canvas: "Drag a widget between sections to make a new container";
+         * first built in live-edit PR #78, carried over here onto the merged panel). A section dragged from Sections:
+         * the line shows where it goes, and the drop opens the add window on it, pointed there. A block dropped between
+         * two sections, not in a column: a single container is added there and the block goes in it once the page is
+         * drawn again (le-block-for-container, below).
+         */
+        let sectionDropAt = null;
+        const endDrag = () => {
+            draggedPaletteSection = null;
+            sectionDropAt = null;
+            drawer.style.pointerEvents = '';
+            [ui.sectionInsert, ui.sectionInsertEnd].forEach((handle) => handle?.line.classList.remove('is-drop-guide'));
+            drawInsert(ui.sectionInsert, null);
+        };
+        blockBetweenSections = async (palette, event) => {
+            const under = sectionUnder(event.target);
+            const at = under ? insertionNear(under.list, under.section, event.clientY) : null;
+            drawInsert(ui.sectionInsert, null);
+            const single = (window.liveEditPages?.library ?? []).find((section) => section.from === 'kit.layout.container');
+            const builder = window.liveEditPages;
+            if (!at || !single || !canAddSections() || !arrangementIsFree()) return;
+            event.preventDefault();
+            const id = newAddedId();
+            try {
+                await saveSetting(builder.structureKey, addedWith(builder.added, id, single.from, builder.beside, null));
+                await saveListOrder(at.list, orderWith(blockIdsIn(at.list), `s-${id}`, at.after));
+                try { sessionStorage.setItem('le-block-for-container', JSON.stringify({ container: `s-${id}`, source: palette.sourceId, label: palette.label })); } catch { /* a convenience */ }
+                reloadWithToast(`${palette.label} added ✓`);
+            } catch (error) {
+                notify(error.message || 'That block could not be added there. Try again.');
+            }
+        };
+        document.addEventListener('dragover', (event) => {
+            if (draggedPaletteBlock && !listUnder(event.target)) {
+                const under = sectionUnder(event.target);
+                const at = under ? insertionNear(under.list, under.section, event.clientY) : null;
+                if (!at) return;
+                event.preventDefault();
+                if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+                drawInsert(ui.sectionInsert, at);
+
+                return;
+            }
+            if (!draggedPaletteSection) return;
+            const under = sectionUnder(event.target);
+            const at = under ? insertionNear(under.list, under.section, event.clientY) : null;
+            sectionDropAt = at ?? (endList() ? { list: endList(), after: null } : null);
+            if (!sectionDropAt) return;
+            event.preventDefault();
+            if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+            drawInsert(ui.sectionInsert, at);
+        });
+        document.addEventListener('drop', (event) => {
+            if (!draggedPaletteSection) return;
+            const section = draggedPaletteSection;
+            const at = sectionDropAt;
+            endDrag();
+            if (!at) return;
+            event.preventDefault();
+            closeDrawer(true);
+            openSectionPicker({ list: at.list, after: at.after, chosen: section.from });
+        });
+        document.addEventListener('dragend', () => { if (draggedPaletteSection) endDrag(); });
         const followInserts = () => {
             insertHere = null;
             drawInsert(ui.sectionInsert, null);
@@ -16228,6 +16312,16 @@ const bootLiveEdit = () => {
             // back from adding a container: at it, with its first column chosen in the Add panel's Blocks
             let shownContainer = null;
             try { shownContainer = sessionStorage.getItem('le-show-container'); sessionStorage.removeItem('le-show-container'); } catch { /* a convenience */ }
+            // a block dropped between two sections: its new container is on the page now, and the block goes in it
+            let blockFor = null;
+            try { blockFor = JSON.parse(sessionStorage.getItem('le-block-for-container') ?? 'null'); sessionStorage.removeItem('le-block-for-container'); } catch { /* a convenience */ }
+            const forContainer = blockFor ? [...document.querySelectorAll('[data-edit-item]')].find((entry) => entry.dataset.editItem === blockFor.container) : null;
+            const blockList = forContainer?.querySelector('[data-kit-container-blocks]');
+            if (blockList && typeof blockFor.source === 'string' && /^block-[a-z0-9-]+$/.test(blockFor.source)) {
+                if (!document.body.classList.contains('editing')) setEditing(true);
+                forContainer.scrollIntoView({ block: 'center' });
+                void addContainerBlock(blockList, blockFor.source, String(blockFor.label || 'Block'), null, true);
+            }
             const container = shownContainer ? [...document.querySelectorAll('[data-edit-item]')].find((entry) => entry.dataset.editItem === shownContainer) : null;
             if (container) {
                 if (!document.body.classList.contains('editing')) setEditing(true);
