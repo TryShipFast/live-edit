@@ -602,6 +602,39 @@ const bootLiveEdit = () => {
             return parts.length === 0;
         };
 
+        /** The animations an owner can pick (the host's motion script plays each the same way). */
+        const MOTIONS = [
+            ['', 'As designed'],
+            ['none', 'None'],
+            ['fade', 'Fade in'],
+            ['rise', 'Rise up'],
+            ['slide-left', 'Slide in from the left'],
+            ['slide-right', 'Slide in from the right'],
+            ['zoom', 'Zoom in'],
+            ['cascade', 'One after another'],
+        ];
+
+        // A container's settings strip is not what moves: the container is.
+        const motionTarget = (element) => element?.matches?.('.kit-layout__settings, .kit-layout__settings--container') ? (element.closest('.kit-layout') ?? element) : element;
+
+        /** Plays the chosen animation once on the element being edited, so the choice is seen where it is made. */
+        const playMotion = (element, motion) => {
+            if (!element?.animate || !motion || motion === 'none') return;
+            if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+            const narrow = window.innerWidth < 900;
+            const from = {
+                fade: { opacity: 0 },
+                rise: { opacity: 0, transform: 'translateY(40px)' },
+                'slide-left': narrow ? { opacity: 0, transform: 'translateY(40px)' } : { opacity: 0, transform: 'translateX(-60px)' },
+                'slide-right': narrow ? { opacity: 0, transform: 'translateY(40px)' } : { opacity: 0, transform: 'translateX(60px)' },
+                zoom: { opacity: 0, transform: 'scale(.92)' },
+                cascade: { opacity: 0, transform: 'translateY(30px)' },
+            }[motion];
+            if (!from) return;
+            const parts = motion === 'cascade' ? [...(element.querySelector('.kit-layout__columns, [data-edit-list]') ?? element).children].filter((child) => child.offsetParent !== null) : [element];
+            parts.forEach((part, index) => part.animate([from, { opacity: 1, transform: 'none' }], { duration: 700, delay: index * 120, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' }));
+        };
+
         const STYLE_LABELS = {
             background: 'Background colour',
             backgroundImage: 'Background image',
@@ -622,6 +655,8 @@ const bootLiveEdit = () => {
             marginY: 'Space around it, above and below',
             marginX: 'Space around it, left and right',
             radius: 'Corner rounding',
+            // how it comes in as a visitor scrolls to it (owner, 30 Dec 2026: "build a website myself with animations")
+            motion: 'Animation',
         };
 
         const styleField = (name, type, value, element) => {
@@ -833,6 +868,28 @@ const bootLiveEdit = () => {
                 });
                 input.value = value ?? '';
                 wrap.append(input);
+            } else if (type === 'motion') {
+                /*
+                 * How it comes in as a visitor scrolls to it, in the words Wix and Squarespace use for the same choice.
+                 * The published page plays it with GSAP (the host's motion script reads the --le-motion this writes);
+                 * here it plays once on the element as it is picked, so the owner sees what they chose.
+                 */
+                const input = document.createElement('select');
+                input.className = 'le-input';
+                input.dataset.styleProp = name;
+                const several = element?.matches?.('.kit-layout__settings--container, .kit-layout__columns, .kit-layout__column, [data-edit-list], [data-edit-section], section') === true;
+                MOTIONS.filter(([v]) => v !== 'cascade' || several || value === 'cascade').forEach(([v, label]) => {
+                    const option = document.createElement('option');
+                    option.value = v;
+                    option.textContent = label;
+                    input.append(option);
+                });
+                input.value = value ?? '';
+                input.addEventListener('change', () => playMotion(motionTarget(element), input.value));
+                const hint = document.createElement('div');
+                hint.className = 'le-hint';
+                hint.textContent = 'Plays as visitors scroll to it on your published website.';
+                wrap.append(input, hint);
             } else if (name === 'fontSize' || type === 'lineHeight' || ['paddingX', 'paddingY', 'marginX', 'marginY', 'columnGap', 'gap', 'radius'].includes(name)) {
                 /*
                  * Steps of a scale, not any number: a size typed freely ("17", "23") drifts a site
@@ -904,6 +961,7 @@ const bootLiveEdit = () => {
             marginY: 'px',
             radius: 'px',
             hidden: 'toggle',
+            motion: 'motion',
         };
 
         const addStyleFields = (styleKey, propNames, element) => {
@@ -920,7 +978,10 @@ const bootLiveEdit = () => {
             group.open = !drawerFields.querySelector('textarea, input:not([type=checkbox]), select, .le-image');
             const heading = document.createElement('summary');
             heading.className = 'le-section-heading';
-            heading.textContent = 'Style: colour, size and spacing';
+            // its animation named where an owner looks for it (owner, 30 Dec 2026: "build a website myself with animations")
+            heading.textContent = stylePropsFor && (element ? stylePropsFor(element, propNames) : propNames).includes('motion') && ((window.liveEditStyleProps ?? {}).motion ?? KINDS_OF_STYLE.motion)
+                ? 'Style: colour, size, spacing and animation'
+                : 'Style: colour, size and spacing';
             group.append(heading);
             drawerFields.append(group);
             let offered = 0;
@@ -1062,6 +1123,7 @@ const bootLiveEdit = () => {
                         contentAlign: value === 'left' ? 'margin-left:0 !important;margin-right:auto !important;' : value === 'right' ? 'margin-left:auto !important;margin-right:0 !important;' : value === 'center' ? 'margin-left:auto !important;margin-right:auto !important;' : '',
                         columnRatio: '',
                         pinColor: `fill:${value} !important;`,
+                        motion: `--le-motion:${value};`,
                     }[prop] ?? '';
                 if (prop === 'paddingY') css += `section${selector}>div{padding-top:0 !important;padding-bottom:0 !important}`;
             }

@@ -60,6 +60,7 @@ class StyleTest extends TestCase
             'marginX' => 'px',
             'pinColor' => 'color',
             'hidden' => 'toggle',
+            'motion' => 'motion',
         ]);
     }
 
@@ -145,6 +146,21 @@ class StyleTest extends TestCase
         $this->assertStringContainsString('column-gap:24px !important;', $css);
         $this->assertStringContainsString('margin-top:16px !important;margin-bottom:16px !important;', $css);
         $this->assertStringContainsString('fill:#123456 !important;', $css);
+    }
+
+    public function test_an_animation_is_saved_and_written_for_the_hosts_motion_script(): void
+    {
+        $response = $this->postJson($this->url(), ['key' => 'layout-cards', 'props' => ['motion' => 'cascade']], $this->as($this->session));
+
+        $response->assertOk();
+        $this->assertStringContainsString('[data-style="layout-cards"]{--le-motion:cascade;}', StyleCss::render([], ['layout-cards' => ['motion' => 'cascade']]));
+    }
+
+    public function test_an_animation_has_to_be_one_offered(): void
+    {
+        $this->postJson($this->url(), ['key' => 'layout-cards', 'props' => ['motion' => 'spin;color:red']], $this->as($this->session))
+            ->assertUnprocessable();
+        $this->assertSame('', StyleCss::render([], ['layout-cards' => ['motion' => 'spin;color:red']]));
     }
 
     public function test_the_space_between_a_lists_cards_is_saved_and_rendered(): void
