@@ -265,9 +265,11 @@ export function createChat({ shadow, request, showSaved, openPhoto, openPublish,
     shadow.append(panel);
 
     const showCredits = () => {
+        // a whole page built from one description costs more, said where they look before they ask (owner, 30 Dec 2026)
+        const page = credits && Number(credits.page_cost) > Number(credits.cost ?? 1) ? `, a whole page ${credits.page_cost}` : '';
         foot.textContent = credits && typeof credits.balance === 'number'
-            ? `Each message uses ${credits.cost ?? 1} AI credit. ${credits.balance} left.`
-            : 'Each message uses 1 AI credit.';
+            ? `Each message uses ${credits.cost ?? 1} AI credit${page}. ${credits.balance} left.`
+            : `Each message uses 1 AI credit${page}.`;
     };
 
     const scrollDown = () => { list.scrollTop = list.scrollHeight; };

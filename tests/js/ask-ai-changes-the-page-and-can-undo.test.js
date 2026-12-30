@@ -77,6 +77,15 @@ describe('Ask AI', () => {
         delete window.liveEditChat;
     });
 
+    it('says what a whole page costs beside the box, when the host prices it above a message', () => {
+        // owner, 30 Dec 2026, on a card: "3 credits a page"
+        sessionStorage.clear();
+        window.liveEditChat = { balance: { balance: 12, cost: 1, page_cost: 3 } };
+        chatWith([]);
+        expect(host.querySelector('.le-chat-foot').textContent).toBe('Each message uses 1 AI credit, a whole page 3. 12 left.');
+        delete window.liveEditChat;
+    });
+
     it('greets with suggestions from the page and sends the page with the message', async () => {
         chatWith([() => answer({ reply: 'I made it shorter.', changes: [], cards: [], undo: [], credits: { balance: 9, cost: 1 } })]);
 

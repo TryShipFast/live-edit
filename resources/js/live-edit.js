@@ -425,6 +425,10 @@ const bootLiveEdit = () => {
         // The product grid can run a product's option action on this page or on the product page after a visit.
         // Keep Ask AI's action handler in the editor scope so both paths use the same saved list action.
         let chatAct = null;
+        // a section list's order with what was added since it was drawn (openSectionPicker; one redraw after Ask AI adds several)
+        const ORDER_NOT_DRAWN = new WeakMap();
+        // the section last added to a list since it was drawn: Ask AI's next section with no place asked goes after it
+        const LAST_NOT_DRAWN = new WeakMap();
         // Publishing asked for in Ask AI ("publish my changes"): the Publish button's own checks and request, set once
         // the editor knows what is waiting (whenPublishingKnown, below)
         let publishFromChat = null;
@@ -7691,7 +7695,7 @@ const bootLiveEdit = () => {
         const formsGroup = () => (window.liveEditPages?.library ?? []).find((section) => section.kind === 'form')?.page ?? null;
 
         // `added`: Ask AI is told once it is added, and draws the page again after its answer (chatAct 'add_section')
-        const openSectionPicker = ({ list, after = null, only = null, added = null, chosen = null }) => {
+        const openSectionPicker = ({ list, after = null, only = null, added = null, chosen = null, afterNotDrawn = null }) => {
             const builder = window.liveEditPages;
             if (!canAddSections() || !list?.dataset?.editList) return null;
             if (!arrangementIsFree()) return null;
@@ -7751,6 +7755,8 @@ const bootLiveEdit = () => {
                 upgrade: window.liveEditEditor?.billing ?? null,
                 add: async (section, chosen) => {
                     if (chosen !== undefined) after = chosen;
+                    // just after a section added a moment ago and not drawn yet, so it is in no place list (Ask AI, chatAct)
+                    if (afterNotDrawn) after = afterNotDrawn;
                     /*
                      * A video or a map is added with what was typed for it in this window (embeds.js): a video's link is
                      * read by the host first, so a link that is not a video is refused here, before anything is added.
@@ -7771,7 +7777,8 @@ const bootLiveEdit = () => {
                         }
                     }
                     const id = newAddedId();
-                    const order = [...list.children].filter((child) => child.dataset.editItem).map((child) => child.dataset.editItem);
+                    // what was added since the page was last drawn counts too (Ask AI adds several before one redraw)
+                    const order = ORDER_NOT_DRAWN.get(list) ?? [...list.children].filter((child) => child.dataset.editItem).map((child) => child.dataset.editItem);
                     // On the left: just before its partner; on the right: just after it.
                     const beside = aChartOrTable(section) ? besidePlace(after) : null;
                     if (beside) {
@@ -7782,8 +7789,18 @@ const bootLiveEdit = () => {
                     }
                     handle.allowDismiss(false);
                     try {
-                        await saveSetting(builder.structureKey, addedWith(builder.added, id, section.from, builder.beside, beside));
-                        await saveListOrder(list, orderWith(order, `s-${id}`, after));
+                        const saved = JSON.parse(addedWith(builder.added, id, section.from, builder.beside, beside));
+                        await saveSetting(builder.structureKey, JSON.stringify(saved));
+                        const nextOrder = orderWith(order, `s-${id}`, after);
+                        await saveListOrder(list, nextOrder);
+                        /*
+                         * Kept in memory until the page is drawn again, so a second add before that (Ask AI building
+                         * a whole page in one answer) adds to this one instead of saving over it.
+                         */
+                        builder.added = saved.added;
+                        builder.beside = saved.beside ?? {};
+                        ORDER_NOT_DRAWN.set(list, nextOrder);
+                        LAST_NOT_DRAWN.set(list, `s-${id}`);
                         if (embedded) {
                             try { sessionStorage.setItem(EMBED_PENDING, JSON.stringify({ ...embedded, item: `s-${id}` })); } catch { /* added; its panel takes the link */ }
                         }
@@ -14448,7 +14465,9 @@ const bootLiveEdit = () => {
                         window.liveEditPages.library = [...(window.liveEditPages.library ?? []), builtEntry];
                     }
                     let addedSection = null;
-                    const handle = openSectionPicker({ list, after: action.after ?? null, only: action.form ? formsGroup() : null, added: (section) => { addedSection = section; } });
+                    // "build my home page": each section with no place asked follows the one added just before it, in the order told
+                    const afterNotDrawn = action.after ? null : (LAST_NOT_DRAWN.get(list) ?? null);
+                    const handle = openSectionPicker({ list, after: action.after ?? null, afterNotDrawn, only: action.form ? formsGroup() : null, added: (section) => { addedSection = section; } });
                     if (!handle) return { ok: false, error: 'Sections cannot be added on this page.' };
                     await settled();
                     const wanted = String(action.name ?? '').toLowerCase();
