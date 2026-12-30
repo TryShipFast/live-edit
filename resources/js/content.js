@@ -1470,6 +1470,7 @@ export const styleRules = (key, props) => {
             contentAlign: value === 'left' ? 'margin-left:0 !important;margin-right:auto !important;' : value === 'right' ? 'margin-left:auto !important;margin-right:0 !important;' : value === 'center' ? 'margin-left:auto !important;margin-right:auto !important;' : '',
             columnRatio: '',
             pinColor: `fill:${value} !important;`,
+            motion: `--le-motion:${value};`,
         }[prop] ?? '';
     }
 

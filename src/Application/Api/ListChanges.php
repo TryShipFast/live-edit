@@ -221,6 +221,7 @@ class ListChanges
             'marginX' => 'Space around it, left and right',
             'radius' => 'Corner rounding',
             'hidden' => 'Taken off the page',
+            'motion' => 'Animation',
         ];
 
         return collect($props)

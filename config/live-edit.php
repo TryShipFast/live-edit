@@ -199,6 +199,8 @@ return [
         'textAlign' => 'align',
         'radius' => 'px',
         'hidden' => 'toggle',
+        // how it comes in as a visitor scrolls to it: rendered as --le-motion, played by the host's motion script
+        'motion' => 'motion',
     ],
 
     // Allowed values for any field named "icon" (rendered as a visual grid).

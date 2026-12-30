@@ -74,6 +74,9 @@ class StyleCss
                         default => '',
                     },
                     'pinColor' => "fill:{$value} !important;",
+                    // read by the host's motion script (GSAP), which plays it as a visitor scrolls to it; a custom
+                    // property draws nothing by itself, so a page without that script just shows the element
+                    'motion' => in_array($value, ['none', 'fade', 'rise', 'slide-left', 'slide-right', 'zoom', 'cascade'], true) ? "--le-motion:{$value};" : '',
                     default => '',
                 };
             }
