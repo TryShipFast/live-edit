@@ -52,9 +52,10 @@ describe("the website's own cookie note", () => {
 });
 
 describe('the bar', () => {
-    it('keeps Brand, Changes, Page builder, Redo and Help in More at every width', () => {
+    it('keeps Brand, Changes, Redo and Help in More at every width, and + Add on the bar in + Section\'s place', () => {
         const chrome = source('resources/js/chrome.js');
-        expect(chrome).toContain('const tucked = [redoButton, helpButton, brandButton, changesButton, pageBuilderButton]');
+        expect(chrome).toContain('const tucked = [redoButton, helpButton, brandButton, changesButton]');
+        expect(chrome).toContain("el('button', 'le-bar-btn le-when-roomy', '+ Add')");
         expect(chrome).toContain('.le-toolbar.has-more .le-more { display: inline-flex; }');
     });
 });
