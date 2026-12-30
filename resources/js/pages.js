@@ -967,7 +967,7 @@ export async function drawnOffScreen(markup, width, script) {
     }
 }
 
-export function renderSectionBrowser({ container, library, add, multiple = false, onChange = () => {}, fetchPage = (href) => fetch(href).then((r) => r.text()), actionLabel = 'Add this section', only = null, places = [], place = null, drawWith = null, upgrade = null, onLook = null }) {
+export function renderSectionBrowser({ container, library, add, multiple = false, onChange = () => {}, fetchPage = (href) => fetch(href).then((r) => r.text()), actionLabel = 'Add this section', only = null, places = [], place = null, drawWith = null, upgrade = null, onLook = null, start = null }) {
     // A label may follow what is being looked at ("Add this table"), or be one for everything.
     const labelFor = (section) => (typeof actionLabel === 'function' ? actionLabel(section) : actionLabel);
     const wrap = el('div', 'le-browser');
@@ -1307,7 +1307,9 @@ export function renderSectionBrowser({ container, library, add, multiple = false
     };
     search.addEventListener('input', draw);
     draw();
-    const first = grouped(library).find((group) => showing === null || group.page === showing)?.sections[0];
+    // `start`: the one pressed in the drawer's Add panel, shown first (its group's tab is chosen by the caller)
+    const first = (start && (library ?? []).find((section) => section.from === start))
+        ?? grouped(library).find((group) => showing === null || group.page === showing)?.sections[0];
     if (first) show(first);
 
     return { chosen: () => [...on], focus: () => search.focus(), say };

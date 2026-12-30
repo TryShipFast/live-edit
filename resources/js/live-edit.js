@@ -43,7 +43,7 @@ import { cardOf as productCardOf, cardSettingsChanged, listsOf as listsInCard, r
 import { lineForPart, rowsFrom } from './made-from.js';
 import { renderCsvImport, renderNewCollection, renderSearchPanel, renderTableEditor } from './collections-panel.js';
 import { renderImport, undoTheLastImport, UNDO_KEY } from './catalogue.js';
-import { AT_THE_TOP, aChartOrTable, addedWith, besidePlace, describeStructure, factTargets, hrefTo, legalPageCopy, namesItsPage, newAddedId, pageSharedByCards, nounFor, orderWith, pageBase, pageOfLink, firstLike, makeCategory, renderCategoryProducts, renderNewCategory, renderNewPage, renderSectionBrowser, renamedPageAddress } from './pages.js';
+import { AT_THE_TOP, aChartOrTable, addedWith, besidePlace, describeStructure, factTargets, hrefTo, legalPageCopy, namesItsPage, newAddedId, pageSharedByCards, nounFor, orderWith, pageBase, pageOfLink, firstLike, makeCategory, renderCategoryProducts, renderNewCategory, renderNewPage, renderSectionBrowser, renamedPageAddress, grouped } from './pages.js';
 import { legalPageStart, menuOrder, renderPagesList, startsOffered, whenSaid } from './pages-list.js';
 import { LEAVE_QUESTION, guardLeaving } from './unsaved.js';
 import { insertionNear, sectionName, sectionUnder, shownSectionLists, shownSections } from './section-inserter.js';
@@ -1486,7 +1486,7 @@ const bootLiveEdit = () => {
             else seoPanel?.unpreview();
             if (name === 'Shop') renderShop();
             if (name === 'Search') renderSearch();
-            if (name === 'Page builder') renderPageBuilder();
+            if (name === 'Add') renderPageBuilder();
             drawerTabs[name]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         };
 
@@ -7059,6 +7059,8 @@ const bootLiveEdit = () => {
         let selectedContainerList = null;
         let draggedContainerBlock = null;
         let draggedPaletteBlock = null;
+        // a section dragged from the Add panel's Sections tab, dropped between two sections (renderSectionsTab)
+        let draggedPaletteSection = null;
         const blockIdsIn = (list) => [...list.children].filter((child) => child.dataset.editItem).map((child) => child.dataset.editItem);
         // The groups an owner reads the blocks under (PAGE-BUILDER-REORGANISATION.md 3a, owner, 29 Dec 2026: "they should
         // added to the drawer", "to be added into a container via drag and drop"). The host can offer more blocks
@@ -7116,9 +7118,149 @@ const bootLiveEdit = () => {
             }
         };
 
+        /*
+         * The Add panel (owner, 29 Dec 2026, direction A, "One Add panel": + Section, the Page builder and New page in
+         * one place): Blocks, Sections, Pages and Site-wide, each a tab of the same drawer. A section or a site-wide part
+         * pressed or dragged opens the add window on it, already pointed at where it goes, to set it up and Add.
+         */
+        let addTab = 'Blocks';
+        const siteWideEntries = () => (window.liveEditPages?.library ?? []).filter((section) => section.siteWide);
+        const addTabs = () => [
+            'Blocks',
+            ...((window.liveEditPages?.library ?? []).some((section) => !section.siteWide) ? ['Sections'] : []),
+            ...(window.liveEditPages ? ['Pages'] : []),
+            ...(siteWideEntries().length ? ['Site-wide'] : []),
+        ];
+        const pickSection = (section, after = null) => {
+            const list = endList();
+            if (!list) { notify('A section cannot be added to this page.'); return; }
+            closeDrawer(true);
+            openSectionPicker({ list, after, start: section.from });
+        };
+        const sectionTile = (section) => {
+            const tile = document.createElement('button');
+            tile.type = 'button';
+            tile.className = 'le-add-section';
+            tile.dataset.from = section.from;
+            tile.textContent = section.label;
+            tile.title = `Add ${section.label.toLowerCase()}: press, or drag it between two sections`;
+            tile.draggable = !section.siteWide;
+            tile.addEventListener('click', () => pickSection(section));
+            tile.addEventListener('dragstart', (event) => {
+                draggedPaletteSection = section;
+                event.dataTransfer?.setData('text/plain', section.from);
+                if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
+                drawer.style.pointerEvents = 'none';
+                // the line that shows where it goes is drawn under the pointer: it must not take the drop itself
+                [ui.sectionInsert, ui.sectionInsertEnd].forEach((handle) => handle?.line.classList.add('is-drop-guide'));
+            });
+
+            return tile;
+        };
+        const renderSectionsTab = (siteWide) => {
+            const intro = document.createElement('p');
+            intro.className = 'le-hint le-builder-intro';
+            intro.textContent = siteWide
+                ? 'These show on every page you choose, not in one place: a chat button, a pop-up. Press one to set it up.'
+                : 'Press a section to see it and choose where it goes, or drag it between two sections on the page.';
+            drawerFields.append(intro);
+            const entries = (window.liveEditPages?.library ?? []).filter((section) => Boolean(section.siteWide) === siteWide);
+            let search = null;
+            const groupsBox = document.createElement('div');
+            const draw = () => {
+                groupsBox.replaceChildren();
+                const shown = grouped(entries, search?.value ?? '');
+                if (!shown.length) groupsBox.append(Object.assign(document.createElement('p'), { className: 'le-hint', textContent: 'Nothing by that name. Try a word from its heading.' }));
+                for (const { page, sections } of shown) {
+                    const heading = document.createElement('div');
+                    heading.className = 'le-builder-group';
+                    heading.textContent = page;
+                    const tiles = document.createElement('div');
+                    tiles.className = 'le-add-sections';
+                    tiles.dataset.group = page;
+                    sections.forEach((section) => tiles.append(sectionTile(section)));
+                    groupsBox.append(heading, tiles);
+                }
+            };
+            if (!siteWide && entries.length > 8) {
+                search = document.createElement('input');
+                search.type = 'search';
+                search.className = 'le-input le-add-search';
+                search.placeholder = 'Find a section: team, prices, questions...';
+                search.setAttribute('aria-label', 'Find a section');
+                search.addEventListener('input', draw);
+                drawerFields.append(search);
+            }
+            draw();
+            drawerFields.append(groupsBox);
+            if (!siteWide) {
+                const all = document.createElement('button');
+                all.type = 'button';
+                all.className = 'le-btn-outline le-add-browse';
+                all.textContent = 'See them all with a preview';
+                all.addEventListener('click', () => {
+                    const list = endList();
+                    if (!list) return;
+                    closeDrawer(true);
+                    openSectionPicker({ list, after: null });
+                });
+                drawerFields.append(all);
+            }
+        };
+        const renderPagesTab = () => {
+            const builder = window.liveEditPages;
+            const intro = document.createElement('p');
+            intro.className = 'le-hint le-builder-intro';
+            intro.textContent = 'Add a page, or open one of yours to change it.';
+            const make = document.createElement('button');
+            make.type = 'button';
+            make.className = 'le-btn le-add-new-page';
+            make.textContent = '+ New page';
+            make.addEventListener('click', () => openNewPage());
+            drawerFields.append(intro, make);
+            const pages = (builder?.pages ?? []).filter((page) => typeof page?.id === 'string');
+            if (!pages.length) return;
+            const heading = document.createElement('div');
+            heading.className = 'le-builder-group';
+            heading.textContent = 'Your pages';
+            const list = document.createElement('div');
+            list.className = 'le-add-pages';
+            for (const page of pages) {
+                const open = document.createElement('button');
+                open.type = 'button';
+                open.className = 'le-add-page';
+                open.textContent = page.title || (page.id === '' ? 'Home' : page.id);
+                if (page.id === builder.page) { open.disabled = true; open.title = 'You are on this page'; }
+                open.addEventListener('click', () => leaving.leave(() => { sessionStorage.setItem('tb_editing', '1'); window.location.href = `${builder.editorBase ?? ''}${page.id}`; }));
+                list.append(open);
+            }
+            drawerFields.append(heading, list);
+        };
         const renderPageBuilder = () => {
-            drawerTitle.textContent = 'Page builder';
+            drawerTitle.textContent = 'Add';
             drawerFields.replaceChildren();
+            const tabs = addTabs();
+            if (!tabs.includes(addTab)) addTab = 'Blocks';
+            if (tabs.length > 1) {
+                const bar = document.createElement('div');
+                bar.className = 'le-add-tabs';
+                bar.setAttribute('role', 'tablist');
+                bar.setAttribute('aria-label', 'What to add');
+                for (const name of tabs) {
+                    const tab = document.createElement('button');
+                    tab.type = 'button';
+                    tab.className = 'le-add-tab';
+                    tab.setAttribute('role', 'tab');
+                    tab.setAttribute('aria-selected', String(name === addTab));
+                    tab.textContent = name;
+                    tab.addEventListener('click', () => { addTab = name; renderPageBuilder(); });
+                    bar.append(tab);
+                }
+                drawerFields.append(bar);
+            }
+            if (addTab === 'Sections') { renderSectionsTab(false); return; }
+            if (addTab === 'Site-wide') { renderSectionsTab(true); return; }
+            if (addTab === 'Pages') { renderPagesTab(); return; }
             const intro = document.createElement('p');
             intro.className = 'le-hint le-builder-intro';
             intro.textContent = selectedContainerList?.isConnected
@@ -7284,8 +7426,9 @@ const bootLiveEdit = () => {
 
         const chooseContainerBlock = (list = null) => {
             selectedContainerList = list?.isConnected ? list : null;
+            addTab = 'Blocks';
             if (!document.body.classList.contains('editing')) setEditing(true);
-            showTab('Page builder');
+            showTab('Add');
             if (!drawer.classList.contains('is-open')) openDrawer();
         };
         const listUnder = (target) => target?.closest?.('[data-kit-container-blocks]')
@@ -7432,7 +7575,7 @@ const bootLiveEdit = () => {
         const formsGroup = () => (window.liveEditPages?.library ?? []).find((section) => section.kind === 'form')?.page ?? null;
 
         // `added`: Ask AI is told once it is added, and draws the page again after its answer (chatAct 'add_section')
-        const openSectionPicker = ({ list, after = null, only = null, added = null }) => {
+        const openSectionPicker = ({ list, after = null, only = null, added = null, start = null }) => {
             const builder = window.liveEditPages;
             if (!canAddSections() || !list?.dataset?.editList) return null;
             if (!arrangementIsFree()) return null;
@@ -7483,6 +7626,7 @@ const bootLiveEdit = () => {
                 library: builder.library,
                 drawWith: builder.kitData ?? null,
                 only,
+                start,
                 places: shown.length ? places : [],
                 place: startAt,
                 actionLabel: (section) => (section ? `Add this ${nounFor(section)}` : (aForm ? 'Add this form' : 'Add this section')),
@@ -12723,6 +12867,44 @@ const bootLiveEdit = () => {
                 drawEndInsert();
             });
         });
+        /*
+         * A section dragged from the Add panel: the line shows where it would go, between two sections, and dropping it
+         * opens the add window on it, pointed there, to set it up and Add (as + between two sections does).
+         */
+        let sectionDropAt = null;
+        document.addEventListener('dragover', (event) => {
+            if (!draggedPaletteSection) return;
+            const under = sectionUnder(event.target);
+            const at = under ? insertionNear(under.list, under.section, event.clientY) : null;
+            const fallback = !at && endList() ? { list: endList(), after: null } : null;
+            sectionDropAt = at ?? fallback;
+            if (!sectionDropAt) return;
+            event.preventDefault();
+            if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+            drawInsert(ui.sectionInsert, at);
+        });
+        document.addEventListener('drop', (event) => {
+            if (!draggedPaletteSection) return;
+            const section = draggedPaletteSection;
+            const at = sectionDropAt;
+            draggedPaletteSection = null;
+            sectionDropAt = null;
+            drawer.style.pointerEvents = '';
+            [ui.sectionInsert, ui.sectionInsertEnd].forEach((handle) => handle?.line.classList.remove('is-drop-guide'));
+            drawInsert(ui.sectionInsert, null);
+            if (!at) return;
+            event.preventDefault();
+            closeDrawer(true);
+            openSectionPicker({ list: at.list, after: at.after, start: section.from });
+        });
+        document.addEventListener('dragend', () => {
+            if (!draggedPaletteSection) return;
+            draggedPaletteSection = null;
+            sectionDropAt = null;
+            drawer.style.pointerEvents = '';
+            [ui.sectionInsert, ui.sectionInsertEnd].forEach((handle) => handle?.line.classList.remove('is-drop-guide'));
+            drawInsert(ui.sectionInsert, null);
+        });
         const followInserts = () => {
             insertHere = null;
             drawInsert(ui.sectionInsert, null);
@@ -12768,16 +12950,22 @@ const bootLiveEdit = () => {
             if (document.body.classList.contains('editing')) drawEndInsert();
             else hideInserts();
         };
+        // The bar's "+ Section" opens the Add panel at its Sections (direction A, "One Add panel"; owner, 29 Dec 2026:
+        // "we need to rethink the add a section"): one place for blocks, sections, pages and what shows site-wide.
         ui.sectionsButton?.addEventListener('click', () => {
             if (!document.body.classList.contains('editing')) setEditing(true);
-            const list = endList();
-            if (list) openSectionPicker({ list, after: null });
+            if (!endList()) return;
+            addTab = 'Sections';
+            onceItIsSafe(() => {
+                openDrawer();
+                showTab('Add');
+            });
         });
         ui.pageBuilderButton?.addEventListener('click', () => {
             if (!document.body.classList.contains('editing')) setEditing(true);
             onceItIsSafe(() => {
                 openDrawer();
-                showTab('Page builder');
+                showTab('Add');
             });
         });
         ui.formButton?.addEventListener('click', () => {
@@ -16075,7 +16263,7 @@ const bootLiveEdit = () => {
                     ?? null;
                 if (form && formsAreShaped()) {
                     selectedContainerList = list;
-                    showTab('Page builder');
+                    showTab('Add');
                     openDrawer();
                     window.setTimeout(() => openFormBuilder(form), 250);
                 }

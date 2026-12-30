@@ -1465,6 +1465,20 @@ a.le-chip-btn { display: inline-flex; align-items: center; justify-content: cent
 .le-builder-block-icon { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 9px; background: var(--le-soft); color: var(--le-ink); }
 .le-builder-block-icon svg { display: block; width: 22px; height: 22px; }
 .le-builder-blocks-title { margin-top: 16px; }
+.le-insert.is-drop-guide, .le-insert.is-drop-guide * { pointer-events: none !important; }
+.le-add-tabs { display: flex; gap: 4px; margin: 0 0 14px; padding: 4px; border-radius: 10px; background: var(--le-soft, #f1f2f4); }
+.le-add-tab { flex: 1; min-height: 36px; padding: 6px 8px; border: 0; border-radius: 7px; background: transparent; color: inherit; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.le-add-tab[aria-selected="true"] { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.le-add-tab:focus-visible, .le-add-section:focus-visible, .le-add-page:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.le-add-sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.le-add-section { min-height: 52px; padding: 10px 12px; border: 1px solid var(--le-line, #e3e4e8); border-radius: 10px; background: #fff; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: grab; }
+.le-add-section:hover, .le-add-page:hover { border-color: #2563eb; }
+.le-add-search { width: 100%; margin: 0 0 6px; }
+.le-add-browse { width: 100%; margin-top: 16px; }
+.le-add-new-page { width: 100%; }
+.le-add-pages { display: flex; flex-direction: column; gap: 6px; }
+.le-add-page { min-height: 44px; padding: 10px 12px; border: 1px solid var(--le-line, #e3e4e8); border-radius: 10px; background: #fff; color: inherit; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.le-add-page:disabled { opacity: .6; cursor: default; }
 .le-builder-group { margin: 14px 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--le-muted, #6b6d73); }
 .le-builder-layout:focus-visible, .le-builder-block:focus-visible { outline: 2px solid var(--le-blue); outline-offset: 2px; }
 .le-color { width: 56px; height: 38px; cursor: pointer; border: 1px solid var(--le-field); border-radius: 10px; background: #fff; padding: 3px; }
@@ -2594,7 +2608,7 @@ export function createChrome() {
     pagesButton.hidden = !window.liveEditPages;
 
     /* The builder needs a route before the first container exists. */
-    const pageBuilderButton = el('button', 'le-bar-btn le-when-roomy', 'Page builder');
+    const pageBuilderButton = el('button', 'le-bar-btn le-when-roomy', 'Add');
     pageBuilderButton.type = 'button';
     pageBuilderButton.title = 'Add a container or blocks to this page';
     pageBuilderButton.hidden = !window.liveEditPages?.library?.length;
@@ -2837,7 +2851,7 @@ export function createChrome() {
         { control: redoButton, label: 'Redo', icon: 'redo' },
         { control: pagesButton, label: 'Pages', icon: 'page' },
         { control: shopButton, label: 'Shop', icon: 'shop' },
-        { control: pageBuilderButton, label: 'Page builder', icon: 'section' },
+        { control: pageBuilderButton, label: 'Add: blocks, sections, pages', icon: 'section' },
         { control: sectionsButton, label: 'Sections', icon: 'section' },
         { control: formButton, label: 'Add a form', icon: 'form' },
         { control: brandButton, label: 'Brand', icon: 'brand' },
@@ -3054,7 +3068,7 @@ export function createChrome() {
     if (window.liveEditShop?.products?.length || window.liveEditShop?.fields?.length) tabNames.push('Shop');
     // The collections visitors search, where the host hands them over (window.liveEditCollections, collections-panel.js).
     if (window.liveEditCollections) tabNames.push('Search');
-    if (window.liveEditPages?.library?.length) tabNames.push('Page builder');
+    if (window.liveEditPages?.library?.length) tabNames.push('Add');
     tabNames.forEach((name) => {
         const tab = el('button', 'le-tab', name);
         tab.type = 'button';
