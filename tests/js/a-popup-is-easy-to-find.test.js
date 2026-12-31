@@ -49,3 +49,12 @@ describe('the Ask AI box covers nothing while a panel is open', () => {
         expect(editor).toContain("if (ui.root.classList.contains('le-drawer-open') && !event.target.closest?.('input, button')) fromTheBox();");
     });
 });
+
+describe('the cart and the notices wait for their moment too', () => {
+    it('folds several pills into one that says how many, and names a cart once', () => {
+        expect(editor).toContain('`Pop-ups and panels (${found.length})`');
+        expect(editor).toContain("toggle.addEventListener('click', () => { finderOpen = !finderOpen; drawFinder(); });");
+        expect(editor).toContain('if (!head || head.toLowerCase() === kind.toLowerCase()) return kind;');
+        expect(chrome).toContain('.le-finder.is-many:not(.is-expanded) .le-finder-pill { display: none; }');
+    });
+});
