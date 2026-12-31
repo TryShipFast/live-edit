@@ -639,7 +639,9 @@ export const partSettingsOf = (doc, root) => [...root.querySelectorAll('[data-ed
     .slice(0, 20)
     .map((part) => ({
         id: cut(choiceKey(part), 120),
-        name: cut(clean(part.querySelector('h1, h2, h3, h4')?.textContent ?? '') || part.getAttribute('data-label') || 'Part', 80),
+        // a website's header and footer by those names, never by the first heading inside them (a footer's call to action,
+        // "Ready when you are.", named the whole footer to Ask AI)
+        name: cut((part.matches('header, footer') && clean(part.getAttribute('data-label') ?? '')) || clean(part.querySelector('h1, h2, h3, h4')?.textContent ?? '') || part.getAttribute('data-label') || 'Part', 80),
         ...(part.getAttribute('data-kit-part-title') ? { about: cut(part.getAttribute('data-kit-part-title'), 80) } : {}),
         settings: choicesOf(part).map((choice) => {
             const options = optionsFor(choice, doc);
