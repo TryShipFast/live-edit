@@ -14575,9 +14575,22 @@ const bootLiveEdit = () => {
                         await settled();
                         const wanted = String(action.kind ?? '').toLowerCase();
                         const cards = [...ui.shadow.querySelectorAll('.le-modal .le-start')];
-                        const card = cards.find((c) => (c.querySelector('.le-start-name')?.textContent ?? '').toLowerCase().startsWith(wanted)) ?? cards.find((c) => (c.querySelector('.le-start-name')?.textContent ?? '').toLowerCase().includes(wanted));
+                        // a page like a page of the website by its id (`like`: '' is the home page), or by the kind's name
+                        const card = (typeof action.like === 'string' ? cards.find((c) => c.dataset.kindId === action.like) : null)
+                            ?? (typeof action.like === 'string' ? null : cards.find((c) => (c.querySelector('.le-start-name')?.textContent ?? '').toLowerCase().startsWith(wanted)) ?? cards.find((c) => (c.querySelector('.le-start-name')?.textContent ?? '').toLowerCase().includes(wanted)));
                         if (!card) {
-                            const start = legalPageStart(window.liveEditPages, wanted);
+                            // a copy of a page of the website by its id, as the design has it (`like`: '' is the home page,
+                            // whose first section the page's build then fills), or an authored legal page
+                            // (a design whose home page is no starting point, like the Blank starter: its first section,
+                            // home.<name> as every design names its home page's parts)
+                            const homeFirst = () => {
+                                const first = (window.liveEditPages?.library ?? []).find((one) => /^home\./.test(String(one.from ?? '')));
+                                return first ? { id: '', title: 'Home', sections: [first.from], own: [first.from] } : null;
+                            };
+                            const start = typeof action.like === 'string'
+                                ? (window.liveEditPages?.starts ?? []).find((one) => String(one.id ?? '') === action.like && (one.own ?? one.sections ?? []).length > 0)
+                                    ?? (action.like === '' ? homeFirst() : null)
+                                : legalPageStart(window.liveEditPages, wanted);
                             if (!start) {
                                 closeWindow();
                                 return { ok: false, error: `This design has no authored page like “${action.kind}”. Choose an existing page to start from.` };
@@ -14590,7 +14603,8 @@ const bootLiveEdit = () => {
                                 return { ok: false, error: 'That page could not be made here.' };
                             }
                             const { id, title: titleText, added } = pageCopy;
-                            const made = [...(config.made ?? []), { id, title: titleText, menu: false }];
+                            // a page of a website Ask AI builds is in the menu, as a new page made in the window is
+                            const made = [...(config.made ?? []), { id, title: titleText, menu: typeof action.like === 'string' }];
                             try {
                                 await saveSetting(`structure:page:${id}`, JSON.stringify({ added }));
                                 await saveSetting(config.pagesKey, JSON.stringify(made));

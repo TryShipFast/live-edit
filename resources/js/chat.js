@@ -196,12 +196,18 @@ export function createChat({ shadow, request, showSaved, openPhoto, openPublish,
      * Kept with the conversation, for the page it was going to, and sent once.
      */
     let carrying = remembered?.carry && typeof remembered.carry.text === 'string' && typeof remembered.carry.to === 'string' ? remembered.carry : null;
+    /*
+     * A website of several pages from one description (owner, 30 Dec 2026: "they buy tokens to build website with AI
+     * just like they do with lovable and base64"): the pages still to build, each made (or gone to) and its own request
+     * sent there in its turn, a page build of its own; which were built and which could not be, said at the end.
+     */
+    let building = remembered?.building && Array.isArray(remembered.building.pages) ? remembered.building : null;
     let busy = false;
     let about = null;
 
     const remember = () => {
         try {
-            sessionStorage.setItem(memoryKey, JSON.stringify({ log: log.slice(-40), open: !panel.hidden, waiting: waitingToSend, ...(carrying ? { carry: carrying } : {}) }));
+            sessionStorage.setItem(memoryKey, JSON.stringify({ log: log.slice(-40), open: !panel.hidden, waiting: waitingToSend, ...(carrying ? { carry: carrying } : {}), ...(building ? { building } : {}) }));
         } catch { /* private mode: the chat still works */ }
     };
 
@@ -604,7 +610,7 @@ export function createChat({ shadow, request, showSaved, openPhoto, openPublish,
     /* ── sending ──────────────────────────────────────────────── */
 
     // `again`: the message that ran out of credits, sent once they are in; it is already in the conversation
-    async function ask(again = null, { carried = false } = {}) {
+    async function ask(again = null, { carried = false, buildingPage = null } = {}) {
         let text = typeof again === 'string' ? again : input.value.trim();
         const sending = typeof again === 'string' ? null : attached;
         if (!text && sending) text = 'Put this photo on my page';
@@ -636,7 +642,7 @@ export function createChat({ shadow, request, showSaved, openPhoto, openPublish,
             const response = await request('/live-edit/assistant/chat', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ message: text, ...(carried ? { carried: true } : {}), history, page: pageForTheChat(document), tapped: about, busy: await heldNow(), attachments: sending ? [{ id: sending.id, name: String(sending.file.name || 'photo').slice(0, 120) }] : [], voice_seconds: Math.min(voiceSeconds, 600) }),
+                body: JSON.stringify({ message: text, ...(carried ? { carried: true } : {}), ...(buildingPage ? { building: true } : {}), history, page: pageForTheChat(document), tapped: about, busy: await heldNow(), attachments: sending ? [{ id: sending.id, name: String(sending.file.name || 'photo').slice(0, 120) }] : [], voice_seconds: Math.min(voiceSeconds, 600) }),
             });
             let data = await response.json();
             // the host answers on its queue (no web worker waits on the model): collect the answer when it is ready
@@ -664,6 +670,11 @@ export function createChat({ shadow, request, showSaved, openPhoto, openPublish,
                 let carry = false;
                 let goLive = false;
                 for (const action of planned) {
+                    // the other pages of a website: built one after another once this answer is done (nextPage)
+                    if (action.type === 'build_pages') {
+                        building = { pages: (Array.isArray(action.pages) ? action.pages : []).slice(0, 8), built: [], missed: [] };
+                        continue;
+                    }
                     // a photo the owner attached goes with the change that asks for it
                     // the attached photo goes with the change that uses it: a picture on the page, or the logo
                     const doing = action.type === 'image' || action.type === 'download' || (action.type === 'business' && action.attachment) || (action.type === 'product_change' && action.attachment) ? { ...action, file: sending?.id === action.attachment ? sending.file : null, name: sending?.file?.name } : action;
@@ -690,7 +701,7 @@ export function createChat({ shadow, request, showSaved, openPhoto, openPublish,
                     : null;
                 if (!entry.changes.length && refusedFile) entry.text = refusedFile.error;
                 else if (!entry.changes.length && refusedPage) entry.text = refusedPage.error;
-                else if (!entry.changes.length && !carry && !goLive) entry.text = entry.missed.some((missed) => missed.locked)
+                else if (!entry.changes.length && !carry && !goLive && !building) entry.text = entry.missed.some((missed) => missed.locked)
                     ? 'I could not change that: someone else is working on that part right now.'
                     : 'I could not make that change on this page.';
             }
@@ -710,7 +721,15 @@ export function createChat({ shadow, request, showSaved, openPhoto, openPublish,
         send.disabled = false;
         input.focus();
         // the conversation is kept (sessionStorage), so the page can be drawn again to show every copy
-        if (entry?.goLive) {
+        // a page of a website being built: noted, and the next page made and gone to (the page's sections are saved)
+        if (building && buildingPage) {
+            (entry?.changes?.length ? building.built : building.missed).push(buildingPage);
+            if (entry?.buy) building.stop = true;
+        }
+        if (building && !entry?.goTo && !entry?.goLive) {
+            if (entry) entry.drawAgain = false;
+            await nextPage();
+        } else if (entry?.goLive) {
             entry.goLive = false;
             remember();
             try {
@@ -736,6 +755,49 @@ export function createChat({ shadow, request, showSaved, openPhoto, openPublish,
     }
 
     form.addEventListener('submit', (event) => { event.preventDefault(); ask(); });
+
+    /** The next page of a website being built: made from the design's page it starts like (or gone to, when it is there). */
+    async function nextPage() {
+        const config = window.liveEditPages ?? {};
+        while (building && building.pages.length && !building.stop) {
+            const one = building.pages.shift();
+            let to = null;
+            if (one.page_id !== undefined && one.page_id !== null) {
+                to = (config.pages ?? []).find((known) => String(known.id) === String(one.page_id))?.href ?? null;
+            } else {
+                const add = (kind) => act({ type: 'page', do: 'add', kind, title: one.title, label: one.title }).catch(() => ({ ok: false }));
+                // a kind this design has no page like: a copy of its home page, whose welcome the page's build fills
+                let done = one.kind ? await add(String(one.kind)) : null;
+                if (!done?.ok) done = await act({ type: 'page', do: 'add', like: '', title: one.title, label: one.title }).catch(() => ({ ok: false }));
+                // why, as the editor says it where a click would (the plan's page limit), for the words at the end
+                if (!done?.ok && done?.error) building.why = { ...(building.why ?? {}), [one.title]: String(done.error) };
+                to = done?.ok ? (done.goTo ?? null) : null;
+            }
+            if (!to) {
+                building.missed.push(one.title);
+                continue;
+            }
+            carrying = { text: String(one.ask ?? `Build my ${one.title} page.`), to: new URL(to, location.href).pathname, build: one.title };
+            say({ role: 'assistant', text: `Building your ${one.title} page…` });
+            remember();
+            setTimeout(() => { window.location.href = to; }, 600);
+
+            return;
+        }
+        if (!building) return;
+        const { built, missed, stop, pages } = building;
+        const whyNot = building.why ?? {};
+        building = null;
+        const names = (list) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}` : list[0] ?? '');
+        const left = [...missed, ...(stop ? pages.map((one) => one.title) : [])];
+        const parts = [];
+        if (built.length) parts.push(`Your website is built: ${names(built)} ${built.length === 1 ? 'is' : 'are'} done.`);
+        const why = [...new Set(left.map((title) => whyNot[title]).filter(Boolean))];
+        if (left.length) parts.push(`I could not build ${names(left)}${stop ? ', as the AI credits ran out' : ''}.${why.length ? ` ${why.join(' ')}` : ` Open ${left.length === 1 ? 'that page' : 'each page'} and ask me to build it.`}`);
+        say({ role: 'assistant', text: parts.join(' ') || 'I could not build those pages.' });
+        remember();
+        showSaved('Saved \u2713', { reload: true });
+    }
 
     /** Out of credits: where to add some, on the answer that says so. */
     function outOfCredits(entry, error = null) {
@@ -1024,9 +1086,14 @@ export function createChat({ shadow, request, showSaved, openPhoto, openPublish,
     if (carrying) {
         const here = carrying.to.replace(/\/+$/, '') === location.pathname.replace(/\/+$/, '');
         const text = carrying.text;
+        const buildingPage = typeof carrying.build === 'string' ? carrying.build : null;
         carrying = null;
         remember();
-        if (here) setTimeout(() => ask(text, { carried: true }), 300);
+        if (here) setTimeout(() => ask(text, { carried: true, buildingPage }), 300);
+        else if (building && buildingPage) {
+            building.missed.push(buildingPage);
+            setTimeout(() => nextPage(), 300);
+        }
     }
 
     /*
