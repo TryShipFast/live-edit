@@ -52,3 +52,22 @@ describe('the inspector', () => {
         expect(editor).not.toContain(": 'Type its words, then Save changes.';");
     });
 });
+
+describe('inspector, round two', () => {
+    it('gives a card its colour and spacing in Design, with no Style fold', () => {
+        expect(editor).toContain('addStyleFields(cardStyleKey, cardStyleProps, cardStyle)');
+        expect(editor).not.toContain("styleSummary.textContent = 'Style'");
+    });
+    it('moves settings marked as look into a Layout part of Design', () => {
+        expect(editor).toContain("drawerFields.querySelectorAll('[data-le-look]')");
+        expect(editor).toContain("head.textContent = 'Layout'");
+    });
+    it('names crumbs in plain words', () => {
+        expect(editor).toContain("'Page sections'");
+        expect(editor).toContain('`Inside ${of}`');
+        expect(editor).toContain('`Box: ${');
+    });
+    it('does not mark the panel unsaved for settings that save themselves', () => {
+        expect(editor).toContain("closest?.('.le-card-settings, [data-le-saves-itself]')");
+    });
+});
