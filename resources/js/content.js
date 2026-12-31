@@ -1443,6 +1443,13 @@ export const styleRules = (key, props) => {
             continue;
         }
 
+        if (prop === 'shownOn' && (value === 'computers' || value === 'phones')) {
+            // one size of screen only, as StyleCss draws it for the published page (phones: up to 760px)
+            const media = value === 'computers' ? '(max-width:760px)' : '(min-width:761px)';
+            css += `@media${media}{body:not(.editing) ${selector}{display:none !important}body.editing ${selector}{opacity:.45}}`;
+            continue;
+        }
+
         if (prop === 'hidden') {
             css += `body:not(.editing) ${selector}{display:none !important}`;
             css += `body.editing ${selector}{opacity:.45}`;

@@ -592,6 +592,7 @@ export const PUTS_BACK = {
     pinColor: 'fill',
     backgroundImage: 'background-image',
     motion: '--le-motion',
+    shownOn: 'display',
 };
 
 /**
@@ -914,7 +915,15 @@ export const stylePropsFor = (element, declared) => {
         allowed = allowed.filter((name) => name !== 'backgroundImage');
     }
 
-    return declared.filter((name) => allowed.includes(name.trim()));
+    const offered = declared.filter((name) => allowed.includes(name.trim()));
+    /*
+     * Which screens show it (owner, 31 Dec 2026: per-screen settings; Wix's "Hide on mobile"): offered wherever an
+     * animation is, whatever the element declared, so every part a press can style can also be kept to computers or
+     * to phones. A container's settings, its columns and a map's pin have no animation, so none.
+     */
+    if (offered.includes('motion') && !offered.includes('shownOn')) offered.push('shownOn');
+
+    return offered;
 };
 
 /**

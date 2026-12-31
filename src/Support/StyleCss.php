@@ -37,6 +37,18 @@ class StyleCss
                     continue;
                 }
 
+                if ($prop === 'shownOn' && in_array($value, ['computers', 'phones'], true)) {
+                    /*
+                     * Shown on one size of screen only (Wix's "Hide on mobile", as the owner asked for per-screen settings,
+                     * 31 Dec 2026): phones are up to 760px wide, as every template's own menu button takes over there.
+                     * While editing it stays in sight on the other size, faded, so it can be pressed and shown again.
+                     */
+                    $media = $value === 'computers' ? '(max-width:760px)' : '(min-width:761px)';
+                    $css .= "@media{$media}{body:not(.editing) {$selector}{display:none !important}body.editing {$selector}{opacity:.45}}";
+
+                    continue;
+                }
+
                 if ($prop === 'hidden') {
                     // gone for visitors. While editing, a section hidden from the Pages list stays in sight, faded, so
                     // it can be shown again; a part deleted from its panel (owner, 13 Nov 2026: "still not possible

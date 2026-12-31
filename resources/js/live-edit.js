@@ -664,6 +664,8 @@ const bootLiveEdit = () => {
             radius: 'Corner rounding',
             // how it comes in as a visitor scrolls to it (owner, 30 Dec 2026: "build a website myself with animations")
             motion: 'Animation',
+            // which screens show it (owner, 31 Dec 2026, on a card: "Show or hide per screen"), in Wix's words
+            shownOn: 'Show on',
         };
 
         const styleField = (name, type, value, element) => {
@@ -854,7 +856,7 @@ const bootLiveEdit = () => {
                 upload.hidden = true;
 
                 wrap.append(ways, input, upload, thumb, caption);
-            } else if (type === 'weight' || type === 'align' || type === 'measure' || type === 'ratio' || type === 'position') {
+            } else if (type === 'weight' || type === 'align' || type === 'measure' || type === 'ratio' || type === 'position' || type === 'screens') {
                 const input = document.createElement('select');
                 input.className = 'le-input';
                 input.dataset.styleProp = name;
@@ -862,6 +864,8 @@ const bootLiveEdit = () => {
                     ? [['', 'Default'], ['300', 'Light'], ['400', 'Regular'], ['500', 'Medium'], ['600', 'Semi bold'], ['700', 'Bold'], ['800', 'Extra bold']]
                     : type === 'align'
                         ? [['', 'Default'], ['left', 'Left'], ['center', 'Center'], ['right', 'Right'], ['justify', 'Justify']]
+                        : type === 'screens'
+                            ? [['', 'Every screen'], ['computers', 'Computers and tablets only'], ['phones', 'Phones only']]
                         : type === 'measure'
                             ? [['', 'As designed'], ['full', 'Full width'], ['560', 'Narrow (560 px)'], ['700', 'Standard (700 px)'], ['900', 'Wide (900 px)'], ['1200', 'Extra wide (1,200 px)']]
                             : type === 'ratio'
@@ -969,6 +973,7 @@ const bootLiveEdit = () => {
             radius: 'px',
             hidden: 'toggle',
             motion: 'motion',
+            shownOn: 'screens',
         };
 
         const addStyleFields = (styleKey, propNames, element) => {
@@ -1109,6 +1114,11 @@ const bootLiveEdit = () => {
             let css = '';
             for (const [prop, value] of Object.entries(props)) {
                 if (!value) continue;
+                if (prop === 'shownOn') {
+                    // faded while editing on the screens it is kept off, as the published page leaves it out there
+                    css += `@media${value === 'computers' ? '(max-width:760px)' : '(min-width:761px)'}{${selector}{opacity:.45 !important}}`;
+                    continue;
+                }
                 rules +=
                     {
                         hidden: 'opacity:.45 !important;',
