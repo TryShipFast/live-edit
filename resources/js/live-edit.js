@@ -15080,6 +15080,21 @@ const bootLiveEdit = () => {
                     const refused = refusedFor(target);
                     if (refused) return refused;
                     if (team && !team.beforeEdit(target, { onRefused: () => closeDrawer(true) })) return { ok: false, locked: heldBySomeoneElse(target) ?? { label: 'that part', name: 'A teammate' } };
+                    /*
+                     * A section taken off in the answer that added others (Ask AI building a page: the starter's welcome
+                     * gives its place to the built hero): the sections added since the page was drawn are in the order
+                     * too, so it is not the page's last section even when it is the last one drawn, and the panel's
+                     * Delete, which sees only what is drawn, would refuse it. The order is saved without it, as the
+                     * panel's Delete saves it, and the page is drawn again with the rest.
+                     */
+                    if (action.action === 'remove' && item && ORDER_NOT_DRAWN.has(list)) {
+                        const order = ORDER_NOT_DRAWN.get(list).filter((id) => id !== action.item_id);
+                        if (order.length === 0) return { ok: false, error: 'A page needs at least one section.' };
+                        try { await saveListOrder(list, order); } catch (error) { return { ok: false, error: error.message || 'That section could not be taken off.' }; }
+                        ORDER_NOT_DRAWN.set(list, order);
+                        item.hidden = true;
+                        return { ok: true, reload: true };
+                    }
                     // Edit products already asked the owner before sending this removal. Save the list directly, so
                     // opening the variant's panel does not ask a second time to delete the same card.
                     if (productOptions && action.action === 'remove' && item && action.confirmed) {
