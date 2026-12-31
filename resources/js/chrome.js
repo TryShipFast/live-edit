@@ -1495,6 +1495,13 @@ fieldset.le-post-status > legend { padding: 0; margin-bottom: 8px; font-weight: 
 .le-card-setting > .le-label, .le-card-setting > .le-hint { margin: 0; }
 .le-card-setting-boxes { display: grid; gap: 4px; }
 .le-card-setting-boxes[hidden], .le-card-setting .le-hint[hidden] { display: none; }
+.le-finder { position: fixed; left: 16px; bottom: 84px; z-index: 2147483000; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; max-width: min(320px, calc(100vw - 32px)); }
+.le-finder-pill { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; padding: 10px 14px; border: 0; border-radius: 14px; background: #111; color: #fff; text-align: left; font: inherit; cursor: pointer; box-shadow: 0 6px 20px rgba(0, 0, 0, .18); }
+.le-finder-pill:hover, .le-finder-pill:focus-visible { background: #222; outline: 2px solid #1B6EF3; outline-offset: 2px; }
+.le-finder-pill svg { grid-row: span 2; color: #8fb6ff; }
+.le-finder-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.le-finder-meta { font-size: 12px; color: #b9c0cc; }
+@media (max-width: 720px) { .le-finder { bottom: 96px; left: 12px; } }
 .le-check { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 13px; color: var(--le-body); cursor: pointer; }
 .le-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--le-accent, var(--le-ink)); }
 .le-chip-btn {
