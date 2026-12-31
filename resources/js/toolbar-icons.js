@@ -23,6 +23,13 @@ const paths = {
     // the editor's own, for the More sheet
     more: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
     close: '<path d="m18 6-12 12M6 6l12 12"/>',
+    // a part's own actions in the panel's header (Move, Duplicate, Delete)
+    up: '<path d="M12 19V5m-6 6 6-6 6 6"/>',
+    down: '<path d="M12 5v14m6-6-6 6-6-6"/>',
+    left: '<path d="M19 12H5m6-6-6 6 6 6"/>',
+    right: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
+    copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
+    trash: '<path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14"/>',
     redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9h-7a6 6 0 0 0 0 12h3"/>',
     page: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 12v6m-3-3h6"/>',
     section: '<rect x="3" y="3" width="18" height="7" rx="1.5"/><path d="M3 14h8m-8 4h8m6-4v6m-3-3h6"/>',

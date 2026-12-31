@@ -647,9 +647,9 @@ const bootLiveEdit = () => {
             backgroundImage: 'Background image',
             textColor: 'Text colour',
             fontSize: 'Text size',
-            fontWeight: 'Font weight',
-            lineHeight: 'Line height',
-            textAlign: 'Text alignment',
+            fontWeight: 'Weight',
+            lineHeight: 'Line spacing',
+            textAlign: 'Align',
             // inside and around told apart: both read "Space above and below" in one panel (page builder audit, 5 Dec 2026)
             paddingY: 'Space inside, top and bottom',
             paddingX: 'Space inside, left and right',
@@ -666,6 +666,41 @@ const bootLiveEdit = () => {
             motion: 'Animation',
             // which screens show it (owner, 31 Dec 2026, on a card: "Show or hide per screen"), in Wix's words
             shownOn: 'Show on',
+        };
+
+        /*
+         * A short choice as a row of buttons, the way Wix, Canva and Squarespace offer alignment and on/off choices: one
+         * press, every choice in sight. The select stays underneath, the one that is saved and read, so every other
+         * part of the editor (and Ask AI's changes) works on it as before.
+         */
+        const asButtons = (select) => {
+            const row = document.createElement('div');
+            row.className = 'le-seg';
+            row.setAttribute('role', 'radiogroup');
+            const paint = () => [...row.children].forEach((b) => {
+                b.classList.toggle('is-on', b.dataset.value === select.value);
+                b.setAttribute('aria-checked', b.dataset.value === select.value ? 'true' : 'false');
+            });
+            [...select.options].forEach((option) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.setAttribute('role', 'radio');
+                button.dataset.value = option.value;
+                button.textContent = option.textContent;
+                button.addEventListener('click', (event) => {
+                    event.preventDefault();
+                    select.value = option.value;
+                    select.dispatchEvent(new Event('input', { bubbles: true }));
+                    select.dispatchEvent(new Event('change', { bubbles: true }));
+                    paint();
+                });
+                row.append(button);
+            });
+            select.classList.add('le-seg-select');
+            select.addEventListener('change', paint);
+            paint();
+
+            return row;
         };
 
         const styleField = (name, type, value, element) => {
@@ -860,17 +895,23 @@ const bootLiveEdit = () => {
                 const input = document.createElement('select');
                 input.className = 'le-input';
                 input.dataset.styleProp = name;
+                // fewer, plainer choices where they are a row of buttons (owner, 31 Dec 2026, on a card: "Build the whole
+                // mock"); a value saved before stays chosen, named as it is
                 const choices = type === 'weight'
-                    ? [['', 'Default'], ['300', 'Light'], ['400', 'Regular'], ['500', 'Medium'], ['600', 'Semi bold'], ['700', 'Bold'], ['800', 'Extra bold']]
+                    ? [['', 'As designed'], ['300', 'Light'], ['700', 'Bold']]
                     : type === 'align'
-                        ? [['', 'Default'], ['left', 'Left'], ['center', 'Center'], ['right', 'Right'], ['justify', 'Justify']]
+                        ? [['', 'As designed'], ['left', 'Left'], ['center', 'Centre'], ['right', 'Right']]
                         : type === 'screens'
-                            ? [['', 'Every screen'], ['computers', 'Computers and tablets only'], ['phones', 'Phones only']]
+                            ? [['', 'All screens'], ['computers', 'Computers'], ['phones', 'Phones']]
                         : type === 'measure'
                             ? [['', 'As designed'], ['full', 'Full width'], ['560', 'Narrow (560 px)'], ['700', 'Standard (700 px)'], ['900', 'Wide (900 px)'], ['1200', 'Extra wide (1,200 px)']]
                             : type === 'ratio'
                                 ? [['', 'Equal columns'], ['40-60', '40% / 60%'], ['60-40', '60% / 40%'], ['30-70', '30% / 70%'], ['70-30', '70% / 30%']]
                                 : [['', 'As designed'], ['left', 'Left'], ['center', 'Center'], ['right', 'Right']];
+                if (value && !choices.some(([v]) => v === String(value))) {
+                    const saved = { 300: 'Light', 400: 'Regular', 500: 'Medium', 600: 'Semi bold', 800: 'Extra bold', justify: 'Justify' }[value];
+                    choices.push([String(value), saved ?? `${value} (saved)`]);
+                }
                 choices.forEach(([v, label]) => {
                     const option = document.createElement('option');
                     option.value = v;
@@ -879,6 +920,7 @@ const bootLiveEdit = () => {
                 });
                 input.value = value ?? '';
                 wrap.append(input);
+                if (['weight', 'align', 'screens'].includes(type)) wrap.append(asButtons(input));
             } else if (type === 'motion') {
                 /*
                  * How it comes in as a visitor scrolls to it, in the words Wix and Squarespace use for the same choice.
@@ -897,10 +939,8 @@ const bootLiveEdit = () => {
                 });
                 input.value = value ?? '';
                 input.addEventListener('change', () => playMotion(motionTarget(element), input.value));
-                const hint = document.createElement('div');
-                hint.className = 'le-hint';
-                hint.textContent = 'Plays as visitors scroll to it on your published website.';
-                wrap.append(input, hint);
+                input.title = 'Plays as visitors scroll to it on your published website.';
+                wrap.append(input);
             } else if (name === 'fontSize' || type === 'lineHeight' || ['paddingX', 'paddingY', 'marginX', 'marginY', 'columnGap', 'gap', 'radius'].includes(name)) {
                 /*
                  * Steps of a scale, not any number: a size typed freely ("17", "23") drifts a site
@@ -985,9 +1025,16 @@ const bootLiveEdit = () => {
              * spacing in between push what they came for (and the item's own Move
              * and Delete) below the fold, and invite changes a novice did not mean.
              */
+            /*
+             * Settings in short rows, the name on the left and the choice on the right, under three plain headings
+             * (owner, 31 Dec 2026, on a card: "Build the whole mock", after "the drawer is still very confusing, and
+             * several unneeded spaces e.g margins"): Look, Space, and Motion and screens. Space shows the one choice
+             * most people want (a section's height, the space around a heading); the rest sit behind More spacing,
+             * open when one of them is already set. Open, not folded: in rows they no longer push the words away.
+             */
             const group = document.createElement('details');
-            group.className = 'le-style-group';
-            group.open = !drawerFields.querySelector('textarea, input:not([type=checkbox]), select, .le-image');
+            group.className = 'le-style-group le-style-flat';
+            group.open = true;
             const heading = document.createElement('summary');
             heading.className = 'le-section-heading';
             // its animation named where an owner looks for it (owner, 30 Dec 2026: "build a website myself with animations")
@@ -997,6 +1044,50 @@ const bootLiveEdit = () => {
             group.append(heading);
             drawerFields.append(group);
             let offered = 0;
+            const SPACE = ['paddingY', 'marginY', 'gap', 'columnGap', 'paddingX', 'marginX'];
+            const MOVES = ['motion', 'shownOn'];
+            const asASection = Boolean(element?.matches?.('[data-edit-section], section, [data-edit-list-kind="sections"] > [data-edit-item]'));
+            const parts = {};
+            const part = (name, title) => {
+                if (parts[name]) return parts[name];
+                const box = document.createElement('div');
+                box.className = `le-style-part le-style-part--${name}`;
+                const head = document.createElement('div');
+                head.className = 'le-style-head';
+                head.textContent = title;
+                box.append(head);
+                parts[name] = box;
+
+                return box;
+            };
+            let primarySpace = null;
+            let moreSpace = null;
+            const placeField = (name, field) => {
+                if (MOVES.includes(name)) { part('moves', 'Motion and screens').append(field); return; }
+                if (!SPACE.includes(name)) { part('look', 'Look').append(field); return; }
+                const box = part('space', 'Space');
+                if (!primarySpace) {
+                    primarySpace = name;
+                    // a section's space inside, top and bottom, is how tall it is
+                    if (name === 'paddingY' && asASection) {
+                        const said = [...field.childNodes].find((n) => n.nodeType === 3);
+                        if (said) said.textContent = 'Height';
+                    }
+                    box.append(field);
+
+                    return;
+                }
+                if (!moreSpace) {
+                    moreSpace = document.createElement('details');
+                    moreSpace.className = 'le-more-space';
+                    const more = document.createElement('summary');
+                    more.textContent = 'More spacing';
+                    moreSpace.append(more);
+                    box.append(moreSpace);
+                }
+                if (field.querySelector('[data-style-prop]')?.value) moreSpace.open = true;
+                moreSpace.append(field);
+            };
             (element ? stylePropsFor(element, propNames) : propNames).forEach((name) => {
                 /*
                  * What kind of control a property needs.
@@ -1018,9 +1109,11 @@ const bootLiveEdit = () => {
                 if (!type) return;
                 const field = styleField(name, type, values[name], element);
                 if (!field) return;
-                group.append(field);
+                field.classList.add('le-style-row');
+                placeField(name, field);
                 offered++;
             });
+            ['look', 'space', 'moves'].forEach((name) => { if (parts[name]) group.append(parts[name]); });
             if (offered === 0) {
                 // Say so. A panel with nothing in it reads as a fault.
                 const none = document.createElement('div');
@@ -1443,9 +1536,14 @@ const bootLiveEdit = () => {
             });
         };
 
+        // set while the drawer itself moves to another part (a crumb, Inside this, Back), so only then is a way back
+        // offered: a press on the page is a fresh start, and its back chip named the part pressed before (owner, 31
+        // Dec 2026, on a card: "Build the whole mock")
+        let walkingTheDrawer = false;
         const switchToNode = (node) => onceItIsSafe(() => {
             clearStylePreview();
-            openNode(node);
+            walkingTheDrawer = true;
+            try { openNode(node); } finally { walkingTheDrawer = false; }
         });
 
         /**
@@ -1462,7 +1560,7 @@ const bootLiveEdit = () => {
         let cameFrom = null;
 
         const setTrail = (selfNode) => {
-            const from = cameFrom;
+            const from = walkingTheDrawer ? cameFrom : null;
             cameFrom = selfNode ?? null;
 
             const items = [];
@@ -1566,7 +1664,8 @@ const bootLiveEdit = () => {
             if (name === 'Shop') renderShop();
             if (name === 'Search') renderSearch();
             if (name === 'Add') renderAdd();
-            drawerTabs[name]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            ui.siteTabShown?.(name);
+            if (!drawerTabs[name]?.closest('.le-site-menu')) drawerTabs[name]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         };
 
         /*
@@ -3098,8 +3197,75 @@ const bootLiveEdit = () => {
 
             return hidden(12, 12 + width) < hidden(window.innerWidth - 12 - width, window.innerWidth - 12);
         };
+        /*
+         * One header for the part (owner, 31 Dec 2026, on a card: "Build the whole mock"): its name, then Ask AI and its
+         * own actions as small buttons beside it, the way Wix and Canva put Move, Duplicate and Delete on what is
+         * selected. The buttons in the panel stay where they were, out of sight, and the header presses them, so a
+         * press here, Ask AI's chat and every check run the one action. A button that cannot be used is not shown
+         * greyed out: it is not shown.
+         */
+        const tidyPanel = (element) => {
+            const bar = ui.drawerSubjectActions;
+            if (!bar) return;
+            bar.replaceChildren();
+            drawerFields.querySelectorAll('.le-proxied').forEach((b) => b.classList.remove('le-proxied'));
+            drawerDelete?.classList.remove('le-proxied');
+            const through = (original, { label, icon, kind = '' }) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = `le-head-btn ${kind}`.trim();
+                button.title = label;
+                button.setAttribute('aria-label', label);
+                // its words kept for a screen reader (and for every check that presses a button by its words)
+                button.innerHTML = icon ? toolbarIcon(icon, 16) : '';
+                const words = document.createElement('span');
+                words.className = kind.includes('--ai') ? '' : 'le-sr';
+                words.textContent = kind.includes('--ai') ? 'Ask AI' : label;
+                button.append(words);
+                button.addEventListener('click', () => original.click());
+                original.classList.add('le-proxied');
+                bar.append(button);
+
+                return button;
+            };
+            const ask = drawerFields.querySelector('.le-assist-ask');
+            if (ask) {
+                through(ask, { label: 'Ask AI about this', icon: 'sparkles', kind: 'le-head-btn--ai' });
+            }
+            const own = element?.hasAttribute?.('data-edit-item');
+            const block = drawerFields.querySelector('.le-item-actions');
+            if (own && block) {
+                const ARROWS = { up: 'up', down: 'down', left: 'left', right: 'right' };
+                block.querySelectorAll('button[data-act="move"]').forEach((b) => { if (!b.disabled) through(b, { label: b.textContent.trim(), icon: ARROWS[b.dataset.direction] ?? 'down' }); });
+                block.querySelectorAll('button[data-act="duplicate"]').forEach((b) => { if (!b.disabled) through(b, { label: b.textContent.trim(), icon: 'copy' }); });
+                block.querySelectorAll('button[data-act="remove"]').forEach((b) => { if (!b.disabled) through(b, { label: b.textContent.trim(), icon: 'trash', kind: 'le-head-btn--danger' }); });
+                // its place, said once above its name ("Section 1 of 7"); the panel's own lines for it go
+                const context = drawerFields.querySelector('.le-item-context');
+                const place = context?.textContent.split(' · ')[0]?.trim();
+                context?.classList.add('le-proxied');
+                block.querySelector(':scope > .le-section-heading')?.classList.add('le-proxied');
+                if (place && !drawerTrail.querySelector('.le-crumb-place')) {
+                    const at = document.createElement('span');
+                    at.className = 'le-crumb-place';
+                    at.textContent = place;
+                    drawerTrail.append(at);
+                    drawerTrail.classList.add('is-visible');
+                }
+            }
+            const part = drawerFields.querySelector('[data-act="delete-part"]');
+            if (part && !part.disabled) through(part, { label: part.textContent.trim(), icon: 'trash', kind: 'le-head-btn--danger' });
+            if (drawerDelete && !drawerDelete.classList.contains('le-hidden') && !part && !own) through(drawerDelete, { label: drawerDelete.textContent.trim(), icon: 'trash', kind: 'le-head-btn--danger' });
+            // buttons that do nothing here (a list at its most) are left out
+            drawerFields.querySelectorAll('.le-item-actions button:disabled').forEach((b) => b.classList.add('le-proxied'));
+            // a row left with nothing to press goes too
+            drawerFields.querySelectorAll('.le-item-actions .le-row, .le-part-delete').forEach((row) => {
+                if (![...row.querySelectorAll('button')].some((b) => !b.classList.contains('le-proxied'))) row.classList.add('le-proxied');
+            });
+        };
+
         const openDrawer = () => {
             sayHowThePanelStands();
+            tidyPanel(drawerTab === 'Edit' ? lastOpened : null);
             // Get these from a link, or where a connected list comes from: first in any panel it is part of (a card's
             // words, its photo, its link), under the panel's own hint (owner, 30 Nov 2026: "i haven't seen it at all")
             // one per panel: a product's price and description offered it two and three times, one for each list they
@@ -5200,12 +5366,6 @@ const bootLiveEdit = () => {
             const around = runs.some((run) => runAt(run) < firstStyled) && runs.some((run) => runAt(run) > lastStyled);
             const outerFirst = runs.length > 0 && (around || runs.every((run) => runAt(run) < firstStyled));
 
-            const hint = document.createElement('p');
-            hint.className = 'le-hint';
-            hint.textContent = styled.length === 1
-                ? 'Change any part, then Save changes. The highlighted words keep their own style.'
-                : 'Change any part, then Save changes. Each highlighted part keeps its own style.';
-            drawerFields.append(hint);
 
             const field = (node, label, preview) => {
                 const was = wordsOf(node);
@@ -13566,7 +13726,8 @@ const bootLiveEdit = () => {
                 if (!drawerTabs[name]) return null;
                 // Only opened when nothing is being edited, so a guide never throws away somebody's words.
                 if (!current?.dirty) { showTab(name); openDrawer(); }
-                return drawerTabs[name];
+                // a site-wide panel is under the Site menu: the guide points at the menu
+                return drawerTabs[name].closest('.le-site-tabs')?.querySelector('.le-site-button') ?? drawerTabs[name];
             }, { available: () => Boolean(drawerTabs[name]) });
             // Before anything is saved the bar says Published, not Publish: the step says what it will become.
             const noCredits = window.liveEditChat?.balance?.balance === 0;

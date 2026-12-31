@@ -1087,6 +1087,51 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 }
 .le-crumb + .le-crumb::before { content: '›'; margin-right: 6px; color: var(--le-field); }
 .le-crumb:hover { color: var(--le-ink); text-decoration: underline; }
+/* The simpler drawer (owner, 31 Dec 2026, on a card: "Build the whole mock"): three tabs, one header with the part's
+   own actions, settings in short rows, less empty space. */
+.le-site-tabs { position: relative; flex: none; margin-right: auto; margin-left: 18px; }
+.le-site-button::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 7px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(45deg) translateY(-3px); }
+.le-site-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 5; display: flex; flex-direction: column; min-width: 230px; padding: 6px; background: #fff; border: 1px solid var(--le-line); border-radius: 12px; box-shadow: 0 16px 40px -12px rgba(11,12,15,.25); }
+.le-site-menu.le-hidden { display: none; }
+.le-site-menu .le-site-item { border: 0; padding: 9px 10px; margin: 0; text-align: left; border-radius: 8px; white-space: nowrap; color: var(--le-body); }
+.le-site-menu .le-site-item:hover, .le-site-menu .le-site-item.is-on { background: var(--le-soft); color: var(--le-ink); }
+.le-crumb-place { color: var(--le-muted); font-size: 12px; }
+.le-crumb + .le-crumb-place::before { content: '›'; margin-right: 6px; color: var(--le-field); }
+.le-title-row { display: flex; align-items: center; gap: 8px; }
+.le-title-row .le-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.le-subject-actions { display: flex; flex: none; align-items: center; gap: 4px; }
+.le-subject-actions:empty { display: none; }
+.le-head-btn { display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--le-line); border-radius: 9px; background: #fff; color: var(--le-body); cursor: pointer; }
+.le-head-btn:hover { background: var(--le-soft); color: var(--le-ink); }
+.le-head-btn--danger { color: var(--le-danger); }
+.le-head-btn--danger:hover { background: rgba(225,29,72,.08); color: var(--le-danger); }
+.le-head-btn--ai { display: inline-flex; align-items: center; white-space: nowrap; gap: 6px; width: auto; padding: 0 11px; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 500; }
+.le-proxied { display: none !important; }
+.le-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.le-drawer .le-subject { padding: 14px 20px 10px; }
+.le-drawer .le-fields { padding: 16px 20px; gap: 14px; }
+.le-style-group.le-style-flat { padding: 0; border-top: 0; }
+.le-style-flat > summary { display: none; }
+.le-style-flat > :not(summary) { margin-top: 0; }
+.le-style-part { display: flex; flex-direction: column; gap: 0; padding-top: 10px; margin-top: 4px; border-top: 1px solid var(--le-line); }
+.le-style-part + .le-style-part { margin-top: 10px; }
+.le-style-head { padding: 0 0 4px; font-size: 13px; font-weight: 700; color: var(--le-ink); }
+.le-field.le-style-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; padding: 5px 0; font-weight: 500; }
+.le-style-row > .le-input { width: 190px; min-width: 0; max-width: 100%; height: 36px; padding-top: 6px; padding-bottom: 6px; }
+.le-style-row > .le-row { justify-content: flex-end; flex-wrap: nowrap; gap: 8px; }
+.le-style-row .le-color { width: 38px; height: 32px; }
+.le-style-row > .le-hint, .le-style-row > .le-default { grid-column: 1 / -1; }
+.le-field.le-style-row:has(.le-ways) { display: flex; flex-direction: column; align-items: stretch; }
+.le-seg { display: flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--le-soft); }
+.le-seg > button { padding: 6px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--le-muted); font: inherit; font-size: 12px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.le-seg > button:hover { color: var(--le-ink); }
+.le-seg > button.is-on { background: #fff; color: var(--le-ink); box-shadow: 0 1px 2px rgba(11,12,15,.14); }
+.le-seg-select { position: absolute !important; right: 0; width: 1px !important; min-width: 0 !important; height: 1px !important; padding: 0 !important; border: 0 !important; opacity: 0; pointer-events: none; }
+.le-drawer .le-more-space > summary { display: flex; align-items: center; gap: 6px; padding: 6px 0; font-size: 12px; font-weight: 600; color: var(--le-accent); cursor: pointer; list-style: none; }
+.le-more-space > summary::-webkit-details-marker { display: none; }
+.le-drawer .le-more-space > summary::after { content: ''; width: 6px; height: 6px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(45deg) translateY(-2px); }
+.le-drawer .le-more-space[open] > summary::after { transform: rotate(-135deg) translateY(-1px); }
+.le-more-space[open] > summary { margin-bottom: 2px; }
 .le-close {
   cursor: pointer; width: 32px; height: 32px; flex: none; border-radius: 10px;
   border: 1px solid var(--le-line); background: #fff; color: var(--le-body);
@@ -3070,15 +3115,45 @@ export function createChrome() {
     // The collections visitors search, where the host hands them over (window.liveEditCollections, collections-panel.js).
     if (window.liveEditCollections) tabNames.push('Search');
     if (window.liveEditPages?.library?.length) tabNames.push('Add');
+    /* Three tabs, never cut off (owner, 31 Dec 2026, on a card: "Build the whole mock"): Edit and Changes, and the
+       site-wide panels (Brand, SEO, Shop, Search, Add) under one Site menu, the way Wix keeps site settings apart from
+       the part being edited. Six tabs cut the last mid-word ("Searc") on every shop. */
+    const SITE_WIDE = ['Brand', 'SEO', 'Shop', 'Search', 'Add'];
+    const siteNames = tabNames.filter((name) => SITE_WIDE.includes(name));
+    const siteWrap = el('div', 'le-site-tabs');
+    const siteButton = el('button', 'le-tab le-site-button', 'Site');
+    siteButton.type = 'button';
+    siteButton.setAttribute('aria-haspopup', 'menu');
+    siteButton.setAttribute('aria-expanded', 'false');
+    const siteMenu = el('div', 'le-site-menu le-hidden');
+    siteMenu.setAttribute('role', 'menu');
+    const closeSiteMenu = () => { siteMenu.classList.add('le-hidden'); siteButton.setAttribute('aria-expanded', 'false'); };
+    siteButton.addEventListener('click', (event) => {
+        event.stopPropagation();
+        const opening = siteMenu.classList.contains('le-hidden');
+        siteMenu.classList.toggle('le-hidden', !opening);
+        siteButton.setAttribute('aria-expanded', opening ? 'true' : 'false');
+    });
+    document.addEventListener('click', (event) => { if (!siteWrap.contains(event.target)) closeSiteMenu(); });
+    siteWrap.append(siteButton, siteMenu);
+    const SITE_LABELS = { Brand: 'Brand: colours and fonts', SEO: 'SEO: search and sharing', Shop: 'Shop', Search: 'Search', Add: 'Add sections' };
     tabNames.forEach((name) => {
-        const tab = el('button', 'le-tab', name);
+        const inSite = siteNames.includes(name);
+        const tab = el('button', inSite ? 'le-tab le-site-item' : 'le-tab', inSite ? SITE_LABELS[name] : name);
         tab.type = 'button';
         tab.dataset.tab = name;
-        tab.setAttribute('role', 'tab');
+        tab.setAttribute('role', inSite ? 'menuitem' : 'tab');
         if (name === 'Edit') tab.classList.add('is-on');
+        if (inSite) tab.addEventListener('click', closeSiteMenu);
         drawerTabs[name] = tab;
-        tabs.append(tab);
+        (inSite ? siteMenu : tabs).append(tab);
     });
+    // the Site menu says which of its panels is open ("Site: Brand"), and is lit while one is
+    const siteTabShown = (name) => {
+        const on = siteNames.includes(name);
+        siteButton.classList.toggle('is-on', on);
+        siteButton.textContent = on ? `Site: ${name}` : 'Site';
+    };
     /* More tabs than the panel is wide (Edit to Add on a shop) cut the last one mid-word with no
        sign that the row scrolls: the cut edge fades while there is more to the right. */
     const markClippedTabs = () => tabs.classList.toggle('is-clipped', tabs.scrollLeft + tabs.clientWidth < tabs.scrollWidth - 2);
@@ -3088,7 +3163,7 @@ export function createChrome() {
     const closeButton = el('button', 'le-close', '×');
     closeButton.type = 'button';
     closeButton.setAttribute('aria-label', 'Close');
-    head.append(tabs, closeButton);
+    head.append(tabs, ...(siteNames.length ? [siteWrap] : []), closeButton);
 
     const subtabs = el('div', 'le-subtabs le-hidden');
     subtabs.setAttribute('role', 'tablist');
@@ -3107,7 +3182,11 @@ export function createChrome() {
     const subject = el('div', 'le-subject');
     const drawerTrail = el('div', 'le-trail');
     const drawerTitle = el('div', 'le-title', 'Text');
-    subject.append(el('div', 'le-eyebrow', 'Selected'), drawerTrail, drawerTitle);
+    // the part's name with its own actions beside it (Ask AI, Move, Duplicate, Delete as small buttons), as one header
+    const drawerSubjectActions = el('div', 'le-subject-actions');
+    const titleRow = el('div', 'le-title-row');
+    titleRow.append(drawerTitle, drawerSubjectActions);
+    subject.append(el('div', 'le-eyebrow', 'Selected'), drawerTrail, titleRow);
 
     const drawerFields = el('div', 'le-fields');
 
@@ -3338,6 +3417,8 @@ export function createChrome() {
         drawerSubtabsBar: subtabs,
         drawerSubject: subject,
         drawerTitle,
+        drawerSubjectActions,
+        siteTabShown,
         drawerTrail,
         drawerFields,
         drawerDelete,
