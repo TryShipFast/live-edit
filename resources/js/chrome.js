@@ -276,6 +276,17 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-seo-preview-address { color: #188038; font-size: 12px; }
 .le-seo-preview-description { color: #4d5156; }
 .le-seo-actions { justify-content: flex-end; }
+.le-seo-write-row { display: grid; gap: 6px; margin-bottom: 14px; }
+.le-seo-write { justify-self: start; }
+.le-seo-suggested { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: #EEF4FF; color: #1D3A8A; font-size: 13px; line-height: 1.45; }
+.le-seo-answers { display: grid; gap: 10px; }
+.le-seo-faqs { display: grid; gap: 10px; }
+.le-seo-faq { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--le-line); border-radius: 10px; }
+.le-seo-faq .le-link-btn { justify-self: end; }
+.le-seo-answer { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--le-line); border-radius: 12px; background: #FAFAFB; font-size: 13px; line-height: 1.5; }
+.le-seo-answer-summary { margin: 0; }
+.le-seo-answer-faq { display: grid; gap: 2px; }
+.le-seo-answer-source { color: #5F6368; font-size: 12px; }
 /* ---- AI assist ---- */
 .le-assist-group { display: flex; flex-direction: column; gap: 8px; }
 .le-assist-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }

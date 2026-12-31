@@ -3,15 +3,25 @@
  * opens the editor's own picture chooser (upload, free photos, or generate with
  * credits) and resolves to the chosen picture's address, or null.
  */
-export const renderSeoPanel = ({ container, config, save, done, notify, pickImage = null, doc = document }) => {
+export const renderSeoPanel = ({ container, config, save, done, notify, pickImage = null, writeWithAi = null, suggested = null, doc = document }) => {
     const titleConfig = config?.title ?? {};
     const initial = {
         title: titleConfig.title ?? doc.title,
         description: config?.description ?? doc.querySelector('meta[name="description"]')?.content ?? '',
         image: config?.image ?? doc.querySelector('meta[property="og:image"]')?.content ?? '',
         siteName: config?.siteName ?? doc.querySelector('meta[property="og:site_name"]')?.content ?? '',
+        answers: answersOf(config?.answers),
     };
-    const pending = { ...initial };
+    const pending = { ...initial, answers: answersOf(initial.answers) };
+    // what Ask AI wrote for this page (owner, 31 Dec 2026: "let AI write the SEO, AEO. GEO ... show the preview"): put in
+    // the boxes and the previews, saved only when the owner presses Save SEO
+    if (suggested) {
+        if (typeof suggested.title === 'string' && suggested.title.trim()) pending.title = suggested.title.trim();
+        if (typeof suggested.description === 'string' && suggested.description.trim()) pending.description = suggested.description.trim();
+        if (config?.answersKey && (typeof suggested.summary === 'string' || Array.isArray(suggested.faqs))) {
+            pending.answers = answersOf({ summary: suggested.summary ?? pending.answers.summary, faqs: suggested.faqs ?? pending.answers.faqs });
+        }
+    }
     const originals = {
         title: doc.title,
         metas: ['meta[property="og:title"]', 'meta[name="twitter:title"]', 'meta[name="description"]', 'meta[property="og:description"]', 'meta[name="twitter:description"]', 'meta[property="og:image"]', 'meta[name="twitter:image"]', 'meta[property="og:site_name"]']
@@ -39,12 +49,12 @@ export const renderSeoPanel = ({ container, config, save, done, notify, pickImag
     preview.append(previewTitle, previewAddress, previewDescription);
     const titleInput = el('input', 'le-input');
     titleInput.maxLength = 120;
-    titleInput.value = initial.title;
+    titleInput.value = pending.title;
     titleInput.setAttribute('aria-label', 'Page title');
     const descriptionInput = el('textarea', 'le-input');
     descriptionInput.rows = 4;
     descriptionInput.maxLength = 320;
-    descriptionInput.value = initial.description;
+    descriptionInput.value = pending.description;
     descriptionInput.setAttribute('aria-label', 'Search description');
     const titleField = el('label', 'le-field', 'Page title');
     titleField.append(titleInput, el('span', 'le-hint', 'Browser tabs, search results and link previews. Up to 120 characters.'));
@@ -84,6 +94,56 @@ export const renderSeoPanel = ({ container, config, save, done, notify, pickImag
         }
     });
     ownImage.addEventListener('click', () => { pending.image = ''; update(); });
+    /*
+     * In AI answers (AEO and GEO): a short summary of the page and the questions it answers, which assistants such as
+     * ChatGPT and Google's AI Overviews quote. Published as the page's FAQ structured data and in the website's llms.txt.
+     */
+    const answersBox = el('div', 'le-seo-answers');
+    const summaryInput = el('textarea', 'le-input');
+    summaryInput.rows = 3;
+    summaryInput.maxLength = 600;
+    summaryInput.value = pending.answers.summary;
+    summaryInput.setAttribute('aria-label', 'Summary for AI answers');
+    const summaryField = el('label', 'le-field', 'Summary for AI answers');
+    summaryField.append(summaryInput);
+    const faqList = el('div', 'le-seo-faqs');
+    const addFaq = el('button', 'le-link-btn', '+ Add a question');
+    addFaq.type = 'button';
+    const answerPreview = el('div', 'le-seo-answer');
+    const drawFaqs = () => {
+        faqList.replaceChildren(...pending.answers.faqs.map((faq, n) => {
+            const row = el('div', 'le-seo-faq');
+            const q = el('input', 'le-input');
+            q.maxLength = 200;
+            q.value = faq.q;
+            q.placeholder = 'A question customers ask';
+            q.setAttribute('aria-label', `Question ${n + 1}`);
+            const a = el('textarea', 'le-input');
+            a.rows = 2;
+            a.maxLength = 600;
+            a.value = faq.a;
+            a.placeholder = 'The answer, from this page';
+            a.setAttribute('aria-label', `Answer ${n + 1}`);
+            const remove = el('button', 'le-link-btn', 'Remove');
+            remove.type = 'button';
+            q.addEventListener('input', () => { faq.q = q.value; update(); });
+            a.addEventListener('input', () => { faq.a = a.value; update(); });
+            remove.addEventListener('click', () => { pending.answers.faqs.splice(n, 1); drawFaqs(); update(); });
+            row.append(q, a, remove);
+
+            return row;
+        }));
+        addFaq.hidden = pending.answers.faqs.length >= MAX_FAQS;
+    };
+    addFaq.addEventListener('click', () => { pending.answers.faqs.push({ q: '', a: '' }); drawFaqs(); update(); faqList.querySelector('.le-seo-faq:last-child input')?.focus(); });
+    summaryInput.addEventListener('input', () => { pending.answers.summary = summaryInput.value; update(); });
+    answersBox.append(summaryField, el('div', 'le-field-label', 'Questions this page answers'), faqList, addFaq, el('div', 'le-section-heading', 'How an AI answer can use it'), answerPreview);
+    drawFaqs();
+    const write = el('button', 'le-btn le-seo-write', suggested ? 'Write it again with Ask AI' : 'Write it with Ask AI');
+    write.type = 'button';
+    write.addEventListener('click', () => writeWithAi?.());
+    const writeRow = el('div', 'le-seo-write-row');
+    writeRow.append(write, el('span', 'le-hint', 'Uses 1 AI credit. Nothing changes until you press Save SEO.'));
     const actions = el('div', 'le-row le-seo-actions');
     const cancel = el('button', 'le-btn-outline', 'Discard');
     cancel.type = 'button';
@@ -92,11 +152,14 @@ export const renderSeoPanel = ({ container, config, save, done, notify, pickImag
     saveButton.disabled = true;
     actions.append(cancel, saveButton);
     container.replaceChildren(
-        el('p', 'le-hint', 'Set how this page appears in browser tabs, search results and social shares. Changes stay in drafts until you publish.'),
+        ...(suggested ? [el('p', 'le-seo-suggested', 'Ask AI wrote these from this page. Check the previews, change any words, then press Save SEO.')] : []),
+        ...(writeWithAi ? [writeRow] : []),
         titleField, descriptionField, ...(config?.siteNameKey ? [siteNameField] : []), el('div', 'le-section-heading', 'Search preview'), preview,
         el('div', 'le-section-heading', 'When it is shared'), share,
         el('p', 'le-hint', 'The picture shown when someone shares this page in a chat or a post. Upload one, pick a free photo, or make one with credits. Wide pictures (1200 by 630) fill the card best.'),
-        imageRow, actions,
+        imageRow,
+        ...(config?.answersKey ? [el('div', 'le-section-heading', 'In AI answers'), answersBox] : []),
+        actions,
     );
     const update = () => {
         const title = pending.title.trim() || titleConfig.defaultTitle || originals.title;
@@ -121,7 +184,17 @@ export const renderSeoPanel = ({ container, config, save, done, notify, pickImag
         shareTitle.textContent = previewTitle.textContent;
         shareDescription.textContent = previewDescription.textContent;
         ownImage.hidden = !config?.imageKey || pending.image === '' || pending.image === (config?.defaultImage ?? '');
-        saveButton.disabled = pending.title === initial.title
+        const answers = answersOf(pending.answers);
+        answerPreview.replaceChildren(
+            el('p', 'le-seo-answer-summary', answers.summary || 'Add a short summary of what this page offers, who it is for and where.'),
+            ...answers.faqs.filter((faq) => faq.q && faq.a).slice(0, 3).map((faq) => {
+                const one = el('div', 'le-seo-answer-faq');
+                one.append(el('strong', '', faq.q), el('span', '', faq.a));
+                return one;
+            }),
+            el('span', 'le-seo-answer-source', `Source: ${doc.defaultView?.location?.host ?? 'your website'}`),
+        );
+        saveButton.disabled = !suggested && sameAnswers(answers, initial.answers) && pending.title === initial.title
             && pending.description === initial.description
             && pending.image === initial.image
             && pending.siteName === initial.siteName;
@@ -144,6 +217,11 @@ export const renderSeoPanel = ({ container, config, save, done, notify, pickImag
         if (config?.descriptionKey && pending.description !== initial.description) fields.push([config.descriptionKey, pending.description, 'the search description']);
         if (config?.imageKey && pending.image !== initial.image) fields.push([config.imageKey, pending.image === (config?.defaultImage ?? '') ? '' : pending.image, 'the share picture']);
         if (config?.siteNameKey && pending.siteName !== initial.siteName) fields.push([config.siteNameKey, pending.siteName, 'the website name']);
+        const answers = answersOf(pending.answers);
+        if (config?.answersKey && !sameAnswers(answers, initial.answers)) {
+            const kept = trimmed(answers);
+            fields.push([config.answersKey, kept.summary || kept.faqs.length ? JSON.stringify(kept) : '', 'the AI answers']);
+        }
         if (!fields.length) return;
         saveButton.disabled = true;
         saveButton.textContent = 'Saving…';
@@ -157,6 +235,7 @@ export const renderSeoPanel = ({ container, config, save, done, notify, pickImag
                 config.description = pending.description;
                 config.image = pending.image;
                 config.siteName = pending.siteName;
+                config.answers = trimmed(answersOf(pending.answers));
             }
             done('SEO saved ✓. Publish to put it on your website.', { inPlace: true });
         } catch (error) {
@@ -168,3 +247,24 @@ export const renderSeoPanel = ({ container, config, save, done, notify, pickImag
     update();
     return { unpreview: restore };
 };
+
+const MAX_FAQS = 8;
+
+/** A page's summary and questions for AI answers, tidied: questions without words left out, at most eight. */
+export const answersOf = (answers) => {
+    const read = typeof answers === 'string' ? (() => { try { return JSON.parse(answers); } catch { return null; } })() : answers;
+    const faqs = Array.isArray(read?.faqs) ? read.faqs : [];
+
+    return {
+        summary: typeof read?.summary === 'string' ? read.summary.slice(0, 600) : '',
+        faqs: faqs.filter((faq) => faq && (typeof faq.q === 'string' || typeof faq.a === 'string'))
+            .map((faq) => ({ q: String(faq.q ?? '').slice(0, 200), a: String(faq.a ?? '').slice(0, 600) }))
+            .slice(0, MAX_FAQS),
+    };
+};
+
+const sameAnswers = (a, b) => JSON.stringify(trimmed(a)) === JSON.stringify(trimmed(b));
+const trimmed = (answers) => ({
+    summary: answers.summary.trim(),
+    faqs: answers.faqs.map((faq) => ({ q: faq.q.trim(), a: faq.a.trim() })).filter((faq) => faq.q && faq.a),
+});

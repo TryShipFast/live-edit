@@ -1965,6 +1965,8 @@ const bootLiveEdit = () => {
 
         let brandPanel = null;
         let seoPanel = null;
+        // what Ask AI wrote for this page's search and AI answers, shown in the SEO tab the next time it is drawn
+        let seoSuggested = null;
         // The Shop tab (shop.js): the shop's terms, WhatsApp number and products, saved as the words they are on the page.
         const renderShop = () => renderShopPanel({
             container: drawerFields,
@@ -2112,9 +2114,14 @@ const bootLiveEdit = () => {
             },
         });
         const renderSeo = () => {
+            const suggested = seoSuggested;
+            seoSuggested = null;
             seoPanel = renderSeoPanel({
                 container: drawerFields,
                 config: window.liveEditSeo,
+                suggested,
+                // Ask AI writes them from the whole page, as a chat message (1 credit), and its answer comes back here
+                writeWithAi: askAiWith ? () => askAiWith('Write this page\'s SEO: its title and description for Google, and a summary with the questions it answers for AI answers.') : null,
                 save: saveSetting,
                 // The same chooser as every picture on the site: upload, free photos, or
                 // generate with credits. A generated or uploaded file is stored first, so
@@ -2335,6 +2342,8 @@ const bootLiveEdit = () => {
 
         // Ask AI, opened about one part (set once the chat is ready, below)
         let askAiAbout = null;
+        // a message sent to Ask AI from a button, as if typed (the SEO tab's Write it with Ask AI)
+        let askAiWith = null;
         const appendAssist = (element, box) => {
             /*
              * Ask AI about this part, in place of AI assist (owner, 12 Nov 2026: "no where to trigger the ask AI" once a
@@ -15158,6 +15167,19 @@ const bootLiveEdit = () => {
 
                     return { ok: true };
                 }
+                if (action.type === 'seo' && action.preview) {
+                    /*
+                     * Words Ask AI wrote for search and AI answers (owner, 31 Dec 2026: "show the preview"): the SEO tab
+                     * opens with them in its boxes and its previews, saved only when the owner presses Save SEO.
+                     */
+                    if (!window.liveEditSeo || !drawerTabs.SEO) return { ok: false, error: 'This page has no SEO to change here.' };
+                    seoSuggested = { title: action.title, description: action.description, summary: action.summary, faqs: action.faqs };
+                    if (!drawer.classList.contains('is-open')) openDrawer();
+                    showTab('SEO');
+
+                    // nothing on the page has changed yet, so the chat shows no change card with Keep and Undo for it
+                    return { ok: true, unchanged: true, shown: true };
+                }
                 if (action.type === 'seo') {
                     // the page's title and description in Google, saved as the SEO tab's Save saves them
                     const seo = window.liveEditSeo;
@@ -15554,6 +15576,14 @@ const bootLiveEdit = () => {
                 return chat;
             };
             // the panel's "Ask AI about this": the chat opens, pointed at the part whose panel it is
+            askAiWith = async (text) => {
+                try {
+                    const it = await theChat();
+                    it.openWith(text, { send: true });
+                } catch {
+                    ui.toast('Ask AI could not load. Check your connection and try again.');
+                }
+            };
             askAiAbout = async (element, say = null) => {
                 try {
                     const it = await theChat();
