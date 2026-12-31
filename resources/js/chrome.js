@@ -96,6 +96,10 @@ button, input, select, textarea { font: inherit; color: inherit; margin: 0; }
 .le-ask-dock-mic:hover { border-color: #0B0C0F; }
 .le-ask-dock-mic[hidden] { display: none; }
 :host(.le-drawer-open) .le-ask-dock { right: 416px; }
+/* with a panel open, a round Ask AI button in its place: the box no longer covers the page being changed (owner, 31 Dec
+   2026: "Yes" to the Ask AI box not covering your work); a press opens the conversation, as clicking into the box does */
+:host(.le-drawer-open) .le-ask-dock { width: 48px; height: 48px; padding: 0; justify-content: center; border-radius: 999px; cursor: pointer; }
+:host(.le-drawer-open) .le-ask-dock-input, :host(.le-drawer-open) .le-ask-dock-mic { display: none; }
 @media (max-width: 900px) { :host(.le-drawer-open) .le-ask-dock { display: none; } }
 /* the More sheet goes over the Ask AI box, never under it (owner, 12 Dec 2026, on a phone) */
 :host(.le-sheet-open) .le-ask-dock { display: none; }
