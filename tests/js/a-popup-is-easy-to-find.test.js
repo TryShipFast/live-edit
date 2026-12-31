@@ -41,3 +41,11 @@ describe('a site-wide pop-up opens where you are', () => {
         expect(editor).toContain("element.closest('[data-edit-item], [data-edit-unseen]')");
     });
 });
+
+describe('the Ask AI box covers nothing while a panel is open', () => {
+    it('folds to a round button that opens the conversation', () => {
+        expect(chrome).toContain(':host(.le-drawer-open) .le-ask-dock { width: 48px; height: 48px;');
+        expect(chrome).toContain(':host(.le-drawer-open) .le-ask-dock-input, :host(.le-drawer-open) .le-ask-dock-mic { display: none; }');
+        expect(editor).toContain("if (ui.root.classList.contains('le-drawer-open') && !event.target.closest?.('input, button')) fromTheBox();");
+    });
+});

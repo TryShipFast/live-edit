@@ -15929,6 +15929,10 @@ const bootLiveEdit = () => {
                 ui.chatDock.addEventListener('submit', (event) => { event.preventDefault(); fromTheBox({ send: true }); });
                 ui.chatDockInput.addEventListener('focus', () => fromTheBox());
                 ui.chatDockMic.addEventListener('click', () => fromTheBox({ talk: true }));
+                // folded to a round button while a panel is open (chrome.js): a press anywhere on it opens the conversation
+                ui.chatDock.addEventListener('click', (event) => {
+                    if (ui.root.classList.contains('le-drawer-open') && !event.target.closest?.('input, button')) fromTheBox();
+                });
             }
         }
 
