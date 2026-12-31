@@ -3778,6 +3778,8 @@ const bootLiveEdit = () => {
             if (button.matches('.le-post-settings-open')) void postSettingsForm({ page: window.liveEditPages?.postSettings?.page });
             else newPostForm();
         }, true));
+        // the pop-ups on this page or the site, pinned while editing (drawn by drawFinder, below the Add panel's Site-wide)
+        let drawFinder = () => {};
         const setEditing = (on) => {
             keepConsentNotesInPlace(on);
             startWriting(on);
@@ -3823,6 +3825,7 @@ const bootLiveEdit = () => {
                 }
             });
             sessionStorage.setItem('tb_editing', on ? '1' : '0');
+            try { drawFinder(); } catch { /* a convenience: the pop-up is still in the page and in + Add, Site-wide */ }
             // Nothing to say when not editing — the button already says it.
             statusText.textContent = on ? 'Click anything to change it' : '';
             statusText.parentElement?.classList.toggle('is-saying', on);
@@ -7802,6 +7805,63 @@ const bootLiveEdit = () => {
                 return addRow(label, 'Off · press to add it', () => { if (endList()) openSectionPicker({ list: endList(), after: null, chosen: section.from }); }, !(canAddSections() && arrangementIsFree() && list));
             });
             addGroup('Over every page', rows);
+        };
+        /*
+         * Where a pop-up is, always in sight while editing (owner, 31 Dec 2026: "there's still a situation where one will be
+         * looking for where the popup is located", "it should be easy to locate"). A pop-up shows only when it fires, so on
+         * the page it is a section at the foot that an owner has to know to scroll to, and on any other page it shows on it
+         * is not drawn at all. Wix lists lightboxes in their own place and opens one with a press; Webflow's Navigator lists
+         * what is hidden. Here each pop-up of the site is a pill at the bottom left while editing: "Pop-up: A special offer
+         * for you · On this page" scrolls to it and opens its settings; "· Added on Home" opens that page, then it.
+         * What the website marks `sitewide.unseen` (shows only when it fires) is pinned; the WhatsApp button is seen anyway.
+         */
+        const showSitewideItem = (item) => {
+            const opening = ownPartOf(item) ?? (item.matches('[data-style]') ? item : item.querySelector('[data-edit], [data-edit-img]'));
+            item.scrollIntoView({ block: 'center' });
+            if (opening) setTimeout(() => openNode(opening), 150);
+        };
+        drawFinder = () => {
+            ui.shadow?.querySelector('.le-finder')?.remove();
+            if (!ui.shadow || !document.body.classList.contains('editing')) return;
+            const added = Object.entries(window.liveEditPages?.added ?? {});
+            const found = [];
+            for (const section of sitewideRows().filter((row) => row?.sitewide?.unseen)) {
+                const label = String(section.label ?? '').replace(/ · \d+ left$/, '');
+                const items = added.filter(([, from]) => from === section.from)
+                    .map(([id]) => document.querySelector(`[data-edit-item="s-${CSS.escape(id)}"]`)).filter(Boolean);
+                items.forEach((item) => found.push({ name: labelForNode(item), meta: 'On this page', press: () => showSitewideItem(item) }));
+                if (items.length) continue;
+                (Array.isArray(section.sitewide.pages) ? section.sitewide.pages : []).filter((page) => page?.href).forEach((page) => found.push({
+                    name: label,
+                    meta: `Added on ${page.title || 'another page'}`,
+                    press: () => leaving.leave(() => {
+                        try { sessionStorage.setItem('tb_editing', '1'); sessionStorage.setItem('le-show-from', section.from); } catch { /* a convenience */ }
+                        window.location.href = page.href;
+                    }),
+                }));
+            }
+            if (!found.length) return;
+            const finder = document.createElement('div');
+            finder.className = 'le-finder';
+            finder.setAttribute('role', 'group');
+            finder.setAttribute('aria-label', found.length > 1 ? 'Pop-ups on your website' : 'Pop-up on your website');
+            found.slice(0, 4).forEach((entry) => {
+                const pill = document.createElement('button');
+                pill.type = 'button';
+                pill.className = 'le-finder-pill';
+                pill.title = entry.meta === 'On this page' ? 'Go to it and change it' : 'Open that page and change it there';
+                pill.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" stroke="currentColor" stroke-width="2"/><rect x="7" y="8" width="10" height="8" rx="1.5" fill="currentColor"/></svg>';
+                const name = document.createElement('span');
+                name.className = 'le-finder-name';
+                name.textContent = entry.name;
+                const meta = document.createElement('span');
+                meta.className = 'le-finder-meta';
+                meta.textContent = entry.meta;
+                pill.append(name, meta);
+                pill.addEventListener('click', entry.press);
+                finder.append(pill);
+            });
+            ui.shadow.append(finder);
         };
         const filterAddPanel = () => {
             const words = addQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -16866,6 +16926,13 @@ const bootLiveEdit = () => {
             }
             let shownSection = null;
             try { shownSection = sessionStorage.getItem('le-show-section'); sessionStorage.removeItem('le-show-section'); } catch { /* a convenience */ }
+            // from a pop-up's pill on another page (drawFinder): the pop-up added here from that design
+            try {
+                const from = sessionStorage.getItem('le-show-from');
+                sessionStorage.removeItem('le-show-from');
+                const id = from ? Object.entries(window.liveEditPages?.added ?? {}).find(([, added]) => added === from)?.[0] : null;
+                if (id && !shownSection) shownSection = `s-${id}`;
+            } catch { /* a convenience */ }
             const addedSection = shownSection ? [...document.querySelectorAll('[data-edit-item]')].find((entry) => entry.dataset.editItem === shownSection) : null;
             if (addedSection) {
                 if (!document.body.classList.contains('editing')) setEditing(true);
