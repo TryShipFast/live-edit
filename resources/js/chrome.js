@@ -1133,6 +1133,9 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-style-row .le-color { width: 38px; height: 32px; }
 .le-style-row > .le-hint, .le-style-row > .le-default { grid-column: 1 / -1; }
 .le-field.le-style-row:has(.le-ways) { display: flex; flex-direction: column; align-items: stretch; }
+.le-style-part--layout .le-card-setting { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; padding: 5px 0; }
+.le-style-part--layout .le-card-setting > .le-label { margin: 0; font-weight: 500; }
+.le-style-part--layout .le-card-setting > .le-input { width: 190px; min-width: 0; max-width: 100%; height: 36px; padding-top: 6px; padding-bottom: 6px; }
 .le-seg { display: flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--le-soft); }
 .le-seg > button { padding: 6px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--le-muted); font: inherit; font-size: 12px; font-weight: 500; white-space: nowrap; cursor: pointer; }
 .le-seg > button:hover { color: var(--le-ink); }
@@ -1491,6 +1494,7 @@ fieldset.le-post-status > legend { padding: 0; margin-bottom: 8px; font-weight: 
 .le-card-setting { display: grid; gap: 6px; }
 .le-card-setting > .le-label, .le-card-setting > .le-hint { margin: 0; }
 .le-card-setting-boxes { display: grid; gap: 4px; }
+.le-card-setting-boxes[hidden], .le-card-setting .le-hint[hidden] { display: none; }
 .le-check { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 13px; color: var(--le-body); cursor: pointer; }
 .le-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--le-accent, var(--le-ink)); }
 .le-chip-btn {

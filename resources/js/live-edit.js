@@ -1313,14 +1313,18 @@ const bootLiveEdit = () => {
          * Publish asked "Discard what you typed?" with nothing typed (owner, 9 Dec 2026, after saving SEO).
          */
         const typedIntoTheElement = () => drawerTab === 'Edit';
-        drawerFields.addEventListener('input', () => {
+        drawerFields.addEventListener('input', (event) => {
             if (!typedIntoTheElement()) return;
+            // a part's settings (When it shows, Size, its pages) save themselves the moment they change: nothing waits
+            if (event.target?.closest?.('.le-card-settings, [data-le-saves-itself]')) return;
             if (current) current.dirty = true;
             applyStylePreview();
             sayHowThePanelStands();
         });
-        drawerFields.addEventListener('change', () => {
+        drawerFields.addEventListener('change', (event) => {
             if (!typedIntoTheElement()) return;
+            // a part's settings (When it shows, Size, its pages) save themselves the moment they change: nothing waits
+            if (event.target?.closest?.('.le-card-settings, [data-le-saves-itself]')) return;
             if (current) current.dirty = true;
             applyStylePreview();
             sayHowThePanelStands();
@@ -1406,11 +1410,34 @@ const bootLiveEdit = () => {
             }
             const own = node.closest?.('[data-edit-item]');
             if (aSectionItem(own) && ownPartOf(own) === node) return own.dataset.editSectionLabel || own.dataset.label || describeElement(node);
+            // what a container holds, by what it is in ("Inside Column 1"), never the bare word "Blocks"
+            if (node.hasAttribute?.('data-kit-container-blocks')) {
+                const holder = node.parentElement?.closest('[data-label], [data-edit-item]');
+                const of = holder ? labelForNode(holder) : '';
+
+                return of ? `Inside ${of}` : 'What is inside';
+            }
+            // the list of a page's sections by its own name ("Page sections"), not "Section"
+            if (node.hasAttribute?.('data-edit-list') && (node.dataset.editListLabel || node.dataset.editListKind === 'sections')) {
+                return node.dataset.editListKind === 'sections' ? 'Page sections' : node.dataset.editListLabel;
+            }
             // the page builder names its parts (Container, Column, a Heading block): its words, not "Group" or "Card"
             if (node.dataset.label) return node.dataset.label;
             const chip = node.querySelector(':scope > [data-style-edit]');
+            if (chip?.dataset.editLabel) return chip.dataset.editLabel;
+            const said = describeElement(node);
+            /*
+             * A box the designer drew with no name of its own, by the words it holds ("Box: Nigerian food, cooked…"),
+             * never "Group" or "Section", which say nothing about which one (owner, 31 Dec 2026: "Yes" to naming every
+             * crumb in plain words).
+             */
+            if (said === 'Group' || said === 'Section') {
+                const words = String(node.querySelector('h1, h2, h3, h4, [data-edit]')?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
-            return chip?.dataset.editLabel ?? describeElement(node);
+                return words ? `Box: ${words.length > 24 ? `${words.slice(0, 23)}…` : words}` : 'Box';
+            }
+
+            return said;
         };
 
         const openNode = (node) => {
@@ -1590,6 +1617,9 @@ const bootLiveEdit = () => {
             const trail = [];
             items.forEach((node) => {
                 const label = labelForNode(node);
+                // a box named for the same words as the section it is in ("How ordering works > Box: How ordering…")
+                const before = trail[trail.length - 1]?.label ?? '';
+                if (label.startsWith('Box: ') && before.includes(label.slice(5).replace(/…$/, ''))) return;
                 if (trail.length && trail[trail.length - 1].label === label) {
                     trail[trail.length - 1].node = node;
 
@@ -3305,9 +3335,20 @@ const bootLiveEdit = () => {
         let inspectorFor = null;
         const intoInspectorTabs = (element) => {
             const style = drawerFields.querySelector(':scope > .le-style-group.le-style-flat');
-            if (!style) return;
-            const design = [...style.querySelectorAll(':scope > .le-style-part--look, :scope > .le-style-part--space')];
-            const moves = [...style.querySelectorAll(':scope > .le-style-part--moves')];
+            // a part's settings that are about how it looks (a pop-up's Where it sits, Size, The page behind it:
+            // owner, 31 Dec 2026, "Yes" to moving them) go to Design, under their own heading, first
+            const looks = [...drawerFields.querySelectorAll('[data-le-look]')];
+            const design = [...(style?.querySelectorAll(':scope > .le-style-part--look, :scope > .le-style-part--space') ?? [])];
+            const moves = [...(style?.querySelectorAll(':scope > .le-style-part--moves') ?? [])];
+            if (looks.length) {
+                const layout = document.createElement('div');
+                layout.className = 'le-style-part le-style-part--layout';
+                const head = document.createElement('div');
+                head.className = 'le-style-head';
+                head.textContent = 'Layout';
+                layout.append(head, ...looks);
+                design.unshift(layout);
+            }
             if (!design.length && !moves.length) return;
             const panes = {};
             const pane = (key) => {
@@ -3322,7 +3363,7 @@ const bootLiveEdit = () => {
             const content = pane('content');
             [...drawerFields.children].forEach((child) => { if (child !== style) content.append(child); });
             // what else the style group held (a part's own Delete, "Nothing on this element can be restyled") stays here
-            [...style.children].forEach((child) => {
+            [...(style?.children ?? [])].forEach((child) => {
                 if (!child.matches('summary, .le-style-part--look, .le-style-part--space, .le-style-part--moves')) content.append(child);
             });
             if (design.length) pane('design').append(...design);
@@ -3331,7 +3372,7 @@ const bootLiveEdit = () => {
                 moves.forEach((part) => part.querySelector(':scope > .le-style-head')?.classList.add('le-hidden'));
                 pane('moves').append(...moves);
             }
-            style.remove();
+            style?.remove();
             const shows = (box) => [...box.children].some((child) => !child.matches('.le-proxied, .le-hidden, [hidden]'));
             const offered = INSPECTOR_PANES.filter(([key]) => panes[key] && shows(panes[key]));
             let chosen = element && element === inspectorFor ? inspectorPane : 'content';
@@ -4211,8 +4252,8 @@ const bootLiveEdit = () => {
                     }
                     current.dirty = false;
                 } else if (current.kind === 'item-words') {
-                    // a card's words, all typed in one panel, saved by its one Save
-                    if (!await current.saveWords()) {
+                    // a card's words, all typed in one panel, saved by its one Save; its style, when changed, below
+                    if (!await current.saveWords() && !current.dirty) {
                         restoreButton();
                         closeDrawer(true);
 
@@ -8871,6 +8912,8 @@ const bootLiveEdit = () => {
                 drawerFields.prepend(context);
             }
             appendOwnPartSettings(element);
+            // a section by its own name ("Pop-up: A special offer…"), never the word "Section"
+            if (aSectionItem(element) && /^(Section|Group|Container)$/.test(drawerTitle.textContent.trim())) drawerTitle.textContent = labelForNode(element);
 
             if (linkElement?.dataset.editHref !== undefined) {
                 appendLinkFields(linkElement);
@@ -9473,26 +9516,32 @@ const bootLiveEdit = () => {
 
                 return changed.length > 0;
             };
-            // Style in one place: the word pressed (and where it goes, for a link), or the whole card.
-            const styleFold = document.createElement('details');
-            styleFold.className = 'le-fold le-item-style';
-            const styleSummary = document.createElement('summary');
-            styleSummary.textContent = 'Style';
-            const styleRows = el('div', 'le-inside-list');
+            /*
+             * The card's own colour and spacing in its Design tab, as every other part has them (owner, 31 Dec 2026:
+             * "Yes" to giving card panels the same tabs, after the inspector): no "Style" fold to open first. The words
+             * pressed keep a way to their own style (and where a link goes), one press away under Content.
+             */
+            const cardStyle = item.querySelector(':scope > [data-style-edit]') ?? item;
+            const cardStyleKey = cardStyle.dataset.styleEdit ?? cardStyle.dataset.style;
+            const cardStyleProps = cardStyleKey ? declaredStyleProps(cardStyle.dataset.styleProps, window.liveEditStyleProps) : [];
             const pressedWords = fields.find((field) => field.node === focusOn)?.node ?? null;
             if (pressedWords) {
                 const link = pressedWords.closest('a[href]');
-                const one = el('button', 'le-inside-item', link && item.contains(link) ? `“${shownWords(pressedWords, pressedWords.textContent).slice(0, 40)}”: style and where it goes` : `“${shownWords(pressedWords, pressedWords.textContent).slice(0, 40)}”`);
+                const styleRows = el('div', 'le-inside-list le-item-style');
+                const one = el('button', 'le-inside-item', link && item.contains(link) ? `“${shownWords(pressedWords, pressedWords.textContent).slice(0, 40)}”: style and where it goes` : `“${shownWords(pressedWords, pressedWords.textContent).slice(0, 40)}”: its own style`);
                 one.type = 'button';
                 one.addEventListener('click', () => { if (link && item.contains(link)) editLink(link); else { editText(pressedWords); offerTheFormBuilder(pressedWords); } });
                 styleRows.append(one);
+                drawerFields.append(styleRows);
             }
-            const whole = el('button', 'le-inside-item', `The whole ${noun || 'card'}: colour and spacing`);
-            whole.type = 'button';
-            whole.addEventListener('click', () => editStyle(item));
-            styleRows.append(whole);
-            styleFold.append(styleSummary, styleRows);
-            drawerFields.append(styleFold);
+            if (cardStyleKey && cardStyleProps.length) {
+                addStyleFields(cardStyleKey, cardStyleProps, cardStyle);
+            } else {
+                const whole = el('button', 'le-inside-item', `The whole ${noun || 'card'}: colour and spacing`);
+                whole.type = 'button';
+                whole.addEventListener('click', () => editStyle(item));
+                drawerFields.append(whole);
+            }
             const own = [...drawerFields.children];
             listControlsFor(item, 'item');
             // Its words first, its move and delete after them.

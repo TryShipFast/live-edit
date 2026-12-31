@@ -63,6 +63,10 @@ export const choicesOf = (list) => {
             // the page the controls are on, when not this one (a package's extras, from the menu page): a link from the site
             ...(typeof choice.page === 'string' && choice.page ? { page: choice.page } : {}),
             many: Boolean(choice.many),
+            // how it looks rather than what it does (a pop-up's Where it sits, Size): shown in the Design tab
+            ...(choice.look === true ? { look: true } : {}),
+            // of several at once, the one that means all of them (a pop-up's "Every page"): offered as a plain choice first
+            ...(choice.many && typeof choice.all === 'string' && choice.all ? { all: choice.all } : {}),
             // a line under the setting, in the template's words ("Each is priced on your menu page")
             ...(typeof choice.hint === 'string' && choice.hint.trim() ? { hint: choice.hint.trim().slice(0, 160) } : {}),
             ...(listed(choice) ? {
@@ -251,6 +255,67 @@ export const renderChoice = ({ item, list, save, notify = () => {}, hint: said =
         name.className = 'le-label';
         name.textContent = choice.label;
         field.append(name);
+
+        field.dataset.leSavesItself = '';
+        if (choice.look) field.dataset.leLook = '';
+        /*
+         * "Every page", or only some (owner, 31 Dec 2026: "Yes" to turning a pop-up's long list of page boxes into
+         * "Every page" or a short picker): one choice first, the boxes only once "Only some pages" is picked, as Wix
+         * and Elementor show "Display on: All pages / Selected pages".
+         */
+        const all = choice.many && choice.all && options.some((o) => o.value === choice.all) ? choice.all : null;
+        if (all) {
+            const allLabel = options.find((o) => o.value === all).label;
+            const some = options.filter((o) => o.value !== all);
+            const picked = current.filter((v) => v !== all && some.some((o) => o.value === v));
+            const select = document.createElement('select');
+            select.className = 'le-input';
+            select.id = `le-choice-${Math.random().toString(36).slice(2, 8)}`;
+            const label = document.createElement('label');
+            label.className = 'le-label';
+            label.textContent = choice.label;
+            label.htmlFor = select.id;
+            name.replaceWith(label);
+            for (const [value, text] of [['all', allLabel], ['some', 'Only some pages']]) {
+                const element = document.createElement('option');
+                element.value = value;
+                element.textContent = text;
+                select.append(element);
+            }
+            select.value = picked.length ? 'some' : 'all';
+            const boxes = document.createElement('div');
+            boxes.className = 'le-card-setting-boxes';
+            boxes.hidden = select.value === 'all';
+            const keep = () => {
+                const ticked = [...boxes.querySelectorAll('input:checked')].map((b) => b.value);
+                store(choice, ticked.length ? ticked.join(' ') : all);
+            };
+            for (const option of some) {
+                const row = document.createElement('label');
+                row.className = 'le-check';
+                const box = document.createElement('input');
+                box.type = 'checkbox';
+                box.value = option.value;
+                box.checked = picked.includes(option.value);
+                box.addEventListener('change', keep);
+                row.append(box, document.createTextNode(` ${option.label}`));
+                boxes.append(row);
+            }
+            const note = document.createElement('p');
+            note.className = 'le-hint';
+            note.textContent = 'Tick the pages it shows on.';
+            note.hidden = boxes.hidden;
+            select.addEventListener('change', () => {
+                boxes.hidden = note.hidden = select.value === 'all';
+                if (select.value === 'all') {
+                    boxes.querySelectorAll('input:checked').forEach((b) => { b.checked = false; });
+                    store(choice, all);
+                }
+            });
+            field.append(select, note, boxes);
+
+            return field;
+        }
 
         if (choice.many) {
             const boxes = document.createElement('div');

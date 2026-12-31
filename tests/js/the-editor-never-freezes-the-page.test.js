@@ -37,7 +37,7 @@ describe('the editor never freezes the page it is editing', () => {
      */
     it('only typing in the Edit tab makes the element it holds unsaved', () => {
         const source = readFileSync(resolve(process.cwd(), 'resources/js/live-edit.js'), 'utf8');
-        const listeners = source.match(/drawerFields\.addEventListener\('(input|change)', \(\) => \{\n\s*(.*)\n/g) ?? [];
+        const listeners = source.match(/drawerFields\.addEventListener\('(input|change)', \((?:event)?\) => \{\n\s*(.*)\n/g) ?? [];
         expect(listeners).toHaveLength(2);
         listeners.forEach((listener) => expect(listener).toContain('if (!typedIntoTheElement()) return;'));
         expect(source).toContain("const typedIntoTheElement = () => drawerTab === 'Edit';");
