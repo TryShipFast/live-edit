@@ -3785,6 +3785,8 @@ const bootLiveEdit = () => {
         }, true));
         // the pop-ups on this page or the site, pinned while editing (drawn by drawFinder, below the Add panel's Site-wide)
         let drawFinder = () => {};
+        // several of them (a pop-up, the cart, a notice) fold into one pill until it is pressed (drawFinder)
+        let finderOpen = false;
         const setEditing = (on) => {
             keepConsentNotesInPlace(on);
             startWriting(on);
@@ -7825,7 +7827,10 @@ const bootLiveEdit = () => {
             const kind = part.dataset.editUnseen || part.dataset.label || 'Pop-up';
             const head = String(part.querySelector('h1, h2, h3')?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
-            return head ? `${kind}: ${head.length > 32 ? `${head.slice(0, 31)}…` : head}` : kind;
+            // named once when its heading says what its name does (a cart called "Your cart")
+            if (!head || head.toLowerCase() === kind.toLowerCase()) return kind;
+
+            return `${kind}: ${head.length > 32 ? `${head.slice(0, 31)}…` : head}`;
         };
         const openWhereYouAre = (part) => {
             const shown = part.hasAttribute('data-le-located');
@@ -7877,10 +7882,16 @@ const bootLiveEdit = () => {
             }
             if (!found.length) return;
             const finder = document.createElement('div');
-            finder.className = 'le-finder';
+            /*
+             * Several (a pop-up, the cart, the "Added to your cart" notice, the cookie notice): one line each, folded
+             * into one pill that says how many until it is pressed, so the stack does not sit over the page's own
+             * corner (a WhatsApp button, a footer line). One that is open shows on the folded pill.
+             */
+            const many = found.length > 2;
+            finder.className = many ? `le-finder is-many${finderOpen ? ' is-expanded' : ''}` : 'le-finder';
             finder.setAttribute('role', 'group');
             finder.setAttribute('aria-label', found.length > 1 ? 'Pop-ups on your website' : 'Pop-up on your website');
-            found.slice(0, 4).forEach((entry) => {
+            found.slice(0, 6).forEach((entry) => {
                 const pill = document.createElement('button');
                 pill.type = 'button';
                 pill.className = entry.open ? 'le-finder-pill is-open' : 'le-finder-pill';
@@ -7896,6 +7907,19 @@ const bootLiveEdit = () => {
                 pill.addEventListener('click', entry.press);
                 finder.append(pill);
             });
+            if (many) {
+                const shown = found.find((entry) => entry.open);
+                const toggle = document.createElement('button');
+                toggle.type = 'button';
+                toggle.className = shown ? 'le-finder-toggle is-open' : 'le-finder-toggle';
+                toggle.setAttribute('aria-expanded', finderOpen ? 'true' : 'false');
+                toggle.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" stroke="currentColor" stroke-width="2"/><rect x="7" y="8" width="10" height="8" rx="1.5" fill="currentColor"/></svg>';
+                const said = document.createElement('span');
+                said.textContent = finderOpen ? 'Hide this list' : (shown ? `${shown.name} · open` : `Pop-ups and panels (${found.length})`);
+                toggle.append(said);
+                toggle.addEventListener('click', () => { finderOpen = !finderOpen; drawFinder(); });
+                finder.append(toggle);
+            }
             ui.shadow.append(finder);
         };
         const filterAddPanel = () => {

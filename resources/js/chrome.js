@@ -1506,6 +1506,17 @@ fieldset.le-post-status > legend { padding: 0; margin-bottom: 8px; font-weight: 
 .le-finder-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .le-finder-meta { font-size: 12px; color: #b9c0cc; }
 .le-finder-pill.is-open { background: #1B6EF3; }
+.le-finder.is-many { gap: 6px; }
+.le-finder.is-many .le-finder-pill { padding: 8px 12px; }
+.le-finder.is-many:not(.is-expanded) .le-finder-pill { display: none; }
+.le-finder.is-many .le-finder-meta { display: none; }
+.le-finder.is-many .le-finder-pill.is-open .le-finder-meta { display: block; }
+.le-finder-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border: 0; border-radius: 999px; background: #111; color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; box-shadow: 0 6px 20px rgba(0, 0, 0, .18); max-width: 100%; }
+.le-finder-toggle span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.le-finder-toggle svg { color: #8fb6ff; flex: none; }
+.le-finder-toggle.is-open { background: #1B6EF3; }
+.le-finder-toggle.is-open svg { color: #fff; }
+.le-finder-toggle:hover, .le-finder-toggle:focus-visible { outline: 2px solid #1B6EF3; outline-offset: 2px; }
 .le-finder-pill.is-open svg, .le-finder-pill.is-open .le-finder-meta { color: #fff; }
 @media (max-width: 720px) { .le-finder { bottom: 96px; left: 12px; } }
 .le-check { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 13px; color: var(--le-body); cursor: pointer; }
