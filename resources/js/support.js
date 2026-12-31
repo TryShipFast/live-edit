@@ -874,6 +874,12 @@ export const stylePropsFor = (element, declared) => {
         }
         if (element.matches('.kit-map__pin')) allowed.push('pinColor');
         /*
+         * A section Ask AI built (the host's data-kit-built): its own Style is its background and text colour, the
+         * space inside it, its content's width and how it comes in, as a layout's Container style offers them (owner,
+         * 31 Dec 2026: "lets see how each section takes bg colors and others"; "tell it about the width container size").
+         */
+        if (element.matches('section[data-kit-built]')) allowed = ['background', 'textColor', 'paddingY', 'contentWidth', 'motion'];
+        /*
          * The space between a list's cards (owner, 7 Dec 2026: "the right drawer has no way to reset those margin and
          * padding"; "make sure live edit plug-in can edit them 100%"): a grid of cards or a row of buttons whose design
          * spaces them declares "gap", and its "As designed" is that space.
