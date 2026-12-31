@@ -26,3 +26,18 @@ describe('a pop-up is easy to find', () => {
         expect(chrome).toMatch(/\.le-finder \{ position: fixed; left: 16px; bottom: 84px;/);
     });
 });
+
+describe('a site-wide pop-up opens where you are', () => {
+    it('pins what the page marks data-edit-unseen, and opens it over the page with its settings', () => {
+        expect(editor).toContain("document.querySelectorAll('[data-edit-unseen]')");
+        expect(editor).toContain("part.setAttribute('data-le-located', '')");
+        expect(editor).toContain("part.querySelector('[data-edit-choices][data-edit-choice]')");
+    });
+    it('puts it away when the panel closes or something else is pressed', () => {
+        expect(editor).toContain("document.querySelectorAll('[data-le-located]').forEach((shown) => shown.removeAttribute('data-le-located'));");
+        expect(editor).toContain("if (!shown.contains(node)) shown.removeAttribute('data-le-located');");
+    });
+    it('opens the settings of a part drawn to wait on another page', () => {
+        expect(editor).toContain("element.closest('[data-edit-item], [data-edit-unseen]')");
+    });
+});

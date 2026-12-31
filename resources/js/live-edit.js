@@ -1441,6 +1441,8 @@ const bootLiveEdit = () => {
         };
 
         const openNode = (node) => {
+            // pressing something else of the page puts away a pop-up opened where you are (drawFinder)
+            document.querySelectorAll('[data-le-located]').forEach((shown) => { if (!shown.contains(node)) shown.removeAttribute('data-le-located'); });
             // Remembered so the panel can be drawn again if what it needs
             // arrives after it was built. See redrawPanel().
             lastOpened = node;
@@ -3478,6 +3480,9 @@ const bootLiveEdit = () => {
             ui.root.classList.remove('le-drawer-open');
             ui.toolbar.classList.remove('is-compact');
             current = null;
+            // a pop-up opened where you are (drawFinder) goes back to waiting for its moment
+            document.querySelectorAll('[data-le-located]').forEach((shown) => shown.removeAttribute('data-le-located'));
+            try { drawFinder(); } catch { /* a convenience */ }
         };
 
         const editables = () => [...document.querySelectorAll('[data-edit], [data-edit-img], [data-edit-bg], [data-edit-href], [data-edit-icon], [data-edit-svg]')]
@@ -7807,14 +7812,33 @@ const bootLiveEdit = () => {
             addGroup('Over every page', rows);
         };
         /*
-         * Where a pop-up is, always in sight while editing (owner, 31 Dec 2026: "there's still a situation where one will be
-         * looking for where the popup is located", "it should be easy to locate"). A pop-up shows only when it fires, so on
-         * the page it is a section at the foot that an owner has to know to scroll to, and on any other page it shows on it
-         * is not drawn at all. Wix lists lightboxes in their own place and opens one with a press; Webflow's Navigator lists
-         * what is hidden. Here each pop-up of the site is a pill at the bottom left while editing: "Pop-up: A special offer
-         * for you · On this page" scrolls to it and opens its settings; "· Added on Home" opens that page, then it.
-         * What the website marks `sitewide.unseen` (shows only when it fires) is pinned; the WhatsApp button is seen anyway.
+         * A pop-up, always in sight while editing, opened where you are (owner, 31 Dec 2026: "there's still a situation
+         * where one will be looking for where the popup is located", "it should be easy to locate", then "if a widget is
+         * site-wide i shouldn't be looking for it up and down"). A pop-up shows only when it fires, so on the page it was a
+         * section at the foot to scroll to, and on any other page it was not drawn at all. Now each part the website marks
+         * data-edit-unseen (drawn on every page while editing) is a pill at the bottom left; a press opens it over the page
+         * you are on, as visitors see it (data-le-located, styled by the website), with its settings in the drawer: no
+         * scrolling, no other page. Closing the drawer, or pressing anything else, puts it away. Wix opens a lightbox the
+         * same way, from its own list.
          */
+        const unseenName = (part) => {
+            const kind = part.dataset.editUnseen || part.dataset.label || 'Pop-up';
+            const head = String(part.querySelector('h1, h2, h3')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+            return head ? `${kind}: ${head.length > 32 ? `${head.slice(0, 31)}…` : head}` : kind;
+        };
+        const openWhereYouAre = (part) => {
+            const shown = part.hasAttribute('data-le-located');
+            document.querySelectorAll('[data-le-located]').forEach((other) => other.removeAttribute('data-le-located'));
+            if (shown) { closeDrawer(); return; }
+            part.setAttribute('data-le-located', '');
+            // its own settings first (When it shows), as pressing the pop-up opens them
+            const opening = (aSectionItem(part) ? ownPartOf(part) : null)
+                ?? part.querySelector('[data-edit-choices][data-edit-choice]')
+                ?? part.querySelector('[data-edit], [data-edit-img]');
+            if (opening) openNode(opening);
+            drawFinder();
+        };
         const showSitewideItem = (item) => {
             const opening = ownPartOf(item) ?? (item.matches('[data-style]') ? item : item.querySelector('[data-edit], [data-edit-img]'));
             item.scrollIntoView({ block: 'center' });
@@ -7823,22 +7847,33 @@ const bootLiveEdit = () => {
         drawFinder = () => {
             ui.shadow?.querySelector('.le-finder')?.remove();
             if (!ui.shadow || !document.body.classList.contains('editing')) return;
-            const added = Object.entries(window.liveEditPages?.added ?? {});
             const found = [];
-            for (const section of sitewideRows().filter((row) => row?.sitewide?.unseen)) {
-                const label = String(section.label ?? '').replace(/ · \d+ left$/, '');
-                const items = added.filter(([, from]) => from === section.from)
-                    .map(([id]) => document.querySelector(`[data-edit-item="s-${CSS.escape(id)}"]`)).filter(Boolean);
-                items.forEach((item) => found.push({ name: labelForNode(item), meta: 'On this page', press: () => showSitewideItem(item) }));
-                if (items.length) continue;
-                (Array.isArray(section.sitewide.pages) ? section.sitewide.pages : []).filter((page) => page?.href).forEach((page) => found.push({
-                    name: label,
-                    meta: `Added on ${page.title || 'another page'}`,
-                    press: () => leaving.leave(() => {
-                        try { sessionStorage.setItem('tb_editing', '1'); sessionStorage.setItem('le-show-from', section.from); } catch { /* a convenience */ }
-                        window.location.href = page.href;
-                    }),
-                }));
+            // what the website drew here to wait for its moment: opened where you are
+            const unseen = [...document.querySelectorAll('[data-edit-unseen]')];
+            unseen.forEach((part) => found.push({
+                name: unseenName(part),
+                meta: part.hasAttribute('data-le-located') ? 'Open · press to put it away' : 'Press to open it here',
+                open: part.hasAttribute('data-le-located'),
+                press: () => openWhereYouAre(part),
+            }));
+            // a website that marks only its library (Live Edit 0.26.48): this page's, or the page it was added on
+            if (!unseen.length) {
+                const added = Object.entries(window.liveEditPages?.added ?? {});
+                for (const section of sitewideRows().filter((row) => row?.sitewide?.unseen)) {
+                    const label = String(section.label ?? '').replace(/ · \d+ left$/, '');
+                    const items = added.filter(([, from]) => from === section.from)
+                        .map(([id]) => document.querySelector(`[data-edit-item="s-${CSS.escape(id)}"]`)).filter(Boolean);
+                    items.forEach((item) => found.push({ name: labelForNode(item), meta: 'On this page', press: () => showSitewideItem(item) }));
+                    if (items.length) continue;
+                    (Array.isArray(section.sitewide.pages) ? section.sitewide.pages : []).filter((page) => page?.href).forEach((page) => found.push({
+                        name: label,
+                        meta: `Added on ${page.title || 'another page'}`,
+                        press: () => leaving.leave(() => {
+                            try { sessionStorage.setItem('tb_editing', '1'); sessionStorage.setItem('le-show-from', section.from); } catch { /* a convenience */ }
+                            window.location.href = page.href;
+                        }),
+                    }));
+                }
             }
             if (!found.length) return;
             const finder = document.createElement('div');
@@ -7848,8 +7883,8 @@ const bootLiveEdit = () => {
             found.slice(0, 4).forEach((entry) => {
                 const pill = document.createElement('button');
                 pill.type = 'button';
-                pill.className = 'le-finder-pill';
-                pill.title = entry.meta === 'On this page' ? 'Go to it and change it' : 'Open that page and change it there';
+                pill.className = entry.open ? 'le-finder-pill is-open' : 'le-finder-pill';
+                pill.setAttribute('aria-pressed', entry.open ? 'true' : 'false');
                 pill.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" stroke="currentColor" stroke-width="2"/><rect x="7" y="8" width="10" height="8" rx="1.5" fill="currentColor"/></svg>';
                 const name = document.createElement('span');
                 name.className = 'le-finder-name';
@@ -8908,7 +8943,8 @@ const bootLiveEdit = () => {
         const aSectionItem = (node) => node?.dataset?.editItem !== undefined && node.parentElement?.dataset?.editListKind === 'sections';
         const ownPartOf = (element) => {
             if (!element?.matches) return null;
-            if (element.matches(PART_WITH_SETTINGS) && element.closest('[data-edit-item]') && !element.closest('[data-kit-container-blocks]')) return element;
+            // a section's part, or one drawn to wait for its moment on another page (data-edit-unseen: a pop-up, opened there)
+            if (element.matches(PART_WITH_SETTINGS) && element.closest('[data-edit-item], [data-edit-unseen]') && !element.closest('[data-kit-container-blocks]')) return element;
             if (!aSectionItem(element)) return null;
             const parts = [...element.querySelectorAll(PART_WITH_SETTINGS)].filter((part) => part.closest('[data-edit-item]') === element);
 
@@ -8932,7 +8968,7 @@ const bootLiveEdit = () => {
             if (context) context.after(box);
             else drawerFields.prepend(box);
             // named for what it is ("Pop-up"), not for the first words inside it
-            const section = part.closest('[data-edit-item]');
+            const section = part.closest('[data-edit-item], [data-edit-unseen]');
             const name = section?.dataset.editSectionLabel || section?.dataset.label;
             if (element === part && name) drawerTitle.textContent = name;
         };
