@@ -1394,6 +1394,20 @@ const bootLiveEdit = () => {
             // A band the model understood ("Hero", "FAQ") beats a generic role.
             if (node.dataset.editRegion) return node.dataset.editRegion;
             if (node.dataset.editLabel) return node.dataset.editLabel;
+            /*
+             * A section by its kind and its heading ("Pop-up: A special offer for you"), and the part that is a section's
+             * own (the pop-up box) by the section's kind, never "Section > Pop-up > Section" or "Container > Group >
+             * Card" (owner, 31 Dec 2026, drawer write-up: crumbs named nothing).
+             */
+            if (aSectionItem(node)) {
+                const kind = node.dataset.editSectionLabel || node.dataset.label || 'Section';
+                const head = String(node.querySelector('h1, h2, h3')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+                return head && head !== kind ? `${kind}: ${head.length > 28 ? `${head.slice(0, 27)}…` : head}` : kind;
+            }
+            const own = node.closest?.('[data-edit-item]');
+            if (aSectionItem(own) && ownPartOf(own) === node) return own.dataset.editSectionLabel || own.dataset.label || describeElement(node);
+            // the page builder names its parts (Container, Column, a Heading block): its words, not "Group" or "Card"
+            if (node.dataset.label) return node.dataset.label;
             const chip = node.querySelector(':scope > [data-style-edit]');
 
             return chip?.dataset.editLabel ?? describeElement(node);
@@ -1583,7 +1597,11 @@ const bootLiveEdit = () => {
                 }
                 trail.push({ node, label });
             });
-            const shown = trail.slice(-3);
+            // the section it is in leads, whatever is between (the nearest two after it)
+            const inSection = trail.find((entry) => aSectionItem(entry.node));
+            // what the page wraps its sections in is not a place an owner goes ("Section > Pop-up > Section")
+            const within = inSection ? trail.slice(trail.indexOf(inSection)) : trail;
+            const shown = inSection && !within.slice(-3).includes(inSection) ? [inSection, ...within.slice(-2)] : within.slice(-3);
 
             // The place you came from, kept at the front when the ancestry
             // does not already lead back to it. Descending into a container's
@@ -3232,7 +3250,8 @@ const bootLiveEdit = () => {
             if (ask) {
                 through(ask, { label: 'Ask AI about this', icon: 'sparkles', kind: 'le-head-btn--ai' });
             }
-            const own = element?.hasAttribute?.('data-edit-item');
+            const holder = element?.closest?.('[data-edit-item]');
+            const own = element?.hasAttribute?.('data-edit-item') || (aSectionItem(holder) && ownPartOf(holder) === element);
             const block = drawerFields.querySelector('.le-item-actions');
             if (own && block) {
                 const ARROWS = { up: 'up', down: 'down', left: 'left', right: 'right' };
@@ -3263,6 +3282,76 @@ const bootLiveEdit = () => {
             });
         };
 
+        /*
+         * The same three tabs on every part (owner, 31 Dec 2026, picked "A" on the drawer write-up, after "it should be
+         * clear what you can do per element of the web page" and "where and how each properties show up"): Content
+         * (its words, link, picture, its own settings, what is inside it), Design (Look and Space) and Motion and
+         * screens, as Wix Studio's Inspector has Design, Motion and Settings and Elementor has Content, Style and
+         * Advanced on every widget. The part's own actions stay in the header above them. A tab with nothing in it is
+         * not offered, and one tab alone shows no row of tabs. The tab chosen is kept while the same part is redrawn
+         * (a saved setting draws its panel again); a press on another part opens on Content.
+         */
+        const INSPECTOR_PANES = [['content', 'Content'], ['design', 'Design'], ['moves', 'Motion and screens']];
+        let inspectorPane = 'content';
+        let inspectorFor = null;
+        const intoInspectorTabs = (element) => {
+            const style = drawerFields.querySelector(':scope > .le-style-group.le-style-flat');
+            if (!style) return;
+            const design = [...style.querySelectorAll(':scope > .le-style-part--look, :scope > .le-style-part--space')];
+            const moves = [...style.querySelectorAll(':scope > .le-style-part--moves')];
+            if (!design.length && !moves.length) return;
+            const panes = {};
+            const pane = (key) => {
+                const box = document.createElement('div');
+                box.className = `le-pane le-pane--${key}`;
+                box.dataset.lePane = key;
+                box.setAttribute('role', 'tabpanel');
+                panes[key] = box;
+
+                return box;
+            };
+            const content = pane('content');
+            [...drawerFields.children].forEach((child) => { if (child !== style) content.append(child); });
+            // what else the style group held (a part's own Delete, "Nothing on this element can be restyled") stays here
+            [...style.children].forEach((child) => {
+                if (!child.matches('summary, .le-style-part--look, .le-style-part--space, .le-style-part--moves')) content.append(child);
+            });
+            if (design.length) pane('design').append(...design);
+            if (moves.length) {
+                // the tab says it already
+                moves.forEach((part) => part.querySelector(':scope > .le-style-head')?.classList.add('le-hidden'));
+                pane('moves').append(...moves);
+            }
+            style.remove();
+            const shows = (box) => [...box.children].some((child) => !child.matches('.le-proxied, .le-hidden, [hidden]'));
+            const offered = INSPECTOR_PANES.filter(([key]) => panes[key] && shows(panes[key]));
+            let chosen = element && element === inspectorFor ? inspectorPane : 'content';
+            if (!offered.some(([key]) => key === chosen)) chosen = offered[0]?.[0] ?? 'content';
+            const strip = document.createElement('div');
+            strip.className = 'le-inspector-tabs';
+            strip.setAttribute('role', 'tablist');
+            strip.setAttribute('aria-label', 'What to change');
+            const show = (key) => {
+                inspectorPane = key;
+                strip.querySelectorAll('[data-le-pane]').forEach((tab) => tab.setAttribute('aria-selected', String(tab.dataset.lePane === key)));
+                Object.entries(panes).forEach(([name, box]) => { box.hidden = name !== key; });
+            };
+            offered.forEach(([key, label]) => {
+                const tab = document.createElement('button');
+                tab.type = 'button';
+                tab.className = 'le-inspector-tab';
+                tab.dataset.lePane = key;
+                tab.setAttribute('role', 'tab');
+                tab.textContent = label;
+                tab.addEventListener('click', () => show(key));
+                strip.append(tab);
+            });
+            if (offered.length > 1) drawerFields.append(strip);
+            INSPECTOR_PANES.forEach(([key]) => { if (panes[key]) drawerFields.append(panes[key]); });
+            show(chosen);
+            inspectorFor = element ?? null;
+        };
+
         const openDrawer = () => {
             sayHowThePanelStands();
             tidyPanel(drawerTab === 'Edit' ? lastOpened : null);
@@ -3283,6 +3372,7 @@ const bootLiveEdit = () => {
                 if (topHint && topHint === drawerFields.firstElementChild) topHint.after(fromALink);
                 else drawerFields.prepend(fromALink);
             }
+            if (drawerTab === 'Edit') intoInspectorTabs(lastOpened);
             // The floating handles point at the page, and the panel is now the
             // subject. On a phone the panel is full width, so a handle left
             // showing sits on top of it and looks like a fault.
@@ -5255,6 +5345,7 @@ const bootLiveEdit = () => {
                 const part = element.closest('[data-edit-choices][data-edit-choice]:not([data-edit-item]):not([data-chart]):not([data-search])');
                 const partSettings = part ? renderChoice({ item: part, list: part, save: saveSetting, notify, hint: part.getAttribute('data-kit-part-hint') || 'Customers see the result when they order. Nothing else on the page changes.' }) : null;
                 if (partSettings) {
+                    partSettings.dataset.lePartFor = part.getAttribute('data-edit-choice') ?? '';
                     const heading = document.createElement('div');
                     heading.className = 'le-section-heading';
                     heading.textContent = part.getAttribute('data-kit-part-title') || 'Settings';
@@ -7645,7 +7736,8 @@ const bootLiveEdit = () => {
                 if (id) {
                     return addRow(label, 'On · added on this page · press to change it', () => {
                         const item = document.querySelector(`[data-edit-item="s-${CSS.escape(id)}"]`);
-                        const first = item?.matches?.('[data-edit]') ? item : item?.querySelector?.('[data-edit], [data-edit-img]');
+                        // the pop-up itself, its When it shows first (appendOwnPartSettings), not its heading's words
+                        const first = ownPartOf(item) ?? (item?.matches?.('[data-edit]') ? item : item?.querySelector?.('[data-edit], [data-edit-img]'));
                         if (first) { first.scrollIntoView?.({ block: 'center' }); openNode(first); }
                     });
                 }
@@ -7976,7 +8068,12 @@ const bootLiveEdit = () => {
                         }
                         handle.close();
                         if (added) added(section);
-                        else reloadWithToast(`${section.label.replace(/ · \d+ left$/, '')} added ✓`);
+                        else {
+                            // the page is drawn again at the top: it comes back at what was added, opened (owner, 31 Dec
+                            // 2026: a pop-up added "there's no way to configure it"; it had gone to the page's end)
+                            if (!embedded) try { sessionStorage.setItem('le-show-section', `s-${id}`); } catch { /* a convenience */ }
+                            reloadWithToast(`${section.label.replace(/ · \d+ left$/, '')} added ✓`);
+                        }
                     } catch (error) {
                         handle.allowDismiss(true);
                         // Said in the window, where they are looking; a toast would sit behind it.
@@ -8439,9 +8536,11 @@ const bootLiveEdit = () => {
              */
             const widget = !choicePicker && !sections && item?.parentElement?.hasAttribute('data-kit-container-blocks')
                 ? [...item.querySelectorAll('[data-edit-choices][data-edit-choice]')].find((part) => part.closest('[data-edit-item]') === item) ?? null : null;
-            if (widget) {
+            // already at the top of the panel, the widget itself having been pressed (appendOwnPartSettings)
+            if (widget && !partSettingsShown(widget)) {
                 choicePicker = renderChoice({ item: widget, list: widget, save: saveSetting, notify, hint: widget.getAttribute('data-kit-part-hint') || 'Visitors see the result on your website.' });
                 if (choicePicker) {
+                    choicePicker.dataset.lePartFor = widget.getAttribute('data-edit-choice') ?? '';
                     const heading = document.createElement('div');
                     heading.className = 'le-section-heading';
                     heading.textContent = widget.getAttribute('data-kit-part-title') || item.getAttribute('data-label') || 'Settings';
@@ -8561,7 +8660,7 @@ const bootLiveEdit = () => {
              * line at the end, "This section: Section 1 of 9 · ...", opened on a press. They took half a phone's panel
              * for a one-line edit (first-time owner walk, 7 Nov 2026). The section opened itself keeps them open.
              */
-            if (sections && item && element !== item && as === null) {
+            if (sections && item && element !== item && ownPartOf(item) !== element && as === null) {
                 const fold = document.createElement('details');
                 fold.className = 'le-fold';
                 const summary = document.createElement('summary');
@@ -8687,6 +8786,47 @@ const bootLiveEdit = () => {
             drawerFields.insertBefore(group, fieldsEnd);
         };
 
+        /*
+         * A part's own settings where the part is pressed (owner, 31 Dec 2026: "i added a pop over, there's no way to
+         * configure it"; "it should be clear what you can do per element of the web page"; picked "A" on the drawer
+         * write-up). A pop-up's When it shows, a countdown's end, a slider's speed were drawn only under the part's
+         * heading words, so pressing the pop-up itself, or its section, showed its colours and never what it does, and
+         * a heading deleted took its settings with it. They now lead the panel of the part, and of a section whose one
+         * part has them, the way Wix and Square open a pop-up's triggers on the pop-up. Under the words they stay too.
+         */
+        const PART_WITH_SETTINGS = '[data-edit-choices][data-edit-choice]:not([data-edit-item]):not([data-chart]):not([data-search])';
+        const aSectionItem = (node) => node?.dataset?.editItem !== undefined && node.parentElement?.dataset?.editListKind === 'sections';
+        const ownPartOf = (element) => {
+            if (!element?.matches) return null;
+            if (element.matches(PART_WITH_SETTINGS) && element.closest('[data-edit-item]') && !element.closest('[data-kit-container-blocks]')) return element;
+            if (!aSectionItem(element)) return null;
+            const parts = [...element.querySelectorAll(PART_WITH_SETTINGS)].filter((part) => part.closest('[data-edit-item]') === element);
+
+            return parts.length === 1 ? parts[0] : null;
+        };
+        const partSettingsShown = (part) => [...drawerFields.querySelectorAll('[data-le-part-for]')]
+            .some((shown) => shown.dataset.lePartFor === (part.getAttribute('data-edit-choice') ?? ''));
+        const appendOwnPartSettings = (element) => {
+            const part = ownPartOf(element);
+            if (!part || partSettingsShown(part)) return;
+            const picker = renderChoice({ item: part, list: part, save: saveSetting, notify, hint: part.getAttribute('data-kit-part-hint') || 'Visitors see the result on your website.' });
+            if (!picker) return;
+            const box = document.createElement('div');
+            box.className = 'le-part-settings';
+            box.dataset.lePartFor = part.getAttribute('data-edit-choice') ?? '';
+            const heading = document.createElement('div');
+            heading.className = 'le-section-heading';
+            heading.textContent = part.getAttribute('data-kit-part-title') || 'Settings';
+            box.append(heading, picker);
+            const context = drawerFields.querySelector(':scope > .le-item-context');
+            if (context) context.after(box);
+            else drawerFields.prepend(box);
+            // named for what it is ("Pop-up"), not for the first words inside it
+            const section = part.closest('[data-edit-item]');
+            const name = section?.dataset.editSectionLabel || section?.dataset.label;
+            if (element === part && name) drawerTitle.textContent = name;
+        };
+
         const finishPanel = (element, { styleKey = null, styleOn = element, linkElement = element } = {}) => {
             lastOpened = element;
 
@@ -8721,6 +8861,7 @@ const bootLiveEdit = () => {
                 context.textContent = `${kind} ${index} of ${items.length}${said}`;
                 drawerFields.prepend(context);
             }
+            appendOwnPartSettings(element);
 
             if (linkElement?.dataset.editHref !== undefined) {
                 appendLinkFields(linkElement);
@@ -9110,8 +9251,8 @@ const bootLiveEdit = () => {
                 ? `Your new ${noun || 'item'} starts empty. Type its words and add its photo, then Save changes.`
                 : fresh
                 ? `Your new ${noun || 'item'} is a copy of the one before it. Type its own words, then Save changes.`
-                : 'Type its words, then Save changes.';
-            drawerFields.append(hint);
+                : '';
+            if (hint.textContent) drawerFields.append(hint);
             const linkedParts = words.filter((node) => fromTheLink(node));
             if (linkedParts.length) {
                 hint.textContent = `Parts marked "From your link" show what ${fromTheLink(linkedParts[0]).from} says, on your website and here when you publish: change them there. Type the rest, then Save changes.`;
@@ -16643,6 +16784,15 @@ const bootLiveEdit = () => {
                 if (!document.body.classList.contains('editing')) setEditing(true);
                 forContainer.scrollIntoView({ block: 'center' });
                 void addContainerBlock(blockList, blockFor.source, String(blockFor.label || 'Block'), null, true);
+            }
+            let shownSection = null;
+            try { shownSection = sessionStorage.getItem('le-show-section'); sessionStorage.removeItem('le-show-section'); } catch { /* a convenience */ }
+            const addedSection = shownSection ? [...document.querySelectorAll('[data-edit-item]')].find((entry) => entry.dataset.editItem === shownSection) : null;
+            if (addedSection) {
+                if (!document.body.classList.contains('editing')) setEditing(true);
+                const opening = ownPartOf(addedSection) ?? (addedSection.matches('[data-style]') ? addedSection : addedSection.querySelector('[data-edit], [data-edit-img]'));
+                addedSection.scrollIntoView({ block: 'center' });
+                if (opening) setTimeout(() => openNode(opening), 150);
             }
             const container = shownContainer ? [...document.querySelectorAll('[data-edit-item]')].find((entry) => entry.dataset.editItem === shownContainer) : null;
             if (container) {

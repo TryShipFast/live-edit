@@ -2265,6 +2265,37 @@ textarea.le-input { border-radius: var(--le-r-control); }
 .le-inside-item:hover { background: var(--le-soft); }
 textarea[data-img-attr] { min-height: 64px; resize: vertical; }
 
+/* the same three tabs on every part: Content, Design, Motion and screens (owner, 31 Dec 2026, picked "A") */
+.le-inspector-tabs { display: flex; gap: 4px; padding: 4px; border-radius: 10px; background: var(--le-soft); }
+.le-inspector-tab { flex: 1 1 auto; min-width: 0; min-height: 32px; padding: 0 8px; border: 0; border-radius: 7px; background: transparent; font: inherit; font-size: 13px; color: var(--le-muted); cursor: pointer; white-space: nowrap; }
+.le-inspector-tab[aria-selected="true"] { background: #fff; color: var(--le-ink); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.1); }
+.le-inspector-tab:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--le-accent-soft); }
+.le-pane { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.le-pane[hidden] { display: none; }
+.le-pane > .le-style-part { margin: 0; }
+.le-pane > .le-style-part:first-child { border-top: 0; padding-top: 0; }
+.le-part-settings { display: flex; flex-direction: column; gap: 8px; }
+.le-part-settings > .le-section-heading { margin: 0; padding: 0; }
+/*
+ * Space under headers (owner, 31 Dec 2026: "remove unneeded spaces between header and the next line, this happened too
+ * much on the drawer"). A hint is a <p>, and the browser's own 12px above and below it was added to the panel's gap:
+ * 38px from a title to its first line. One scale now: the panel's gap between things, 8 under a heading, 4 between a
+ * label and its box. Later rules for single panels (margin: 0 on a hint) are what this makes the rule.
+ */
+.le-drawer .le-subject { padding: 12px 20px 8px; }
+.le-drawer .le-fields { padding: 8px 20px 20px; gap: 12px; }
+.le-drawer .le-fields p, .le-drawer .le-pane p { margin: 0; }
+.le-drawer .le-fields > .le-section-heading, .le-drawer .le-pane > .le-section-heading,
+.le-drawer .le-fields summary.le-section-heading { margin-top: 4px; padding-top: 0; }
+.le-drawer .le-section-heading + * { margin-top: -4px; }
+.le-drawer .le-field { gap: 6px; }
+.le-drawer .le-style-head + * { margin-top: 0; }
+.le-builder-intro { margin: 0; }
+.le-builder-blocks-title { margin-top: 4px; }
+.le-builder-group { margin: 6px 0 0; }
+.le-builder-group + .le-builder-blocks { margin-top: -4px; }
+@media (max-width: 760px) { .le-drawer .le-subject { padding: 10px 16px 6px; } .le-drawer .le-fields { padding: 8px 16px 16px; } }
+
 `;
 
 /**
