@@ -762,6 +762,11 @@ const seoOf = (doc) => {
     return {
         title: cut(config.title?.title ?? doc.title, 200),
         description: cut(config.description ?? doc.querySelector('meta[name="description"]')?.content ?? '', 400),
+        // the summary and questions AI answers can quote (the SEO tab's In AI answers), where the website keeps them
+        ...(config.answersKey ? {
+            summary: cut(config.answers?.summary ?? '', 600),
+            faqs: (Array.isArray(config.answers?.faqs) ? config.answers.faqs : []).slice(0, 8).map((faq) => ({ q: cut(faq?.q ?? '', 200), a: cut(faq?.a ?? '', 600) })),
+        } : {}),
     };
 };
 

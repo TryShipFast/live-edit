@@ -669,6 +669,8 @@ export function createChat({ shadow, request, showSaved, openPhoto, openPublish,
                 // the owner's request carried to that page; publishing once the answer is kept
                 let carry = false;
                 let goLive = false;
+                // words written for the owner to look over and save themselves (SEO Ask AI wrote): shown, not changed
+                let shown = false;
                 for (const action of planned) {
                     // the other pages of a website: built one after another once this answer is done (nextPage)
                     if (action.type === 'build_pages') {
@@ -683,6 +685,7 @@ export function createChat({ shadow, request, showSaved, openPhoto, openPublish,
                     if (done?.ok && !done.unchanged && !done.carry && !done.goLive) entry.changes.push(done.final ? { ...action, final: true, fileName: done.file?.name, said: done.said } : action);
                     if (done?.ok && done.reload) drawAgain = true;
                     if (done?.ok && done.goLive) goLive = true;
+                    if (done?.ok && done.shown) shown = true;
                     if (done?.ok && done.goTo) { goTo = done.goTo; carry = carry || Boolean(done.carry); }
                     else if (!done?.ok) entry.missed.push({ label: action.label, locked: done?.locked ?? null, error: done?.error ?? null });
                 }
@@ -701,7 +704,7 @@ export function createChat({ shadow, request, showSaved, openPhoto, openPublish,
                     : null;
                 if (!entry.changes.length && refusedFile) entry.text = refusedFile.error;
                 else if (!entry.changes.length && refusedPage) entry.text = refusedPage.error;
-                else if (!entry.changes.length && !carry && !goLive && !building) entry.text = entry.missed.some((missed) => missed.locked)
+                else if (!entry.changes.length && !carry && !goLive && !building && !shown) entry.text = entry.missed.some((missed) => missed.locked)
                     ? 'I could not change that: someone else is working on that part right now.'
                     : 'I could not make that change on this page.';
             }
