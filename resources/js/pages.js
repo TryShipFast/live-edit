@@ -699,6 +699,8 @@ export function renderNewPage({ ui, config, save, go, notify, offer = startingPo
             for (const kind of shown) {
                 const card = el('button', 'le-start');
                 card.type = 'button';
+                // which page it copies, so Ask AI can choose the design's home page as a click would (chat.js nextPage)
+                if (kind.id !== null && kind.id !== undefined) card.dataset.kindId = String(kind.id);
                 const names = kind.sections.map((from) => labelOf(library, from));
                 const count = `${names.length} ${names.length === 1 ? 'section' : 'sections'}`;
                 card.setAttribute('aria-label', `A page like ${kind.title}: ${count}, ${listed(names)}`);
