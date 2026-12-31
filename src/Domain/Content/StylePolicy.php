@@ -113,6 +113,7 @@ class StylePolicy
             'ratio' => in_array($value, ['50-50', '40-60', '60-40', '30-70', '70-30'], true),
             'toggle' => $value === '1',
             'motion' => in_array($value, ['none', 'fade', 'rise', 'slide-left', 'slide-right', 'zoom', 'cascade'], true),
+            'screens' => in_array($value, ['computers', 'phones'], true),
             // An image URL rendered into CSS url(): http(s) or a site-root
             // path only, and no character that could close the url() and
             // carry on as a stylesheet.

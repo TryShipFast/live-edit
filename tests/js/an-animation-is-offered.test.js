@@ -17,11 +17,11 @@ describe('an animation', () => {
     it('is offered on a container, a block, words, a button, a photo and a section', () => {
         const container = page('<button class="kit-layout__settings kit-layout__settings--container" data-style-edit="k"></button>');
         expect(stylePropsFor(container, ['paddingY', 'motion'])).toContain('motion');
-        expect(stylePropsFor(page('<div class="kit-layout__block" data-style="b"></div>'), ['motion'])).toEqual(['motion']);
-        expect(stylePropsFor(page('<h2 data-style="h">Hi</h2>'), ['motion'])).toEqual(['motion']);
-        expect(stylePropsFor(page('<a data-style="a" href="#">Go</a>'), ['motion'])).toEqual(['motion']);
-        expect(stylePropsFor(page('<img data-style="i" src="x.jpg" alt="">'), ['motion'])).toEqual(['motion']);
-        expect(stylePropsFor(page('<section data-style="s"></section>'), ['motion'])).toEqual(['motion']);
+        expect(stylePropsFor(page('<div class="kit-layout__block" data-style="b"></div>'), ['motion'])).toContain('motion');
+        expect(stylePropsFor(page('<h2 data-style="h">Hi</h2>'), ['motion'])).toContain('motion');
+        expect(stylePropsFor(page('<a data-style="a" href="#">Go</a>'), ['motion'])).toContain('motion');
+        expect(stylePropsFor(page('<img data-style="i" src="x.jpg" alt="">'), ['motion'])).toContain('motion');
+        expect(stylePropsFor(page('<section data-style="s"></section>'), ['motion'])).toContain('motion');
     });
 
     it('is not offered on the column layout strip, which only sets the columns', () => {

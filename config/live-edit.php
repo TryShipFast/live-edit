@@ -201,6 +201,8 @@ return [
         'hidden' => 'toggle',
         // how it comes in as a visitor scrolls to it: rendered as --le-motion, played by the host's motion script
         'motion' => 'motion',
+        // which screens show it (owner, 31 Dec 2026: per-screen settings, as Wix's Show on mobile): every screen when unset
+        'shownOn' => 'screens',
     ],
 
     // Allowed values for any field named "icon" (rendered as a visual grid).

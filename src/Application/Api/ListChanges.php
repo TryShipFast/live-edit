@@ -222,6 +222,7 @@ class ListChanges
             'radius' => 'Corner rounding',
             'hidden' => 'Taken off the page',
             'motion' => 'Animation',
+            'shownOn' => 'Show on',
         ];
 
         return collect($props)

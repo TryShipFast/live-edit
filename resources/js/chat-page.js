@@ -151,7 +151,7 @@ const boxStyle = (element, doc) => {
     const key = element?.getAttribute?.('data-style');
     if (!key) return null;
     const style = stylePropsFor(element, declaredStyleProps(element.getAttribute('data-style-props'), doc.defaultView?.liveEditStyleProps))
-        .filter((prop) => prop !== 'backgroundImage' && prop !== 'hidden').slice(0, 12);
+        .filter((prop) => prop !== 'backgroundImage' && prop !== 'hidden').slice(0, 14);
 
     return style.length ? { style_key: key, style } : null;
 };
@@ -363,7 +363,7 @@ export function pageForTheChat(root = document) {
                 const props = declaredStyleProps(element.getAttribute('data-style-props'), doc.defaultView?.liveEditStyleProps);
                 if (props.length) {
                     field.style_key = styleKey;
-                    field.style = props.filter((prop) => prop !== 'backgroundImage' && prop !== 'hidden').slice(0, 12);
+                    field.style = props.filter((prop) => prop !== 'backgroundImage' && prop !== 'hidden').slice(0, 14);
                     // the panel's Delete for one part (a paragraph, a heading, a button): Ask AI may press it too; never
                     // one already deleted (owner, 13 Nov 2026: the chat tried the paragraph they had just deleted)
                     const deleted = String((doc.defaultView?.liveEditStyles ?? {})[styleKey]?.hidden ?? '') === '1';
@@ -411,6 +411,8 @@ export function pageForTheChat(root = document) {
             const styleKey = target.getAttribute('data-style-edit') || target.getAttribute('data-style');
             const properties = declaredStyleProps(target.getAttribute('data-style-props'), doc.defaultView?.liveEditStyleProps)
                 .filter((property) => property !== 'backgroundImage' && property !== 'hidden');
+            // which screens show it goes wherever its animation does (support.js stylePropsFor)
+            if (properties.includes('motion') && !properties.includes('shownOn')) properties.push('shownOn');
             if (!styleKey || !properties.length) return null;
 
             let label;
