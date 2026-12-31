@@ -639,7 +639,9 @@ export const partSettingsOf = (doc, root) => [...root.querySelectorAll('[data-ed
     .slice(0, 20)
     .map((part) => ({
         id: cut(choiceKey(part), 120),
-        name: cut(clean(part.querySelector('h1, h2, h3, h4')?.textContent ?? '') || part.getAttribute('data-label') || 'Part', 80),
+        // a website's header and footer by those names, never by the first heading inside them (a footer's call to action,
+        // "Ready when you are.", named the whole footer to Ask AI)
+        name: cut((part.matches('header, footer') && clean(part.getAttribute('data-label') ?? '')) || clean(part.querySelector('h1, h2, h3, h4')?.textContent ?? '') || part.getAttribute('data-label') || 'Part', 80),
         ...(part.getAttribute('data-kit-part-title') ? { about: cut(part.getAttribute('data-kit-part-title'), 80) } : {}),
         settings: choicesOf(part).map((choice) => {
             const options = optionsFor(choice, doc);
@@ -760,6 +762,11 @@ const seoOf = (doc) => {
     return {
         title: cut(config.title?.title ?? doc.title, 200),
         description: cut(config.description ?? doc.querySelector('meta[name="description"]')?.content ?? '', 400),
+        // the summary and questions AI answers can quote (the SEO tab's In AI answers), where the website keeps them
+        ...(config.answersKey ? {
+            summary: cut(config.answers?.summary ?? '', 600),
+            faqs: (Array.isArray(config.answers?.faqs) ? config.answers.faqs : []).slice(0, 8).map((faq) => ({ q: cut(faq?.q ?? '', 200), a: cut(faq?.a ?? '', 600) })),
+        } : {}),
     };
 };
 
