@@ -247,7 +247,13 @@ const bootLiveEdit = () => {
          * Long, because a refusal is usually a sentence worth reading, and
          * unlike an alert a toast will not wait for you.
          */
-        const notify = (message) => ui.toast(String(message ?? '').trim() || 'Something went wrong.', 9000);
+        // the last thing said, so Ask AI answers with the reason a window gave (a plan's limit), not "could not be made"
+        let lastNotice = { at: 0, text: '' };
+        const notify = (message) => {
+            const text = String(message ?? '').trim() || 'Something went wrong.';
+            lastNotice = { at: Date.now(), text };
+            ui.toast(text, 9000);
+        };
 
         const toastMessage = sessionStorage.getItem('tb_toast');
         if (toastMessage) {
@@ -7908,6 +7914,16 @@ const bootLiveEdit = () => {
                 ? 'Choose one to see it, then say where it goes on this page.'
                 : 'Sections cannot be added to this page.';
             drawerFields.append(intro);
+            // every section as a picture, in the add window's gallery (1 Jan 2027, the redesign drawn and approved):
+            // the way in on a phone, where the + between two sections shows only under a pointer
+            if (can) {
+                const gallery = document.createElement('button');
+                gallery.type = 'button';
+                gallery.className = 'le-btn-outline le-wide le-add-gallery';
+                gallery.append(glyphIcon('layers', 16), document.createTextNode(' See all sections, with pictures'));
+                gallery.addEventListener('click', () => { if (endList()) openSectionPicker({ list: endList(), after: null }); });
+                drawerFields.append(gallery);
+            }
             // containers are in Blocks, and what shows over every page in Site-wide: each in one place
             const sections = (window.liveEditPages?.library ?? []).filter((section) => section?.from && section.kind !== 'layout' && !section.sitewide);
             const groups = new Map();
@@ -7945,6 +7961,13 @@ const bootLiveEdit = () => {
             intro.className = 'le-hint';
             intro.textContent = 'A new page starts as a copy of one of yours. You name it next.';
             drawerFields.append(intro);
+            // every kind of page as a picture, Blank page and Build from sections first (New page's first step)
+            const gallery = document.createElement('button');
+            gallery.type = 'button';
+            gallery.className = 'le-btn-outline le-wide le-add-gallery';
+            gallery.append(glyphIcon('page', 16), document.createTextNode(' See all page layouts, with pictures'));
+            gallery.addEventListener('click', () => openNewPage());
+            drawerFields.append(gallery);
             const kinds = startsOffered(window.liveEditPages ?? {});
             addGroup('New page', [
                 addRow('Build it from sections', 'Choose the sections yourself, one by one', () => openNewPage(null, OWN_START), false, 'pagePlus'),
@@ -8341,8 +8364,8 @@ const bootLiveEdit = () => {
             const aForm = only !== null && only === formsGroup();
             const handle = ui.modal({
                 title: aForm ? 'Add a form' : 'Add a section',
-                subtitle: aForm ? 'Choose a form and where it goes. You change its questions once it is on the page.' : 'Choose one to see it, and where it goes.',
-                size: 'is-wide',
+                subtitle: aForm ? 'Choose a form and where it goes. You change its questions once it is on the page.' : 'Every section on your website, ready to copy with its words and photos.',
+                size: 'is-wide is-roomy',
             });
             /*
              * The title and the button say what is chosen (owner, 10 Nov 2026: opened from + Add a form, it still said
@@ -15250,7 +15273,8 @@ const bootLiveEdit = () => {
                         if (!openNewPage((href) => { madeAt = href; })) return { ok: false, error: 'Pages cannot be added on this website.' };
                         await settled();
                         const wanted = String(action.kind ?? '').toLowerCase();
-                        const cards = [...ui.shadow.querySelectorAll('.le-modal .le-start')];
+                        // Blank page too (its card is the window's first), as "a blank page called …"
+                        const cards = [...ui.shadow.querySelectorAll('.le-modal .le-start, .le-modal .le-start-blank')];
                         // a page like a page of the website by its id (`like`: '' is the home page), or by the kind's name
                         const card = (typeof action.like === 'string' ? cards.find((c) => c.dataset.kindId === action.like) : null)
                             ?? (typeof action.like === 'string' ? null : cards.find((c) => (c.querySelector('.le-start-name')?.textContent ?? '').toLowerCase().startsWith(wanted)) ?? cards.find((c) => (c.querySelector('.le-start-name')?.textContent ?? '').toLowerCase().includes(wanted)));
@@ -15303,10 +15327,12 @@ const bootLiveEdit = () => {
                         if (!title || !create) { closeWindow(); return { ok: false, error: 'That page could not be made here.' }; }
                         title.value = String(action.title ?? '').slice(0, 120);
                         title.dispatchEvent(new Event('input', { bubbles: true }));
+                        const pressedAt = Date.now();
                         create.click();
-                        const href = await waitFor(() => madeAt, 30);
+                        // made, or refused with the window's own words (the plan's page limit, an address in use)
+                        const href = await waitFor(() => madeAt ?? (lastNotice.at >= pressedAt ? 'refused' : null), 30);
                         closeWindow();
-                        if (!href) return { ok: false, error: 'That page could not be made just now.' };
+                        if (!href || href === 'refused') return { ok: false, error: lastNotice.at >= pressedAt ? lastNotice.text : 'That page could not be made just now.' };
 
                         return { ok: true, goTo: href };
                     }

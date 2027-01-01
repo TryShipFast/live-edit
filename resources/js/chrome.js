@@ -446,6 +446,51 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .le-browser-frame { position: absolute; top: 0; left: 0; height: 600px; border: 0; transform-origin: 0 0; pointer-events: none; background: #fff; }
 /* Under the picture: where it goes, then the button that adds it. */
 .le-browser-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 14px; }
+.le-modal.is-roomy { max-width: 1240px; height: min(840px, 92vh); max-height: min(840px, 92vh); }
+/* The add window's gallery (pages.js renderSectionBrowser): kinds down the side, every section as a picture of itself */
+.le-gallery { display: none; }
+.le-fields > .le-add-gallery { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-top: 16px; min-height: 44px; font-weight: 600; }
+.le-browser.is-gallery { grid-template-columns: 200px minmax(0, 1fr); gap: 0; margin: -4px -24px -24px; height: calc(100% + 28px); }
+.le-browser.is-gallery > .le-browser-list, .le-browser.is-gallery > .le-browser-stage { display: none; }
+.le-browser.is-gallery > .le-gallery { display: contents; }
+.le-gallery-side { display: flex; flex-direction: column; gap: 2px; padding: 16px 12px; border-right: 1px solid var(--le-line); overflow: auto; }
+.le-gallery-kind { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; padding: 0 10px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 14px; color: var(--le-muted); text-align: left; cursor: pointer; }
+.le-gallery-kind:hover { background: var(--le-soft); color: var(--le-ink); }
+.le-gallery-kind.is-on { background: var(--le-soft); color: var(--le-ink); font-weight: 600; }
+.le-gallery-count { font-size: 12px; font-weight: 500; color: var(--le-muted); }
+.le-gallery-main { min-width: 0; min-height: 0; overflow: auto; padding: 16px 24px 24px; }
+.le-gallery-main > .le-browser-note { margin: 12px 0 0; }
+.le-gallery-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.le-gallery-where { margin: 0; font-size: 13px; color: var(--le-muted); }
+.le-gallery-where[hidden] { display: none; }
+.le-gallery-search { flex: 0 1 320px; min-height: 38px; margin-left: auto; }
+.le-gallery-title { margin: 18px 0 12px; font-size: 15px; font-weight: 650; color: var(--le-ink); }
+.le-gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 20px 18px; }
+.le-gallery-card { position: relative; display: flex; flex-direction: column; min-width: 0; }
+.le-gallery-pick { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 10px; }
+.le-gallery-picture { position: relative; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 10px; border: 1px solid var(--le-line); background: #fbfaf8; }
+.le-gallery-frame { position: absolute; top: 0; left: 0; width: 1280px; height: 800px; border: 0; transform-origin: 0 0; pointer-events: none; background: transparent; }
+.le-gallery-none { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px; font-size: 13px; font-weight: 600; color: var(--le-muted); text-align: center; }
+.le-gallery-acts { position: absolute; left: 0; right: 0; top: 0; aspect-ratio: 16 / 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px; border-radius: 10px; background: rgba(17, 17, 17, .4); opacity: 0; pointer-events: none; transition: opacity .15s; }
+.le-gallery-card:hover .le-gallery-acts, .le-gallery-card:focus-within .le-gallery-acts { opacity: 1; pointer-events: auto; }
+.le-gallery-card:hover .le-gallery-picture, .le-gallery-card:focus-within .le-gallery-picture { outline: 2px solid var(--le-ink); outline-offset: 2px; }
+.le-gallery-acts .le-btn-publish, .le-gallery-acts .le-btn-outline { max-width: 100%; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.le-gallery-acts .le-btn-outline { background: #fff; }
+.le-gallery-name { margin-top: 8px; font-size: 13.5px; font-weight: 600; color: var(--le-ink); line-height: 1.35; }
+.le-gallery-from { font-size: 12px; color: var(--le-muted); }
+.le-gallery-back { align-self: flex-start; margin: 0 0 6px; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--le-ink); cursor: pointer; }
+.le-gallery-back[hidden] { display: none; }
+@media (hover: none) { .le-gallery-acts { position: static; aspect-ratio: auto; flex-direction: row; justify-content: flex-start; padding: 8px 0 0; background: none; opacity: 1; pointer-events: auto; } .le-gallery-acts .le-gallery-large { display: none; } }
+@media (max-width: 760px) {
+  .le-browser.is-gallery { display: flex; flex-direction: column; margin: -4px -16px -16px; height: calc(100% + 20px); }
+  .le-gallery-side { flex-direction: row; flex: none; gap: 8px; padding: 10px 16px; border-right: 0; border-bottom: 1px solid var(--le-line); overflow-x: auto; }
+  .le-gallery-kind { flex: none; min-height: 34px; padding: 0 12px; border: 1px solid var(--le-line); border-radius: 999px; white-space: nowrap; }
+  .le-gallery-kind.is-on { background: var(--le-ink); border-color: var(--le-ink); color: #fff; }
+  .le-gallery-kind.is-on .le-gallery-count { color: rgba(255,255,255,.7); }
+  .le-gallery-main { flex: 1; padding: 12px 16px 16px; }
+  .le-gallery-search { flex-basis: 100%; }
+  .le-gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
+}
 /* The data grid: a chart's figures or a table's cells, as a small spreadsheet (data-panel.js renderDataGrid). */
 .le-figures-wrap { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 14px; }
 .le-figures-scroll { overflow-x: auto; border: 1px solid var(--le-line); border-radius: 10px; background: #fff; }
