@@ -346,6 +346,27 @@ class MediaController
         }
     }
 
+    /**
+     * The website's uploads, to use a picture again, with the storage its plan allows (TheSitesUploads).
+     */
+    public function index(Request $request, \ShipFast\LiveEdit\Application\Api\TheSitesUploads $uploads): JsonResponse
+    {
+        return $this->fresh($uploads->of(ApiContext::site($request)));
+    }
+
+    /**
+     * One upload deleted when no page uses it, its space given back (TheSitesUploads::forget).
+     */
+    public function forget(Request $request, \ShipFast\LiveEdit\Application\Api\TheSitesUploads $uploads): JsonResponse
+    {
+        $validated = $request->validate(['path' => ['required', 'string', 'max:500']]);
+        $done = $uploads->forget(ApiContext::site($request), $validated['path']);
+
+        return $done['deleted']
+            ? $this->fresh($done)
+            : response()->json(['error' => ['type' => 'invalid_request_error', 'message' => $done['message']], 'storage' => $done['storage']], 422);
+    }
+
     /** Queue fetching and decoding so a web worker only accepts the image and creates the job. */
     private function enqueueImage(Request $request, Site $site, ApiToken $token, ?string $key, array $validated): JsonResponse
     {

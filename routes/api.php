@@ -240,6 +240,18 @@ Route::prefix(config('live-edit.api.prefix', 'api/live-edit/v1').'/{site}')
             ThrottleApi::class.':upload',
         ])->post('/media/video', [MediaController::class, 'video'])->name('live-edit.api.media.video');
 
+        // The website's uploads, to use a picture again, and one no page uses deleted (TheSitesUploads).
+        Route::middleware([
+            ThrottleApi::class.':read',
+            AuthenticateApiToken::class.':write',
+            ThrottleApi::class.':read',
+        ])->get('/media', [MediaController::class, 'index'])->name('live-edit.api.media.index');
+        Route::middleware([
+            ThrottleApi::class.':write',
+            AuthenticateApiToken::class.':write',
+            ThrottleApi::class.':write',
+        ])->post('/media/forget', [MediaController::class, 'forget'])->name('live-edit.api.media.forget');
+
         Route::middleware([
             ThrottleApi::class.':read',
             AuthenticateApiToken::class.':write',

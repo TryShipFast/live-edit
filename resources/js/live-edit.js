@@ -1512,7 +1512,7 @@ const bootLiveEdit = () => {
                 ui.toast(words, 9000);
                 return;
             }
-            storageSaid = askTo({ title: 'Storage full', subtitle: words, yes: 'Get more storage', no: 'Not now', danger: false })
+            storageSaid = askTo({ title: 'Storage full', subtitle: words, yes: 'Get more storage', no: 'Not now', danger: false, also: window.liveEditApi ? { label: 'Delete unused uploads', then: () => openUploads({ choosing: false }) } : null })
                 .then((yes) => {
                     if (yes) window.open(upgrade, '_blank', 'noopener');
                 })
@@ -1525,7 +1525,8 @@ const bootLiveEdit = () => {
         /** One question, two answers, drawn in the editor (never a native dialog). Resolves true for `yes`. */
         // `shows`: what the answer is about, drawn in the window (owner, 13 Nov 2026: "the modal should show me what
         // content i'm deleting"), as Google Drive names the file it is about to delete
-        const askTo = ({ title, subtitle, yes, no, danger = true, shows = null }) => new Promise((resolve) => {
+        // `also`: a third way forward, beside the two answers ({ label, then }): pressed, the window closes as a "no" and it runs
+        const askTo = ({ title, subtitle, yes, no, danger = true, shows = null, also = null }) => new Promise((resolve) => {
             const sheet = ui.modal({
                 title,
                 subtitle,
@@ -1550,6 +1551,12 @@ const bootLiveEdit = () => {
             drop.addEventListener('click', () => answer(true));
 
             sheet.foot.hidden = false;
+            if (also) {
+                const other = el('button', 'le-btn-outline', also.label);
+                other.type = 'button';
+                other.addEventListener('click', () => { answer(false); also.then?.(); });
+                sheet.foot.append(other);
+            }
             sheet.foot.append(keep, drop);
             keep.focus();
 
@@ -4604,6 +4611,8 @@ const bootLiveEdit = () => {
 
             const tabs = {
                 Upload: () => drawUpload(panel, chosen),
+                // what the website has uploaded before, to use again (TheSitesUploads): on a site this engine hosts
+                ...(window.liveEditApi ? { 'Your uploads': () => void drawUploads(panel, chosen) } : {}),
                 'Free photos': () => void drawPhotos(panel, element, chosen),
                 'Generate with AI': () => drawImagine(panel, element, chosen),
             };
@@ -4667,6 +4676,161 @@ const bootLiveEdit = () => {
             hint.style.marginTop = '14px';
             panel.append(hint);
         };
+
+        /*
+         * The website's uploads, to use one again (owner, 1 Jan 2027: "there's no gallery, so you can upload a picture
+         * several times, we should have a gallery where existing images can be fetched and this is subject to max disk
+         * size per plan"). As WordPress's Media Library and Shopify's Files: every picture uploaded before, newest
+         * first, one press to use it; the storage used and the plan's limit above them; and Delete on one no page uses,
+         * which gives its space back. A picture on the website says so and cannot be deleted from here.
+         */
+        const sizeInWords = (bytes) => {
+            if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1).replace(/\.0$/, '')} GB`;
+            // one decimal below 100 MB, so freeing a photo shows in the figure
+            if (bytes >= 1024 ** 2) return bytes >= 100 * 1024 ** 2 ? `${Math.round(bytes / 1024 ** 2)} MB` : `${(bytes / 1024 ** 2).toFixed(1).replace(/\.0$/, '')} MB`;
+
+            return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+        };
+        const drawUploads = async (panel, chosen, accepts = 'picture') => {
+            const storage = el('div', 'le-uploads-storage');
+            const kinds = el('div', 'le-library-kinds le-uploads-kinds');
+            kinds.hidden = true;
+            const grid = el('div', 'le-grid le-uploads');
+            panel.append(storage, kinds, grid);
+            for (let i = 0; i < 6; i += 1) grid.append(el('div', 'le-shimmer'));
+            const sayStorage = (room) => {
+                storage.replaceChildren();
+                if (!room) return;
+                storage.append(el('span', 'le-uploads-storage-words', room.limit
+                    ? `${sizeInWords(room.used)} of ${sizeInWords(room.limit)} used`
+                    : `${sizeInWords(room.used)} used`));
+                if (!room.limit) return;
+                const bar = el('span', 'le-uploads-bar');
+                const fill = el('span', 'le-uploads-bar-fill');
+                const percent = Math.min(100, Math.round((room.used / room.limit) * 100));
+                fill.style.width = `${percent}%`;
+                bar.classList.toggle('is-nearly-full', percent >= 80);
+                bar.setAttribute('role', 'meter');
+                bar.setAttribute('aria-label', 'Storage used');
+                bar.setAttribute('aria-valuenow', String(percent));
+                bar.append(fill);
+                storage.append(bar);
+                // nearly full: the two ways to room, said where it is counted, before an upload is refused for want of it
+                // (owner, 1 Jan 2027: "market upgrading for more storage", "or delete some to accommodate new ones")
+                if (percent >= 80) {
+                    const said = el('p', 'le-uploads-full', percent >= 100
+                        ? 'Storage full. Delete uploads you no longer use (marked with Delete), or get more storage.'
+                        : 'Nearly full. Delete uploads you no longer use (marked with Delete), or get more storage.');
+                    if (room.upgrade) {
+                        const more = document.createElement('a');
+                        more.className = 'le-uploads-more';
+                        more.href = room.upgrade;
+                        more.target = '_blank';
+                        more.rel = 'noopener';
+                        more.textContent = 'Get more storage';
+                        said.append(' ', more);
+                    }
+                    storage.append(said);
+                }
+            };
+            let payload;
+            try {
+                const response = await request('/live-edit/uploads', { method: 'GET' });
+                payload = await response.json();
+            } catch (error) {
+                grid.replaceChildren(note(plainly(error, 'show your uploads')));
+
+                return;
+            }
+            sayStorage(payload?.storage);
+            const all = payload?.uploads ?? [];
+            const EMPTY = { picture: 'No pictures uploaded yet. A picture you upload is kept here to use again.', video: 'No videos uploaded yet. A video you upload is kept here to use again.' };
+            let showing = all.some((one) => one.kind === accepts) || !all.length ? accepts : (all[0]?.kind ?? accepts);
+            const count = (kind) => all.filter((one) => (one.kind ?? 'picture') === kind).length;
+            const drawKinds = () => {
+                kinds.replaceChildren();
+                kinds.hidden = !count('video');
+                for (const [kind, label] of [['picture', 'Pictures'], ['video', 'Videos']]) {
+                    const tab = el('button', `le-subtab${kind === showing ? ' is-on' : ''}`, `${label} (${count(kind)})`);
+                    tab.type = 'button';
+                    tab.addEventListener('click', () => { showing = kind; drawKinds(); drawGrid(); });
+                    kinds.append(tab);
+                }
+            };
+            const drawGrid = () => {
+                const shown = all.filter((one) => (one.kind ?? 'picture') === showing);
+                if (!shown.length) {
+                    grid.replaceChildren(note(EMPTY[showing] ?? EMPTY.picture));
+
+                    return;
+                }
+                grid.replaceChildren();
+                shown.forEach((upload) => {
+                    const video = upload.kind === 'video';
+                    const fits = (upload.kind ?? 'picture') === accepts && typeof chosen === 'function';
+                    const card = el('div', 'le-upload-card');
+                    const pick = document.createElement('button');
+                    pick.type = 'button';
+                    pick.className = 'le-pick';
+                    pick.disabled = !fits;
+                    pick.title = fits ? '' : (video ? 'A video goes in a product’s Video' : 'A picture goes in a photo');
+                    pick.setAttribute('aria-label', `${fits ? 'Use this' : 'This is a'} ${video ? 'video' : 'picture'}${upload.used ? ' (it is on your website)' : ''}`);
+                    const shot = document.createElement(video ? 'video' : 'img');
+                    shot.className = 'le-pick-shot';
+                    shot.src = upload.url;
+                    if (video) { shot.muted = true; shot.preload = 'metadata'; shot.playsInline = true; } else { shot.alt = ''; shot.loading = 'lazy'; }
+                    pick.append(shot);
+                    if (video) pick.append(el('span', 'le-upload-badge', 'Video'));
+                    if (fits) pick.addEventListener('click', () => chosen({ url: upload.url, fromUploads: true }));
+                    const foot = el('div', 'le-upload-foot');
+                    foot.append(el('span', 'le-upload-size', upload.used ? `In use · ${sizeInWords(upload.bytes)}` : sizeInWords(upload.bytes)));
+                    if (!upload.used) {
+                        const forget = el('button', 'le-upload-delete', 'Delete');
+                        forget.type = 'button';
+                        forget.setAttribute('aria-label', `Delete this ${video ? 'video' : 'picture'} (${sizeInWords(upload.bytes)})`);
+                        forget.addEventListener('click', async () => {
+                            // what deleting means, said before it is done (owner, 1 Jan 2027: "state the implications")
+                            if (!await askTo({
+                                title: `Delete this ${video ? 'video' : 'picture'}?`,
+                                subtitle: `It is not on any page of your website, so nothing there changes. It is deleted for good and frees ${sizeInWords(upload.bytes)} of storage. An older version of a page that used it would show the space empty if restored.`,
+                                yes: 'Delete', no: 'Keep it',
+                            })) return;
+                            forget.disabled = true;
+                            try {
+                                const response = await request('/live-edit/uploads/forget', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ path: upload.path }),
+                                });
+                                const done = await response.json();
+                                sayStorage(done?.storage);
+                                all.splice(all.indexOf(upload), 1);
+                                drawKinds();
+                                drawGrid();
+                            } catch (error) {
+                                forget.disabled = false;
+                                notify(plainly(error, 'delete that file'));
+                            }
+                        });
+                        foot.append(forget);
+                    }
+                    card.append(pick, foot);
+                    grid.append(card);
+                });
+            };
+            drawKinds();
+            drawGrid();
+        };
+        /** The uploads on their own, in a window: to choose one (`accepts`), or only to make room. Resolves to the address, or null. */
+        const openUploads = ({ accepts = 'picture', choosing = true } = {}) => new Promise((resolve) => {
+            let done = false;
+            const sheet = ui.modal({
+                title: 'Your uploads',
+                subtitle: choosing ? (accepts === 'video' ? 'Choose a video you uploaded before.' : 'Choose a picture you uploaded before.') : 'Delete what you no longer use to make room.',
+                onClose: () => { if (!done) resolve(null); },
+            });
+            void drawUploads(sheet.body, choosing ? (what) => { done = true; sheet.close(); resolve(what.url); } : null, accepts);
+        });
 
         const drawPhotos = async (panel, element, chosen) => {
             const search = document.createElement('input');
@@ -11210,6 +11374,8 @@ const bootLiveEdit = () => {
 
                     return (await response.json()).url;
                 },
+                // a photo or the video chosen from what the website uploaded before (TheSitesUploads), not uploaded again
+                pickUpload: window.liveEditApi ? (accepts) => openUploads({ accepts }) : null,
                 ask: askTo,
                 notify,
                 // Remove background on each photo, where the site's AI can do it (credits.clean)
@@ -12544,7 +12710,9 @@ const bootLiveEdit = () => {
                 });
 
                 const stage = el('div', 'le-crop-stage');
-                stage.style.cssText = 'position:relative;display:inline-block;max-width:100%;line-height:0;touch-action:none;';
+                // overflow hidden: the frame darkens what is cut away with a wide shadow, and unclipped it darkened the whole window,
+                // the "Use this part" and "Whole picture" buttons under it (owner, 1 Jan 2027: "the overlay covers the action buttons")
+                stage.style.cssText = 'position:relative;display:inline-block;max-width:100%;line-height:0;touch-action:none;overflow:hidden;';
 
                 const shot = document.createElement('img');
                 shot.alt = '';
@@ -15871,7 +16039,7 @@ const bootLiveEdit = () => {
                 undo: chatUndo,
                 busy: chatBusy,
                 showSaved: (message, { reload = false } = {}) => (reload ? reloadWithToast(message) : settle(message, null, null, true)),
-                openPhoto: (key) => {
+                openPhoto: async (key, tab = null) => {
                     const named = CSS.escape(`setting:${key}`);
                     const picture = document.querySelector(`[data-edit-img="${named}"], [data-edit-bg="${named}"]`);
                     if (!picture) {
@@ -15881,6 +16049,14 @@ const bootLiveEdit = () => {
                     if (!document.body.classList.contains('editing')) setEditing(true);
                     picture.scrollIntoView({ block: 'center', behavior: 'smooth' });
                     openNode(picture);
+                    if (!tab) return;
+                    // the photo window opened on the tab the card named, as pressing Replace and then the tab does
+                    await settled();
+                    const replace = [...drawerFields.querySelectorAll('button')].find((b) => /^(Replace (photo|image|background)|Choose a photo)$/.test(b.textContent.trim()));
+                    if (!replace) return;
+                    replace.click();
+                    await settled();
+                    [...ui.shadow.querySelectorAll('.le-modal-tab')].find((b) => b.textContent.trim() === tab)?.click();
                 },
                 publishNow: () => (publishFromChat ? publishFromChat.now() : Promise.reject(new Error('The editor is still loading. Please ask me again in a moment.'))),
                 openPublish: () => {

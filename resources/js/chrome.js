@@ -1851,6 +1851,27 @@ select.le-input {
   border-radius: 10px; border: 1px solid var(--le-line); background: var(--le-soft);
 }
 .le-grid.is-square .le-pick-shot { aspect-ratio: 1 / 1; }
+/* Your uploads (TheSitesUploads): the storage line, then the pictures, each with its size and Delete when unused */
+.le-uploads-storage { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 13px; color: var(--le-muted); }
+.le-uploads-storage:empty { display: none; }
+.le-uploads-bar { flex: 1 1 160px; height: 6px; border-radius: 999px; background: var(--le-soft); overflow: hidden; }
+.le-uploads-bar-fill { display: block; height: 100%; border-radius: inherit; background: var(--le-ink); }
+.le-uploads-bar.is-nearly-full .le-uploads-bar-fill { background: #c2410c; }
+.le-uploads-more { flex-basis: 100%; color: var(--le-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.le-uploads { margin-top: 14px; }
+.le-upload-card { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.le-upload-card .le-pick { position: relative; display: block; width: 100%; }
+.le-upload-card .le-pick:disabled { cursor: default; opacity: .55; }
+.le-upload-card video.le-pick-shot { display: block; width: 100%; object-fit: cover; background: #111; }
+.le-upload-badge { position: absolute; left: 8px; top: 8px; padding: 2px 8px; border-radius: 999px; background: rgba(17,17,17,.75); color: #fff; font-size: 11px; font-weight: 600; }
+.le-uploads-kinds { margin-top: 12px; width: fit-content; }
+.le-uploads-full { flex-basis: 100%; margin: 0; color: var(--le-ink); }
+.le-upload-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; font-size: 12px; color: var(--le-muted); }
+.le-upload-size { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.le-upload-delete { flex: none; min-height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: none; font: inherit; font-size: 12px; font-weight: 600; color: #b42318; cursor: pointer; }
+.le-upload-delete:hover { background: #fef3f2; }
+.le-upload-delete:disabled { opacity: .5; cursor: default; }
+@media (max-width: 560px) { .le-grid.le-uploads { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .le-pick:hover .le-pick-shot { border-color: var(--le-accent); box-shadow: 0 0 0 3px var(--le-accent-soft); }
 .le-pick-by { display: block; font-size: 12px; color: var(--le-muted); margin-top: 6px; }
 .le-shimmer {

@@ -394,7 +394,7 @@ export const moved = (list, from, to) => {
  * remove      = async () => void | null                     deletes the product (the host's way); null where it cannot be
  */
 export const renderProductForm = ({
-    container, product, collections = [], featured = null, save, upload = null, uploadVideo = null, ask = null, done = () => {}, notify = () => {},
+    container, product, collections = [], featured = null, save, upload = null, uploadVideo = null, pickUpload = null, ask = null, done = () => {}, notify = () => {},
     remove = null, join = PRODUCT_FORM_JOIN, limits = { photos: 12, options: 6, combinations: 300 }, photoBase = '', doc = document,
     more = null, shopProducts = [], thing = 'product', partThing = 'product', priceSample = '', cleanPhoto = null,
 }) => {
@@ -702,6 +702,7 @@ export const renderProductForm = ({
             });
         }
         add.hidden = !upload || draft.photos.length >= limits.photos;
+        addUploaded.hidden = !pickUpload || draft.photos.length >= limits.photos;
         full.hidden = draft.photos.length < limits.photos;
         lookDrawers.forEach((redraw) => redraw());
     };
@@ -771,11 +772,18 @@ export const renderProductForm = ({
     captionPart.append(captionList);
     const add = button('le-btn-outline le-wide le-product-photo-add', '+ Add a photo');
     add.addEventListener('click', () => choose((url) => { draft.photos.push(url); drawPhotos(); }));
+    // or one uploaded before, from the website's uploads (1 Jan 2027: the same photo was uploaded again for each product)
+    const addUploaded = button('le-btn-outline le-wide le-product-photo-uploaded', 'Choose from your uploads');
+    addUploaded.hidden = !pickUpload;
+    addUploaded.addEventListener('click', async () => {
+        const url = await pickUpload?.('picture');
+        if (url && draft.photos.length < limits.photos) { draft.photos.push(url); drawPhotos(); }
+    });
     const full = el('p', 'le-hint', `That is the most photos a ${thing} can have (${limits.photos}). Delete one to add another.`);
     const working = el('p', 'le-hint le-product-uploading', 'Uploading the photo…');
     working.setAttribute('role', 'status');
     working.hidden = true;
-    photosPart.append(grid, cleanNote, add, full, working, captionPart, picker);
+    photosPart.append(grid, cleanNote, add, addUploaded, full, working, captionPart, picker);
 
     /* ---------------- Its video ---------------- */
     /*
@@ -814,7 +822,15 @@ export const renderProductForm = ({
             videoShown.append(clip, tools);
         }
         videoAdd.hidden = Boolean(draft.video);
+        videoUploaded.hidden = !pickUpload || Boolean(draft.video);
     };
+    // or a video uploaded before (TheSitesUploads)
+    const videoUploaded = button('le-btn-outline le-wide le-product-video-uploaded', 'Choose from your uploads');
+    videoUploaded.hidden = !pickUpload;
+    videoUploaded.addEventListener('click', async () => {
+        const url = await pickUpload?.('video');
+        if (url) { draft.video = url; drawVideo(); }
+    });
     videoAdd.addEventListener('click', () => videoPicker.click());
     videoPicker.addEventListener('change', async () => {
         const file = videoPicker.files?.[0];
@@ -841,7 +857,7 @@ export const renderProductForm = ({
         }
     });
     drawVideo();
-    videoPart.append(videoShown, videoAdd, videoWorking, videoPicker);
+    videoPart.append(videoShown, videoAdd, videoUploaded, videoWorking, videoPicker);
 
     /* ---------------- Photos and video, as two tabs ---------------- */
     /*

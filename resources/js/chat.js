@@ -133,7 +133,7 @@ export function startersFor(page) {
  * @param {Function} deps.request            the editor's request(url, options): the session's API
  * @param {Function} deps.showSaved          shows what was just saved on the page (re-reads the drafts); with
  *                                           { reload: true } draws the page again
- * @param {Function} deps.openPhoto          opens the photo panel for the picture with this key
+ * @param {Function} deps.openPhoto          opens the photo panel for the picture with this key (and its window on a tab)
  * @param {Function} deps.openPublish        opens the editor's own Publish window
  * @param {Function} deps.publishNow         publishes what is waiting, as Publish now does, and reloads the page
  * @param {Function} deps.act                carries out one planned change the way a press does (live-edit.js)
@@ -424,9 +424,12 @@ export function createChat({ shadow, request, showSaved, openPhoto, openPublish,
         const acts = el('div', 'le-chat-acts');
         const upload = button('Upload a photo', 'is-main');
         upload.addEventListener('click', () => pickAFile((file) => putPhoto({ type: 'image', key: card.key, label: card.label, file, name: file.name })));
+        // or one uploaded before (the photo window's Your uploads, TheSitesUploads), where this website keeps them
+        const mine = window.liveEditApi ? button('Your uploads') : null;
+        mine?.addEventListener('click', () => openPhoto(card.key, 'Your uploads'));
         const free = button('Free photos');
-        free.addEventListener('click', () => openPhoto(card.key));
-        acts.append(upload, free);
+        free.addEventListener('click', () => openPhoto(card.key, 'Free photos'));
+        acts.append(...[upload, mine, free].filter(Boolean));
         box.append(acts);
 
         return box;
