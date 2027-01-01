@@ -80,6 +80,9 @@ export const CHAT_CSS = `
    stay in view; where there is no room beside it, the chat steps aside until the panel closes. */
 :host(.le-drawer-open) .le-chat { right: 416px; }
 @media (max-width: 900px) { :host(.le-drawer-open) .le-chat { display: none; } }
+/* the More sheet goes over the conversation too, never under it, as it does over the Ask AI box (on a phone the open
+   conversation covered the sheet's Add, Pages and Brand; Safari and phones walk, 1 Jan 2027) */
+:host(.le-sheet-open) .le-chat { display: none; }
 /* a phone: a sheet over the lower half, so the page and what changed on it stay in view above (Google Maps, Canva) */
 @media (max-width: 600px) { .le-chat { right: 8px; left: 8px; width: auto; bottom: 76px; max-height: min(calc(100vh - 96px), 56vh); } }
 `;
