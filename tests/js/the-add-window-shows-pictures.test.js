@@ -19,8 +19,11 @@ describe('the add window shows every section as a picture', () => {
         expect(kindOfSection(library[0])).toBe('Start from blank');
         expect(kindOfSection(library[1])).toBe('Forms');
         expect(kindOfSection(library[2], '<section><h1>About the kitchen</h1></section>')).toBe('Page headings');
-        expect(kindOfSection(library[4], '<section><p>Jollof tray ₦25,000</p></section>')).toBe('Products and prices');
+        expect(kindOfSection(library[4], '<section><p>Jollof tray ₦25,000</p><p>Party tray ₦60,000</p></section>')).toBe('Products and prices');
         expect(kindOfSection(library[3], '<section><form></form></section>')).toBe('Forms');
+        // one price in its words (a delivery fee) is not a section of prices
+        expect(kindOfSection(library[3], '<section><p>Delivery is free over CA$60.00.</p></section>')).toBe('Words and details');
+        expect(kindOfSection(library[4], '<section><p>Trays from CA$120</p><p>from CA$95</p></section>')).toBe('Products and prices');
         expect(kindOfSection(library[3], '<section><p>Ann has cooked for twenty years.</p></section>')).toBe('Words and details');
         expect(SECTION_KINDS[0]).toBe('Start from blank');
     });

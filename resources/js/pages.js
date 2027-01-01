@@ -1027,7 +1027,8 @@ export function kindOfSection(section, markup = '') {
     if (box.querySelector('h1')) return 'Page headings';
     if (box.querySelector('form, [data-kit-form]')) return 'Forms';
     const words = String(box.textContent ?? '').replace(/\s+/g, ' ');
-    if (box.querySelector('[data-kit-product], [data-kit-price], [data-price]') || PRICE.test(words)) return 'Products and prices';
+    // two prices or more (a line with one, like a delivery fee, is words)
+    if (box.querySelector('[data-kit-product], [data-kit-price], [data-price]') || (words.match(new RegExp(PRICE.source, 'gi')) ?? []).length >= 2) return 'Products and prices';
     if (box.querySelectorAll('img').length >= 3 && words.length < 600) return 'Photos';
 
     return 'Words and details';
@@ -1169,6 +1170,10 @@ export function renderSectionBrowser({ container, library, add, multiple = false
         frame.style.transform = `scale(${scale})`;
         frame.srcdoc = previewDoc({ styles: styleHrefs(), markup });
         frame.addEventListener('load', () => {
+            // a part the page shows when asked (the plate's pop-up, a closed <dialog>) is drawn open in its picture
+            const doc = frame.contentDocument;
+            doc?.querySelectorAll('dialog:not([open])').forEach((dialog) => { dialog.setAttribute('open', ''); dialog.style.position = 'static'; dialog.style.margin = '0 auto'; });
+            doc?.querySelectorAll('body > [hidden]').forEach((part) => part.removeAttribute('hidden'));
             // a short section sits in the middle of its card, a tall one shows its top
             const tall = frame.contentDocument?.body?.scrollHeight || 800;
             frame.style.height = `${tall}px`;
