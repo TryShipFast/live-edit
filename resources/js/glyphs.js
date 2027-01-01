@@ -15,6 +15,11 @@ const PATHS = {
     chevronDown: '<path d="m6 9 6 6 6-6"/>',
     close: '<path d="M18 6 6 18M6 6l12 12"/>',
     check: '<path d="m5 12 5 5 9-10"/>',
+    // the Add panel's rows (1 Jan 2027): a page, a section, one over every page
+    page: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+    pagePlus: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9 14h6"/>',
+    section: '<rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/>',
+    layers: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',
 };
 
 const GLYPHS = new Map([['↑', 'up'], ['↓', 'down'], ['←', 'left'], ['→', 'right'], ['›', 'chevronRight'], ['▸', 'chevronRight'], ['▾', 'chevronDown'], ['×', 'close'], ['✕', 'close'], ['✓', 'check']]);

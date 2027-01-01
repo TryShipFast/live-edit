@@ -164,6 +164,7 @@ class Site extends Model
             Draft::query()->where('site_id', $site->id)->delete();
             Version::query()->where('site_id', $site->id)->delete();
             \ShipFast\LiveEdit\Models\SectionLock::query()->where('site_id', $site->id)->delete();
+            \ShipFast\LiveEdit\Domain\Team\SectionLocks::forgetSite($site->id);
             ApiToken::query()->where('site_id', $site->id)->delete();
         });
     }

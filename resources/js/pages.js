@@ -1032,7 +1032,8 @@ export function renderSectionBrowser({ container, library, add, multiple = false
     const stageFrom = el('div', 'le-browser-from');
     const sizes = el('div', 'le-browser-sizes');
     const sizeButtons = {};
-    let size = 'desktop';
+    // On a phone the picture starts as a phone shows it: a desktop one shrunk to a phone's width is a strip (1 Jan 2027).
+    let size = window.matchMedia?.('(max-width: 760px)').matches ? 'phone' : 'desktop';
     for (const [key, label] of [['desktop', 'Desktop'], ['phone', 'Phone']]) {
         const b = el('button', 'le-subtab', label);
         b.type = 'button';
@@ -1195,7 +1196,7 @@ export function renderSectionBrowser({ container, library, add, multiple = false
                 markup = await drawnCache.get(key);
                 if (looking !== section) return;
             }
-            const room = Math.max(200, view.clientWidth - 2);
+            const room = Math.max(200, view.clientWidth - 30 - (size === 'phone' ? 12 : 0)); // inside the view's padding and a phone's frame
             const scale = Math.min(1, room / width);
             const frame = el('iframe', 'le-browser-frame');
             frame.setAttribute('sandbox', 'allow-same-origin');
@@ -1241,7 +1242,7 @@ export function renderSectionBrowser({ container, library, add, multiple = false
                 return;
             }
             const width = size === 'phone' ? 390 : 1280;
-            const room = Math.max(200, view.clientWidth - 2);
+            const room = Math.max(200, view.clientWidth - 30 - (size === 'phone' ? 12 : 0)); // inside the view's padding and a phone's frame
             const scale = Math.min(1, room / width);
             const frame = el('iframe', 'le-browser-frame');
             frame.setAttribute('sandbox', 'allow-same-origin');
@@ -1316,7 +1317,11 @@ export function renderSectionBrowser({ container, library, add, multiple = false
                 // selected"): pointing at a row only lights it, so scrolling the list past others never changes it.
                 row.addEventListener('focus', () => { if (looking !== section) show(section); });
                 row.addEventListener('mouseenter', () => { if (section.at) pageOf(section.at); });
-                row.addEventListener('click', () => show(section));
+                row.addEventListener('click', () => {
+                    show(section);
+                    // On a phone the picture is under the list: bring it into view, as the list is pressed there.
+                    if (window.matchMedia?.('(max-width: 760px)').matches) stage.scrollIntoView({ block: 'start', behavior: 'smooth' });
+                });
                 list.append(row);
             }
         }

@@ -311,6 +311,17 @@ class SectionLocks
         return (string) Cache::rememberForever('live-edit.team.rev.'.$this->site->id, fn () => Str::random(12));
     }
 
+    /**
+     * A deleted site's cached answer about who holds what, forgotten with it. The cache is keyed by the site's id, and
+     * a database that gives a deleted site's id to the next one (SQLite does, when the newest row went) would otherwise
+     * hand a brand-new website its predecessor's locks: its only owner told "Walk Owner is editing this section" about
+     * their own page, and "Take over" offered (found walking the page builder on a phone, 1 Jan 2027).
+     */
+    public static function forgetSite(int|string $siteId): void
+    {
+        Cache::forget('live-edit.team.rev.'.$siteId);
+    }
+
     /** Something about who holds what has changed: every browser should be told. */
     public function moved(): string
     {

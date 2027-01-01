@@ -7693,21 +7693,31 @@ const bootLiveEdit = () => {
         let blockBetweenSections = null;
         const sitewideRows = () => (window.liveEditPages?.library ?? []).filter((section) => section?.sitewide);
         const panesOffered = () => ADD_PANES.filter(([key]) => (key !== 'site' || sitewideRows().length) && (key !== 'pages' || Boolean(window.liveEditPages?.pages)));
-        const addRow = (label, meta, onPress, disabled = false) => {
+        // A row of the Add panel: its icon, its name (and a line under it), and a chevron, on one even line (1 Jan 2027:
+        // the rows were bare words of two heights, and the owner asked for it to "look professionally built").
+        const addRow = (label, meta, onPress, disabled = false, icon = 'section') => {
             const row = document.createElement('button');
             row.type = 'button';
             row.className = 'le-add-row';
             row.dataset.leAddItem = '';
+            const mark = document.createElement('span');
+            mark.className = 'le-add-row-icon';
+            mark.append(glyphIcon(icon, 16));
+            const words = document.createElement('span');
+            words.className = 'le-add-row-words';
             const name = document.createElement('span');
             name.className = 'le-add-row-name';
             name.textContent = label;
-            row.append(name);
+            words.append(name);
             if (meta) {
                 const said = document.createElement('span');
                 said.className = 'le-add-row-meta';
                 said.textContent = meta;
-                row.append(said);
+                words.append(said);
             }
+            const go = glyphIcon('chevronRight', 16);
+            go.classList.add('le-add-row-go');
+            row.append(mark, words, go);
             row.disabled = disabled;
             row.addEventListener('click', onPress);
 
@@ -7773,13 +7783,14 @@ const bootLiveEdit = () => {
             drawerFields.append(intro);
             const kinds = startsOffered(window.liveEditPages ?? {});
             addGroup('New page', [
-                addRow('Build it from sections', 'Choose the sections yourself, one by one', () => openNewPage(null, OWN_START)),
-                ...kinds.map((kind) => addRow(`A page like ${kind.title}`, kind.alike ? `and ${kind.alike} like it` : '', () => openNewPage(null, kind.id))),
+                addRow('Build it from sections', 'Choose the sections yourself, one by one', () => openNewPage(null, OWN_START), false, 'pagePlus'),
+                ...kinds.map((kind) => addRow(`A page like ${kind.title}`, kind.alike ? `and ${kind.alike} like it` : '', () => openNewPage(null, kind.id), false, 'page')),
             ]);
             const all = document.createElement('button');
             all.type = 'button';
-            all.className = 'le-btn-outline le-wide';
+            all.className = 'le-add-more';
             all.textContent = 'See all your pages';
+            all.append(glyphIcon('chevronRight', 14));
             all.addEventListener('click', () => { closeDrawer(true); openPages(); });
             drawerFields.append(all);
         };
@@ -7811,6 +7822,7 @@ const bootLiveEdit = () => {
                 const list = endList();
                 return addRow(label, 'Off · press to add it', () => { if (endList()) openSectionPicker({ list: endList(), after: null, chosen: section.from }); }, !(canAddSections() && arrangementIsFree() && list));
             });
+            rows.forEach((row) => row.querySelector('.le-add-row-icon')?.replaceChildren(glyphIcon('layers', 16)));
             addGroup('Over every page', rows);
         };
         /*

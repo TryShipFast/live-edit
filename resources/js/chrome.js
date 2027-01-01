@@ -867,6 +867,14 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   .le-name-layout, .le-browser { grid-template-columns: 1fr; }
   .le-name-look { display: none; }
   .le-browser-list .le-library-list { max-height: 30vh; }
+  /*
+   * The picture of the chosen one is a picture on a phone too. The window held the list and the picture in its own
+   * height as two equal rows, and the name, sizes, place and Add button took the picture's row: it was a grey strip
+   * 28px tall (found walking the page builder on an iPhone, 1 Jan 2027). Here the window scrolls as one column and
+   * the picture has room to be seen.
+   */
+  .le-browser { height: auto; grid-template-rows: none; }
+  .le-browser-view { flex: none; min-height: 260px; max-height: 60vh; }
   /* On a phone the window is one column the width of the screen: nothing in it may be wider. */
   .le-browser > *, .le-browser-head > * { min-width: 0; }
   .le-browser-head { flex-wrap: wrap; }
@@ -2343,6 +2351,42 @@ textarea[data-img-attr] { min-height: 64px; resize: vertical; }
 .le-builder-group + .le-builder-blocks { margin-top: -4px; }
 @media (max-width: 760px) { .le-drawer .le-subject { padding: 10px 16px 6px; } .le-drawer .le-fields { padding: 8px 16px 16px; } }
 
+/*
+ * The Add panel, one system (owner, 1 Jan 2027: "the most ugly part of the live edit is add section or add page";
+ * "the problem is the spacing and alignment"; "it should look professionally build"). It had three heading styles
+ * (bold words, tracked capitals, a grey box), gaps of 6, 10, 14, 18 and 22px, bare-text rows of two heights and a
+ * container left alone on its own row. Now, as the side panels of Shopify's and Framer's editors: one left edge, one
+ * 8px-based scale (8 inside a group, 24 between groups), one heading style in sentence case, the note under the tabs
+ * in one place, rows of an icon, the name and a chevron at one height, and the containers three across.
+ */
+.le-fields:has(> .le-add-head) { gap: 0; }
+.le-fields > .le-add-head { margin: 0 -20px; padding: 0 20px 16px; border-bottom: 1px solid var(--le-line); }
+.le-fields:has(> .le-add-head) > .le-hint,
+.le-fields:has(> .le-add-head) > .le-builder-intro { margin: 16px 0 0; padding: 0; border: 0; background: none; font-size: 13px; line-height: 1.5; color: var(--le-muted); }
+.le-fields:has(> .le-add-head) > .le-builder-group,
+.le-fields:has(> .le-add-head) > .le-section-heading { margin: 24px 0 8px; padding: 0; font-size: 13px; font-weight: 600; line-height: 1.35; letter-spacing: 0; text-transform: none; color: var(--le-ink); }
+.le-fields:has(> .le-add-head) > .le-builder-blocks-title { margin-top: 32px; font-size: 14px; }
+.le-fields:has(> .le-add-head) > .le-builder-blocks-title + .le-builder-group { margin-top: 4px; font-weight: 500; color: var(--le-muted); }
+.le-fields:has(> .le-add-head) > .le-builder-group + .le-builder-blocks { margin-top: 0; }
+.le-fields:has(> .le-add-head) > .le-builder-blocks + .le-builder-group { margin-top: 16px; font-weight: 500; color: var(--le-muted); }
+.le-fields:has(> .le-add-head) .le-add-rows { gap: 8px; }
+.le-fields:has(> .le-add-head) .le-add-row { flex-direction: row; align-items: center; gap: 12px; min-height: 52px; padding: 10px 12px; border-radius: 10px; }
+.le-add-row-icon { display: grid; flex: none; width: 32px; height: 32px; place-items: center; border-radius: 8px; background: var(--le-soft); color: var(--le-ink); }
+.le-add-row-words { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; min-width: 0; }
+.le-add-row-words > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.le-add-row-go { flex: none; color: var(--le-muted); opacity: .6; transition: transform .15s, opacity .15s; }
+.le-add-row:hover:not(:disabled) .le-add-row-go { opacity: 1; transform: translateX(2px); }
+.le-fields:has(> .le-add-head) .le-builder-layouts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.le-fields:has(> .le-add-head) .le-builder-layout { gap: 8px; padding: 8px; border-radius: 10px; font-size: 12px; text-align: center; }
+.le-fields:has(> .le-add-head) .le-builder-layout-preview { height: 40px; }
+.le-fields:has(> .le-add-head) .le-builder-blocks { gap: 8px; }
+.le-fields:has(> .le-add-head) .le-builder-block { border-radius: 10px; }
+.le-add-more { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; margin: 16px 0 0; padding: 8px 0; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--le-ink); cursor: pointer; }
+.le-add-more:hover { text-decoration: underline; text-underline-offset: 3px; }
+.le-add-more:focus-visible { outline: none; border-radius: 6px; box-shadow: 0 0 0 3px var(--le-accent-soft); }
+@media (prefers-reduced-motion: reduce) { .le-add-row-go { transition: none; } }
+@media (max-width: 760px) { .le-fields > .le-add-head { margin: 0 -16px; padding: 0 16px 16px; } }
+
 `;
 
 /**
@@ -2467,6 +2511,11 @@ body.editing [data-kit-collection] [data-edit]:empty:not(img)::before,
 body.editing [data-edit-item] [data-edit]:empty:not(img)::before,
 body.editing [data-edit-item][data-edit]:empty:not(img)::before {
   content: 'Click to add words'; opacity: .45; font-style: italic;
+  /* the words, not the design's own ::before on that element (a pricing plan's tick is a rotated 12px box): drawn in
+     its shape the placeholder came out squeezed and turned on its side */
+  position: static; inset: auto; display: inline; width: auto; height: auto; min-width: 0; min-height: 0;
+  margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; transform: none;
+  -webkit-mask: none; mask: none; clip-path: none; filter: none;
 }
 /* An item added empty (+ Add starts one empty; Duplicate copies) has no photo yet: a plain tile to press, never the
    browser's broken picture. While editing only. */
