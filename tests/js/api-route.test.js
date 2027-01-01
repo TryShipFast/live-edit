@@ -24,6 +24,11 @@ describe('apiRequestFor', () => {
         expect(url).toBe('https://cms.test/api/live-edit/v1/acme/media');
     });
 
+    it('points the uploads list and its delete at the media endpoint (TheSitesUploads)', () => {
+        expect(apiRequestFor('/live-edit/uploads', { method: 'GET' }, api).url).toBe('https://cms.test/api/live-edit/v1/acme/media');
+        expect(apiRequestFor('/live-edit/uploads/forget', { method: 'POST' }, api).url).toBe('https://cms.test/api/live-edit/v1/acme/media/forget');
+    });
+
     it('does not set a content type for an upload', () => {
         // FormData carries a boundary the browser generates. Setting the
         // header by hand strips it, the server reads an empty body, and the

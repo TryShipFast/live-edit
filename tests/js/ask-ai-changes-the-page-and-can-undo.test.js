@@ -378,9 +378,23 @@ describe('Ask AI', () => {
 
         expect(host.textContent).toContain('Idea: Your shop front');
         buttonNamed('Free photos').click();
-        expect(deps.openPhoto).toHaveBeenCalledWith('tpl:photo');
+        expect(deps.openPhoto).toHaveBeenCalledWith('tpl:photo', 'Free photos');
+        // one uploaded before, where the website keeps them (TheSitesUploads): the photo window on Your uploads
+        expect([...host.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Your uploads')).toBe(Boolean(window.liveEditApi));
         buttonNamed('Publish…').click();
         expect(deps.openPublish).toHaveBeenCalled();
+    });
+
+    it('offers a photo uploaded before on a hosted website, opening the photo window on Your uploads', async () => {
+        window.liveEditApi = { base: 'https://cms.test/api/live-edit/v1/', site: 'acme', token: 'kbe_x' };
+        try {
+            chatWith([() => answer({ reply: 'Pick a photo below.', changes: [], cards: [{ type: 'photo', key: 'tpl:photo', label: 'Photo' }], undo: [] })]);
+            await type('Use the photo I uploaded earlier');
+            buttonNamed('Your uploads').click();
+            expect(deps.openPhoto).toHaveBeenCalledWith('tpl:photo', 'Your uploads');
+        } finally {
+            delete window.liveEditApi;
+        }
     });
 
     it('says when the credits have run out, with where to add some', async () => {
