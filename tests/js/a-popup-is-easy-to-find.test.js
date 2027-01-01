@@ -58,3 +58,19 @@ describe('the cart and the notices wait for their moment too', () => {
         expect(chrome).toContain('.le-finder.is-many:not(.is-expanded) .le-finder-pill { display: none; }');
     });
 });
+
+describe('on a phone, the pills can be pressed and keep out of the way (Safari and phones walk, 1 Jan 2027)', () => {
+    const chat = readFileSync(join(process.cwd(), 'resources/js/chat.js'), 'utf8');
+    it('sit above the Ask AI box, which spans a phone over the bar', () => {
+        expect(chrome).toContain('.le-ask-dock:not([hidden]) ~ .le-finder { bottom: 146px; }');
+    });
+    it('step aside while a panel is open as a sheet', () => {
+        expect(chrome).toContain(':host(.le-drawer-open) .le-finder { display: none; }');
+    });
+    it('fold once one is picked', () => {
+        expect(editor).toContain('finderOpen = false;\n                    entry.press();');
+    });
+    it('the More sheet goes over the Ask AI conversation', () => {
+        expect(chat).toContain(':host(.le-sheet-open) .le-chat { display: none; }');
+    });
+});

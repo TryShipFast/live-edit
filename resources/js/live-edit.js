@@ -7904,7 +7904,13 @@ const bootLiveEdit = () => {
                 meta.className = 'le-finder-meta';
                 meta.textContent = entry.meta;
                 pill.append(name, meta);
-                pill.addEventListener('click', entry.press);
+                // a pick folds the list, as a menu closes once something in it is chosen: left open, five or six pills sat
+                // over half a phone's page, over the very heading the owner pressed next (Safari and phones walk, 1 Jan 2027)
+                pill.addEventListener('click', () => {
+                    finderOpen = false;
+                    entry.press();
+                    if (finder.isConnected) { try { drawFinder(); } catch { /* a convenience */ } }
+                });
                 finder.append(pill);
             });
             if (many) {

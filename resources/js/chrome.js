@@ -1518,7 +1518,15 @@ fieldset.le-post-status > legend { padding: 0; margin-bottom: 8px; font-weight: 
 .le-finder-toggle.is-open svg { color: #fff; }
 .le-finder-toggle:hover, .le-finder-toggle:focus-visible { outline: 2px solid #1B6EF3; outline-offset: 2px; }
 .le-finder-pill.is-open svg, .le-finder-pill.is-open .le-finder-meta { color: #fff; }
-@media (max-width: 720px) { .le-finder { bottom: 96px; left: 12px; } }
+@media (max-width: 760px) {
+  .le-finder { bottom: 96px; left: 12px; }
+  /* above the Ask AI box, which spans a phone just over the bar: under it a press on the pill opened Ask AI, so a pop-up,
+     the cart or a notice could not be reached on a phone (Safari and phones walk, iPhone and Pixel sizes, 1 Jan 2027) */
+  .le-ask-dock:not([hidden]) ~ .le-finder { bottom: 146px; }
+  /* an open panel is a sheet over the lower half: the pills step aside until it closes, as the bar and the Ask AI box do
+     (they lay over its tabs and fields, and pressing a field under them pressed a pill) */
+  :host(.le-drawer-open) .le-finder { display: none; }
+}
 .le-check { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 13px; color: var(--le-body); cursor: pointer; }
 .le-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--le-accent, var(--le-ink)); }
 .le-chip-btn {
