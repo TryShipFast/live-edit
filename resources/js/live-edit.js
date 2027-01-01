@@ -12544,7 +12544,9 @@ const bootLiveEdit = () => {
                 });
 
                 const stage = el('div', 'le-crop-stage');
-                stage.style.cssText = 'position:relative;display:inline-block;max-width:100%;line-height:0;touch-action:none;';
+                // overflow hidden: the frame darkens what is cut away with a wide shadow, and unclipped it darkened the whole window,
+                // the "Use this part" and "Whole picture" buttons under it (owner, 1 Jan 2027: "the overlay covers the action buttons")
+                stage.style.cssText = 'position:relative;display:inline-block;max-width:100%;line-height:0;touch-action:none;overflow:hidden;';
 
                 const shot = document.createElement('img');
                 shot.alt = '';
