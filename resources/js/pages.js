@@ -642,6 +642,11 @@ function thumbnail(href, title, names = []) {
     return holder;
 }
 
+/** A blank page's one section: the design's page heading (the library's "Page heading"), or none to offer. */
+export function blankStart(library = []) {
+    return (library ?? []).find((section) => section?.from && !section.kind && !section.sitewide && /^page heading$/i.test(String(section.label ?? '').trim())) ?? null;
+}
+
 /** The Add panel's "Build it from sections": New page opened on choosing sections one by one. */
 export const OWN_START = '__own__';
 
@@ -719,8 +724,27 @@ export function renderNewPage({ ui, config, save, go, notify, offer = startingPo
                 grid.append(card);
             }
             if (!shown.length) grid.append(el('p', 'le-hint le-starts-none', 'No page like that. Try a word from its name, or build it from sections.'));
-            grid.append(own);
+            // the two ways that start from nothing come first, as Squarespace and Wix put Blank first (1 Jan 2027, the
+            // redesign drawn and approved)
+            grid.prepend(...(blank ? [blankCard] : []), own);
         };
+        /*
+         * Blank page: the page with only its heading, the section every page of the design opens with, to add sections
+         * to on the page itself. A page is never saved empty (whyNotYet), so it starts with that one section.
+         */
+        const blank = blankStart(library);
+        const blankCard = el('button', 'le-start-own le-start-blank');
+        blankCard.type = 'button';
+        blankCard.append(
+            el('span', 'le-start-own-plus', '+'),
+            el('span', 'le-start-name', 'Blank page'),
+            el('span', 'le-start-meta', 'Just its heading, then add the sections you want'),
+        );
+        blankCard.addEventListener('click', () => {
+            state.kind = { id: null, title: 'Blank page', blank: true, sections: [blank.from], alike: 0, at: null };
+            state.sections = [blank.from];
+            nameIt();
+        });
 
         // The other way in, as a choice beside the pages rather than a line of small print.
         const own = el('button', 'le-start-own');
@@ -779,7 +803,8 @@ export function renderNewPage({ ui, config, save, go, notify, offer = startingPo
         ui.title('Name your page');
         ui.subtitle(state.kind.id === null && state.kind.title === 'Your own choice'
             ? 'It starts with the sections you chose.'
-            : `It starts like your ${state.kind.title} page.`);
+            : state.kind.blank ? 'It starts blank, with just its heading. Add sections once it is open.'
+                : `It starts like your ${state.kind.title} page.`);
 
         const form = el('div', 'le-name-page');
 
@@ -848,7 +873,8 @@ export function renderNewPage({ ui, config, save, go, notify, offer = startingPo
             thumbnail(state.kind.at, state.kind.title, state.sections.map((from) => nameOf(from))),
             el('p', 'le-hint', ownChoice
                 ? 'Your new page starts with these sections, filled with your design\'s words and photos. Change any of them once it is open.'
-                : `Your new page starts as a copy of ${state.kind.title}. Change any word or photo once it is open.`),
+                : state.kind.blank ? 'Your new page starts with only its heading. Once it is open, add sections with + Add a section.'
+                    : `Your new page starts as a copy of ${state.kind.title}. Change any word or photo once it is open.`),
         );
         layout.append(form, look);
         ui.body.replaceChildren(layout);
@@ -983,6 +1009,30 @@ export async function drawnOffScreen(markup, width, script) {
     }
 }
 
+/*
+ * What kind of section it is, from what is in it, for the add window's side list (owner, 1 Jan 2027, the gallery
+ * "as drawn": kinds down the side, as Squarespace's and Wix's Add section windows put them). No tag is needed: a form
+ * is a form, a page's h1 is its heading, a price is a price. One kind each; the first that fits wins.
+ */
+export const SECTION_KINDS = ['Start from blank', 'Page headings', 'Products and prices', 'Forms', 'Photos', 'Words and details'];
+const KIND_ALIASES = { 'Contact and forms': 'Forms', 'Photos and video': 'Photos', Selling: 'Products and prices', Layout: 'Start from blank' };
+const PRICE = /(?:[$£€₦₵]|CA\$|US\$|GH₵|KSh|\bR\s?)\s?\d|\d[\d,.]*\s?(?:naira|NGN|USD|GBP|EUR|KES|GHS|ZAR)\b/i;
+export function kindOfSection(section, markup = '') {
+    if (section?.kind === 'layout') return 'Start from blank';
+    // the page builder's own groups, folded into the same kinds so each is listed once
+    if (section?.kind) return KIND_ALIASES[section.page] ?? (section.page || 'More');
+    const html = String(markup ?? '');
+    if (!html) return null;
+    const box = new DOMParser().parseFromString(html, 'text/html').body;
+    if (box.querySelector('h1')) return 'Page headings';
+    if (box.querySelector('form, [data-kit-form]')) return 'Forms';
+    const words = String(box.textContent ?? '').replace(/\s+/g, ' ');
+    if (box.querySelector('[data-kit-product], [data-kit-price], [data-price]') || PRICE.test(words)) return 'Products and prices';
+    if (box.querySelectorAll('img').length >= 3 && words.length < 600) return 'Photos';
+
+    return 'Words and details';
+}
+
 export function renderSectionBrowser({ container, library, add, multiple = false, onChange = () => {}, fetchPage = (href) => fetch(href).then((r) => r.text()), actionLabel = 'Add this section', only = null, places = [], place = null, drawWith = null, upgrade = null, onLook = null, chosen = null }) {
     // A label may follow what is being looked at ("Add this table"), or be one for everything.
     const labelFor = (section) => (typeof actionLabel === 'function' ? actionLabel(section) : actionLabel);
@@ -1026,6 +1076,176 @@ export function renderSectionBrowser({ container, library, add, multiple = false
     paintTabs();
     side.append(search, ...(kindGroups.length ? [tabs] : []), list);
 
+    /*
+     * The gallery (owner, 1 Jan 2027: "the most ugly part of the live edit is add section or add page", then the
+     * mock-ups, "Build it as drawn"): every section as a picture of itself, kinds down the side, as Squarespace, Wix
+     * and Shopify open Add section. Pointing at one offers "Add below …" (where it goes, said) and "Preview large",
+     * which is the large view below with Put it and Add, as before. Opened on a section (the Add panel's row) or on one
+     * kind (+ Add a form), the window opens at the large view; "All sections" comes back here.
+     */
+    const gallery = el('div', 'le-gallery');
+    const gallerySide = el('nav', 'le-gallery-side');
+    gallerySide.setAttribute('aria-label', 'Kinds of section');
+    const galleryMain = el('div', 'le-gallery-main');
+    const galleryHead = el('div', 'le-gallery-head');
+    const gallerySearch = el('input', 'le-input le-gallery-search');
+    gallerySearch.type = 'search';
+    gallerySearch.placeholder = 'Find a section: menu, quote, hours...';
+    gallerySearch.setAttribute('aria-label', 'Find a section');
+    const placeNow = () => (whereTo ? whereTo.value : (place ?? ''));
+    const placeWords = () => {
+        const chosenPlace = (places ?? []).find((option) => (option.value === null ? '' : option.value) === placeNow());
+        if (!chosenPlace) return '';
+        return chosenPlace.label.replace(/^At the end, below/, 'Below');
+    };
+    const galleryWhere = el('p', 'le-gallery-where');
+    const galleryTitle = el('h3', 'le-gallery-title', 'All sections');
+    const galleryGrid = el('div', 'le-gallery-grid');
+    galleryHead.append(galleryWhere, gallerySearch);
+    const galleryNote = el('p', 'le-browser-note');
+    galleryNote.setAttribute('role', 'alert');
+    galleryNote.hidden = true;
+    galleryMain.append(galleryHead, galleryNote, galleryTitle, galleryGrid);
+    gallery.append(gallerySide, galleryMain);
+    const back = el('button', 'le-gallery-back', '‹ All sections');
+    back.type = 'button';
+    back.hidden = true;
+    let galleryKind = null;
+    const kindOf = new Map();
+    const kindsShown = () => {
+        const counts = new Map();
+        for (const section of library ?? []) {
+            const kind = kindOf.get(section.from);
+            if (kind) counts.set(kind, (counts.get(kind) ?? 0) + 1);
+        }
+        const order = [...SECTION_KINDS, ...[...counts.keys()].filter((kind) => !SECTION_KINDS.includes(kind))];
+
+        return order.filter((kind) => counts.has(kind)).map((kind) => [kind, counts.get(kind)]);
+    };
+    const drawSide = () => {
+        gallerySide.replaceChildren();
+        for (const [kind, count] of [[null, (library ?? []).length], ...kindsShown()]) {
+            const b = el('button', 'le-gallery-kind');
+            b.type = 'button';
+            b.append(el('span', null, kind ?? 'All sections'), el('span', 'le-gallery-count', String(count)));
+            b.classList.toggle('is-on', kind === galleryKind);
+            b.setAttribute('aria-pressed', kind === galleryKind ? 'true' : 'false');
+            b.addEventListener('click', () => { galleryKind = kind; drawSide(); drawGallery(); });
+            gallerySide.append(b);
+        }
+    };
+    // the pictures, drawn as a card scrolls into sight (each is the section itself, laid out at desktop width and
+    // scaled, as the large view draws it)
+    const seen = typeof IntersectionObserver === 'function'
+        ? new IntersectionObserver((entries) => entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            seen.unobserve(entry.target);
+            entry.target.dispatchEvent(new CustomEvent('le-draw'));
+        }), { root: galleryMain, rootMargin: '300px 0px' })
+        : null;
+    const markupOf = async (section) => {
+        if (section.preview) {
+            if ((KINDS[section.kind] || section.kind === 'table') && drawWith) return drawnOffScreen(section.preview, 1280, drawWith);
+            return section.preview;
+        }
+        if (!section.at) return null;
+        const html = await pageOf(section.at);
+
+        return html === null ? null : sectionMarkup(html, section.from);
+    };
+    const drawPicture = async (section, holder) => {
+        const markup = await markupOf(section).catch(() => null);
+        if (!markup) {
+            holder.append(el('span', 'le-gallery-none', section.kind ? (KINDS[section.kind]?.label ?? section.label) : 'No picture'));
+            return;
+        }
+        const frame = el('iframe', 'le-gallery-frame');
+        frame.setAttribute('sandbox', 'allow-same-origin');
+        frame.setAttribute('scrolling', 'no');
+        frame.setAttribute('tabindex', '-1');
+        frame.setAttribute('aria-hidden', 'true');
+        frame.title = section.label;
+        const scale = (holder.clientWidth || 300) / 1280;
+        frame.style.transform = `scale(${scale})`;
+        frame.srcdoc = previewDoc({ styles: styleHrefs(), markup });
+        frame.addEventListener('load', () => {
+            // a short section sits in the middle of its card, a tall one shows its top
+            const tall = frame.contentDocument?.body?.scrollHeight || 800;
+            frame.style.height = `${tall}px`;
+            const room = holder.clientHeight || 190;
+            frame.style.top = `${Math.max(0, Math.round((room - tall * scale) / 2))}px`;
+        });
+        holder.append(frame);
+    };
+    // an embed needs its link or address first, and a locked one the upgrade: those open the large view to add
+    const addsAtOnce = (section) => !anEmbed(section) && !section.locked && !multiple;
+    const drawGallery = () => {
+        galleryWhere.textContent = placeWords() ? `Goes ${placeWords().replace(/^Below/, 'below').replace(/^At the top/, 'at the top')}` : '';
+        galleryWhere.hidden = !galleryWhere.textContent;
+        galleryTitle.textContent = galleryKind ?? 'All sections';
+        galleryGrid.replaceChildren();
+        const words = gallerySearch.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        const shown = (library ?? []).filter((section) => (galleryKind === null || kindOf.get(section.from) === galleryKind)
+            && words.every((word) => `${section.label} ${section.page ?? ''}`.toLowerCase().includes(word)));
+        if (!shown.length) {
+            galleryGrid.append(el('p', 'le-hint', words.length ? 'No section by that name. Try a word from its heading.' : 'None of these yet.'));
+            return;
+        }
+        for (const section of shown) {
+            const card = el('div', 'le-gallery-card');
+            card.dataset.from = section.from;
+            const picture = el('div', 'le-gallery-picture');
+            const look = el('button', 'le-gallery-pick');
+            look.type = 'button';
+            look.setAttribute('aria-label', `${section.label}: see it large`);
+            look.append(picture);
+            look.addEventListener('click', () => openLarge(section));
+            const acts = el('div', 'le-gallery-acts');
+            if (addsAtOnce(section)) {
+                const now = el('button', 'le-btn-publish le-gallery-add', placeWords() ? `Add ${placeWords().replace(/^Below/, 'below').replace(/^At the top of the page/, 'at the top')}` : 'Add');
+                now.type = 'button';
+                now.addEventListener('click', () => { looking = section; add(section, whereTo ? (placeNow() === '' ? null : placeNow()) : undefined); });
+                acts.append(now);
+            }
+            const large = el('button', 'le-btn-outline le-gallery-large', 'Preview large');
+            large.type = 'button';
+            large.addEventListener('click', () => openLarge(section));
+            acts.append(large);
+            const name = el('div', 'le-gallery-name', section.label.replace(/ · \d+ left$/, ''));
+            const from = el('div', 'le-gallery-from', section.kind ? (section.locked ? 'None left on your plan' : (kindOf.get(section.from) ?? '')) : section.page ? `On ${section.page}` : '');
+            card.append(look, acts, name, from);
+            galleryGrid.append(card);
+            picture.addEventListener('le-draw', () => drawPicture(section, picture), { once: true });
+            if (seen) seen.observe(picture);
+        }
+    };
+    const showGallery = () => {
+        wrap.classList.add('is-gallery');
+        back.hidden = true;
+        drawGallery();
+        gallerySearch.focus?.();
+    };
+    const openLarge = (section) => {
+        wrap.classList.remove('is-gallery');
+        back.hidden = false;
+        show(section);
+        draw();
+        list.querySelector('.le-library-item.is-looking')?.scrollIntoView?.({ block: 'nearest' });
+    };
+    back.addEventListener('click', showGallery);
+    gallerySearch.addEventListener('input', drawGallery);
+    // the kinds, as each section's page comes in (the pages are fetched anyway, for the pictures)
+    const learnKinds = async () => {
+        for (const section of library ?? []) {
+            if (section.kind) { kindOf.set(section.from, kindOfSection(section)); continue; }
+            if (!section.at) { kindOf.set(section.from, 'Words and details'); continue; }
+            const html = await pageOf(section.at);
+            kindOf.set(section.from, kindOfSection(section, html === null ? '' : sectionMarkup(html, section.from)) ?? 'Words and details');
+        }
+        drawSide();
+        if (wrap.classList.contains('is-gallery')) drawGallery();
+    };
+
     const stage = el('div', 'le-browser-stage');
     const stageHead = el('div', 'le-browser-head');
     const stageName = el('div', 'le-browser-name', 'Choose a section to see it');
@@ -1042,7 +1262,7 @@ export function renderSectionBrowser({ container, library, add, multiple = false
         sizes.append(b);
     }
     const titleBox = el('div');
-    titleBox.append(stageName, stageFrom);
+    titleBox.append(back, stageName, stageFrom);
     stageHead.append(titleBox, sizes);
     const view = el('div', 'le-browser-view');
     const action = el('button', 'le-btn-publish le-browser-add', labelFor(null));
@@ -1084,10 +1304,13 @@ export function renderSectionBrowser({ container, library, add, multiple = false
     const say = (message) => {
         note.textContent = String(message ?? '').trim();
         note.hidden = note.textContent === '';
+        // said in the gallery too, when that is what is showing (an Add pressed on a card)
+        galleryNote.textContent = note.textContent;
+        galleryNote.hidden = note.hidden;
     };
     foot.append(action);
     stage.append(stageHead, view, note, foot);
-    wrap.append(side, stage);
+    wrap.append(gallery, side, stage);
     container.append(wrap);
 
     const on = new Set();
@@ -1318,6 +1541,8 @@ export function renderSectionBrowser({ container, library, add, multiple = false
                 row.addEventListener('focus', () => { if (looking !== section) show(section); });
                 row.addEventListener('mouseenter', () => { if (section.at) pageOf(section.at); });
                 row.addEventListener('click', () => {
+                    // pressed from the gallery (Ask AI presses a row as the owner would): the large view of it
+                    if (wrap.classList.contains('is-gallery')) openLarge(section);
                     show(section);
                     // On a phone the picture is under the list: bring it into view, as the list is pressed there.
                     if (window.matchMedia?.('(max-width: 760px)').matches) stage.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -1337,8 +1562,14 @@ export function renderSectionBrowser({ container, library, add, multiple = false
     const first = askedFor ?? (only !== null || multiple ? grouped(library).find((group) => showing === null || group.page === showing)?.sections[0] : null);
     if (first) show(first);
     if (askedFor) list.querySelector('.le-library-item.is-looking')?.scrollIntoView?.({ block: 'nearest' });
+    // nothing asked for: the gallery first (the large view stays for one asked for, a kind, or choosing several)
+    const galleryFirst = !first && !multiple;
+    drawSide();
+    if (galleryFirst) showGallery();
+    else back.hidden = multiple;
+    void learnKinds();
 
-    return { chosen: () => [...on], focus: () => search.focus(), say };
+    return { chosen: () => [...on], focus: () => (galleryFirst && wrap.classList.contains('is-gallery') ? gallerySearch : search).focus(), say, gallery: showGallery };
 }
 
 /**
