@@ -867,6 +867,14 @@ a.le-mark:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   .le-name-layout, .le-browser { grid-template-columns: 1fr; }
   .le-name-look { display: none; }
   .le-browser-list .le-library-list { max-height: 30vh; }
+  /*
+   * The picture of the chosen one is a picture on a phone too. The window held the list and the picture in its own
+   * height as two equal rows, and the name, sizes, place and Add button took the picture's row: it was a grey strip
+   * 28px tall (found walking the page builder on an iPhone, 1 Jan 2027). Here the window scrolls as one column and
+   * the picture has room to be seen.
+   */
+  .le-browser { height: auto; grid-template-rows: none; }
+  .le-browser-view { flex: none; min-height: 260px; max-height: 60vh; }
   /* On a phone the window is one column the width of the screen: nothing in it may be wider. */
   .le-browser > *, .le-browser-head > * { min-width: 0; }
   .le-browser-head { flex-wrap: wrap; }
