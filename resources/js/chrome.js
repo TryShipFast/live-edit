@@ -2467,6 +2467,11 @@ body.editing [data-kit-collection] [data-edit]:empty:not(img)::before,
 body.editing [data-edit-item] [data-edit]:empty:not(img)::before,
 body.editing [data-edit-item][data-edit]:empty:not(img)::before {
   content: 'Click to add words'; opacity: .45; font-style: italic;
+  /* the words, not the design's own ::before on that element (a pricing plan's tick is a rotated 12px box): drawn in
+     its shape the placeholder came out squeezed and turned on its side */
+  position: static; inset: auto; display: inline; width: auto; height: auto; min-width: 0; min-height: 0;
+  margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; transform: none;
+  -webkit-mask: none; mask: none; clip-path: none; filter: none;
 }
 /* An item added empty (+ Add starts one empty; Duplicate copies) has no photo yet: a plain tile to press, never the
    browser's broken picture. While editing only. */
