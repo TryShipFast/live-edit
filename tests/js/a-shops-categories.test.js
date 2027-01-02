@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { firstLike, leafCategories, makeCategory, productPicker, renderCategoryProducts, renderNewCategory } from '../../resources/js/pages.js';
 import { renderShopPanel } from '../../resources/js/shop.js';
 
@@ -13,7 +13,11 @@ const categories = [
     { id: 'shop/headphones', title: 'Headphones', href: '/e/shop/headphones', made: false, copies: ['shop-headphones.intro', 'shop-headphones.headphones'] },
     { id: 'shop/speakers', title: 'Speakers', href: '/e/shop/speakers', made: false, copies: ['shop-speakers.intro', 'shop-speakers.speakers'] },
 ];
-const config = { categories, taken: ['shop', 'about'], made: [{ id: 'open-days', title: 'Open days', menu: false }], pagesKey: 'structure:pages', editorBase: '/e/' };
+// made afresh for each test: making a category keeps it in the config it was given (a second one adds to it)
+let config;
+beforeEach(() => {
+    config = { categories, taken: ['shop', 'about'], made: [{ id: 'open-days', title: 'Open days', menu: false }], pagesKey: 'structure:pages', editorBase: '/e/' };
+});
 
 const fakeModal = () => {
     const body = document.createElement('div');
@@ -125,6 +129,18 @@ describe("a shop's categories", () => {
         expect(saved[2][1].at(-1)).toEqual({ id: 'winter-care', title: 'Winter care', menu: true });
         await expect(makeCategory({ config, like: categories[2], title: 'About', save })).rejects.toThrow();
         await expect(makeCategory({ config, like: categories[2], title: '  ', save })).rejects.toThrow('Give the category a name.');
+    });
+
+    /* A store built from one description makes Men then Kids before the page reloads: the second keeps the first. */
+    it('keeps every category made one after another, never writing the first over with the second', async () => {
+        const saved = [];
+        const save = async (key, value) => saved.push([key, JSON.parse(value)]);
+        const shop = { ...config, made: [], taken: [...(config.taken ?? [])], productsKey: 'shop:products:' };
+        await makeCategory({ config: shop, like: categories[2], title: 'Men', products: ['wax'], menu: true, save });
+        await makeCategory({ config: shop, like: categories[2], title: 'Kids', products: ['shine'], menu: true, save });
+
+        expect(saved.filter(([key]) => key === 'structure:pages').at(-1)[1]).toEqual([{ id: 'men', title: 'Men', menu: true }, { id: 'kids', title: 'Kids', menu: true }]);
+        await expect(makeCategory({ config: shop, like: categories[2], title: 'Men', save })).rejects.toThrow();
     });
 
     /* Owner's open list, 10 Dec 2026: a New collection the plan refused left its sections and its products saved. */

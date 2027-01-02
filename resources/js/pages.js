@@ -1765,7 +1765,12 @@ export async function makeCategory({ config, like, title, products = [], menu = 
             await save(`${config.productsKey}${id}`, JSON.stringify(products));
             saved.push(`${config.productsKey}${id}`);
         }
-        await save(config.pagesKey, JSON.stringify([...(config.made ?? []), { id, title: String(title).trim(), menu }]));
+        const made = [...(config.made ?? []), { id, title: String(title).trim(), menu }];
+        await save(config.pagesKey, JSON.stringify(made));
+        // kept here too: a second category made before the page reloads (Ask AI's Men then Kids) adds to this one, never
+        // writes over it, and its address is taken
+        config.made = made;
+        config.taken = [...taken, id];
     } catch (error) {
         for (const key of saved.reverse()) await discard?.(key)?.catch?.(() => { /* left as a draft, unseen */ });
         throw error;
