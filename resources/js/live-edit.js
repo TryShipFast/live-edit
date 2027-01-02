@@ -11183,6 +11183,8 @@ const bootLiveEdit = () => {
         const productFormsHere = () => Boolean(window.liveEditShop?.records);
         // the chat reads them before it asks (chat.js), so a product changed by chat is the one its form holds
         if (window.liveEditShop?.records) window.liveEditShop.readRecords = () => productRecords();
+        // read again from the host: a product added a moment ago (the one-shot shop's product_add) is not in the first read
+        const freshRecords = () => { recordsAsked = null; return productRecords(); };
         let productFormFrom = null;
         /** Out of the shop: the owner's own product as the Shop tab's Remove does; a design's, its page removed. */
         const deleteProduct = async (product) => {
@@ -14976,6 +14978,9 @@ const bootLiveEdit = () => {
                     if (!window.liveEditShop?.records) return { ok: false, error: 'This website has no products to change.' };
                     let answer;
                     try { answer = await productRecords(); } catch (error) { return { ok: false, error: error.message }; }
+                    if (!(answer.products ?? []).some((one) => one.id === action.product)) {
+                        try { answer = await freshRecords(); } catch (error) { return { ok: false, error: error.message }; }
+                    }
                     const product = (answer.products ?? []).find((one) => one.id === action.product);
                     if (!product) return { ok: false, error: 'That product is not in your shop any more.' };
                     const name = product.record?.name || 'the product';
