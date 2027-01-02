@@ -30,6 +30,20 @@ class StoreMedia
      */
     public function __invoke(Site $site, UploadedFile $file, ?int $fitWidth = null, ?int $fitHeight = null, bool $fitExact = false, ?array $crop = null, bool $logo = false): array
     {
+        // a picture somebody uploads is looked at first, where the host checks uploads (ChecksAnUpload)
+        TheUploadIsChecked::orRefused($file, $site);
+
+        return $this->keep($site, $file, $fitWidth, $fitHeight, $fitExact, $crop, $logo);
+    }
+
+    /**
+     * The picture stored as it is, with no check: an upload checked already (a queued upload, checked when it was
+     * accepted: ProcessMediaImport), or a free photo a search offered.
+     *
+     * @return array{url: string, path: string}
+     */
+    public function keep(Site $site, UploadedFile $file, ?int $fitWidth = null, ?int $fitHeight = null, bool $fitExact = false, ?array $crop = null, bool $logo = false): array
+    {
         // Into this site's own folder. Random names already make a collision
         // impossible; separate folders make a customer's files identifiable,
         // and removable when they leave.
@@ -102,7 +116,8 @@ class StoreMedia
                 ]);
             }
 
-            return $this($site, new UploadedFile($local, 'photo.'.$extension, $type, null, true), $fitWidth, $fitHeight, $fitExact);
+            // a free photo from a search, already filtered by the photo service: kept with no upload check
+            return $this->keep($site, new UploadedFile($local, 'photo.'.$extension, $type, null, true), $fitWidth, $fitHeight, $fitExact);
         } catch (ValidationException $exception) {
             throw $exception;
         } catch (\Throwable) {

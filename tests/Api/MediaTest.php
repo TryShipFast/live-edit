@@ -315,6 +315,34 @@ class MediaTest extends TestCase
         $this->assertSame([], Storage::disk('s3')->allFiles());
     }
 
+    public function test_a_host_that_checks_uploads_refuses_one_at_once_and_stages_nothing(): void
+    {
+        // Go Live, 2 Jan 2027: "sex toys can be sold but not adult contents uploaded" (ChecksAnUpload)
+        $asked = [];
+        $this->app->instance(\ShipFast\LiveEdit\Contracts\ChecksAnUpload::class, new class($asked) implements \ShipFast\LiveEdit\Contracts\ChecksAnUpload
+        {
+            public function __construct(public array &$asked) {}
+
+            public function refuses(string $path, string $mime, ?Site $site = null): ?string
+            {
+                $this->asked[] = [$mime, is_readable($path), $site?->slug];
+
+                return count($this->asked) === 1 ? 'This photo shows nudity or sexual content, which this site does not host.' : null;
+            }
+        });
+
+        $this->post($this->url(), ['file' => UploadedFile::fake()->image('hero.jpg', 800, 600)], $this->as($this->session))
+            ->assertStatus(422)->assertJsonPath('error.message', 'This photo shows nudity or sexual content, which this site does not host.');
+        $this->assertSame([], Storage::disk('s3')->allFiles());
+        Queue::assertNothingPushed();
+        $this->assertSame([['image/jpeg', true, 'client']], $asked);
+
+        // another photo is kept, and its job stores it with no second check
+        $operation = $this->completeImport($this->post($this->url(), ['file' => UploadedFile::fake()->image('shop.jpg', 800, 600)], $this->as($this->session)));
+        Storage::disk('s3')->assertExists($operation->stored_path);
+        $this->assertCount(2, $asked);
+    }
+
     public function test_an_oversized_image_is_refused(): void
     {
         config()->set('live-edit.max_upload_kb', 100);

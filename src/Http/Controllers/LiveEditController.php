@@ -238,6 +238,9 @@ class LiveEditController extends Controller
         } else {
             abort_if($removing, 422, 'Delete the item itself to remove this image.');
             abort_unless($hasImage, 422, 'Upload a file or paste an image URL.');
+            if ($request->hasFile('file')) {
+                \ShipFast\LiveEdit\Application\Api\TheUploadIsChecked::orRefused($request->file('file'));
+            }
             $value = $request->hasFile('file')
                 ? $request->file('file')->store(config('live-edit.directory'), config('live-edit.disk'))
                 : $validated['url'];
@@ -304,6 +307,8 @@ class LiveEditController extends Controller
         // Shared with the HTTP API rather than repeated, and it is where the
         // fitting order is kept right: on a remote disk a stored path is a key
         // and not a file, so fitting afterwards silently did nothing.
+        \ShipFast\LiveEdit\Application\Api\TheUploadIsChecked::orRefused($request->file('file'));
+
         return (new ImageStore)->store(
             $request->file('file'),
             (int) $request->input('fitWidth', 0) ?: null,
