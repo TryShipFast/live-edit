@@ -11043,7 +11043,7 @@ const bootLiveEdit = () => {
             if (chat) return;
             await backAfterTheDrawer('The samples are gone, ready for your own products. Press + Add a product to add the first.', 'Shop');
         };
-        const askToStartWithAnEmptyShop = async ({ chat = false } = {}) => {
+        const askToStartWithAnEmptyShop = async ({ chat = false, agreed = false } = {}) => {
             let plan;
             try { plan = await anEmptyShop(); } catch (error) { notify(error?.message || 'Your shop could not be read.'); return false; }
             const count = plan.going.length + plan.own.length + plan.cards.length;
@@ -11065,7 +11065,9 @@ const bootLiveEdit = () => {
             if (plan.staying.length) {
                 shows.append(el('p', 'le-hint', `${plan.staying.map((product) => product.name).join(', ')} ${plan.staying.length === 1 ? 'stays: it is' : 'stay: they are'} sold on a page shared with other things. Delete ${plan.staying.length === 1 ? 'it' : 'them'} there if you do not sell ${plan.staying.length === 1 ? 'it' : 'them'}.`));
             }
-            const yes = await askTo({
+            // already agreed to in the chat (a shop built from one description: "in place of the two sample products",
+            // then yes), so not asked a second time (owner, 2 Jan 2027: "we are keen on getting it right in a single shot")
+            const yes = agreed || await askTo({
                 title: 'Start afresh?',
                 subtitle: 'The template’s samples go. Nothing changes on your live website until you publish.',
                 yes: 'Remove the samples',
@@ -11181,6 +11183,8 @@ const bootLiveEdit = () => {
         const productFormsHere = () => Boolean(window.liveEditShop?.records);
         // the chat reads them before it asks (chat.js), so a product changed by chat is the one its form holds
         if (window.liveEditShop?.records) window.liveEditShop.readRecords = () => productRecords();
+        // read again from the host: a product added a moment ago (the one-shot shop's product_add) is not in the first read
+        const freshRecords = () => { recordsAsked = null; return productRecords(); };
         let productFormFrom = null;
         /** Out of the shop: the owner's own product as the Shop tab's Remove does; a design's, its page removed. */
         const deleteProduct = async (product) => {
@@ -14945,6 +14949,7 @@ const bootLiveEdit = () => {
                             title: action.name,
                             products: [...new Set(chosen.map((product) => product.id))],
                             menu: action.in_menu ?? (!told || categories.some((category) => category.inMenu)),
+                            about: action.about ?? '',
                             save: saveSetting,
                             discard: (key) => request('/live-edit/changes', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, kind: 'setting' }) }),
                         });
@@ -14974,6 +14979,9 @@ const bootLiveEdit = () => {
                     if (!window.liveEditShop?.records) return { ok: false, error: 'This website has no products to change.' };
                     let answer;
                     try { answer = await productRecords(); } catch (error) { return { ok: false, error: error.message }; }
+                    if (!(answer.products ?? []).some((one) => one.id === action.product)) {
+                        try { answer = await freshRecords(); } catch (error) { return { ok: false, error: error.message }; }
+                    }
                     const product = (answer.products ?? []).find((one) => one.id === action.product);
                     if (!product) return { ok: false, error: 'That product is not in your shop any more.' };
                     const name = product.record?.name || 'the product';
@@ -15440,7 +15448,7 @@ const bootLiveEdit = () => {
                 if (action.type === 'start_afresh') {
                     // the Shop tab's Start afresh, its question and all: the samples go only on the owner's yes
                     if (!window.liveEditPages) return { ok: false, error: 'This website has no shop samples to remove.' };
-                    if (!await askToStartWithAnEmptyShop({ chat: true })) return { ok: false, error: 'The samples are kept.', final: true };
+                    if (!await askToStartWithAnEmptyShop({ chat: true, agreed: action.agreed === true })) return { ok: false, error: 'The samples are kept.', final: true };
 
                     return { ok: true, reload: true };
                 }

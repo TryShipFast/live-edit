@@ -1749,7 +1749,7 @@ export const firstLike = (categories = []) => {
  * New collection window's Create and Ask AI's add_collection (owner, 13 Dec 2026: "fix the missing pieces") one way.
  * Returns its address (id); throws with the reason it was not made.
  */
-export async function makeCategory({ config, like, title, products = [], menu = true, save, discard = null }) {
+export async function makeCategory({ config, like, title, products = [], menu = true, about = '', save, discard = null }) {
     const id = slugFor(title);
     const taken = config.taken ?? [];
     const missing = !String(title ?? '').trim() ? 'Give the category a name.'
@@ -1765,7 +1765,13 @@ export async function makeCategory({ config, like, title, products = [], menu = 
             await save(`${config.productsKey}${id}`, JSON.stringify(products));
             saved.push(`${config.productsKey}${id}`);
         }
-        await save(config.pagesKey, JSON.stringify([...(config.made ?? []), { id, title: String(title).trim(), menu }]));
+        // the line under its name, when Ask AI wrote one with it (a store built in one shot)
+        const made = [...(config.made ?? []), { id, title: String(title).trim(), menu, ...(String(about ?? '').trim() ? { about: String(about).trim().slice(0, 300) } : {}) }];
+        await save(config.pagesKey, JSON.stringify(made));
+        // kept here too: a second category made before the page reloads (Ask AI's Men then Kids) adds to this one, never
+        // writes over it, and its address is taken
+        config.made = made;
+        config.taken = [...taken, id];
     } catch (error) {
         for (const key of saved.reverse()) await discard?.(key)?.catch?.(() => { /* left as a draft, unseen */ });
         throw error;
