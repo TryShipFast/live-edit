@@ -98,7 +98,7 @@ export function menuOrder(doc, pages = [], base = doc?.baseURI) {
 }
 
 /** The owner's pages as the host stores them: id, title and menu, nothing else (WhatTheOwnerArranged::permits). */
-export const stored = (made = []) => made.map(({ id, title, menu, at }) => ({ id, title, menu: menu === true, ...(/^\d{4}-\d{2}-\d{2}$/.test(at ?? '') ? { at } : {}) }));
+export const stored = (made = []) => made.map(({ id, title, menu, at, about }) => ({ id, title, menu: menu === true, ...(/^\d{4}-\d{2}-\d{2}$/.test(at ?? '') ? { at } : {}), ...(typeof about === 'string' && about.trim() ? { about } : {}) }));
 
 /** The owner's pages with one renamed. */
 export const renamed = (made, id, title) => made.map((page) => (page.id === id ? { ...page, title: String(title).trim().slice(0, 120) } : page));

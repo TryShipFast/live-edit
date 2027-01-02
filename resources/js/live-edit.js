@@ -14949,6 +14949,7 @@ const bootLiveEdit = () => {
                             title: action.name,
                             products: [...new Set(chosen.map((product) => product.id))],
                             menu: action.in_menu ?? (!told || categories.some((category) => category.inMenu)),
+                            about: action.about ?? '',
                             save: saveSetting,
                             discard: (key) => request('/live-edit/changes', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, kind: 'setting' }) }),
                         });

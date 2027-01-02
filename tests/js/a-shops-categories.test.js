@@ -141,6 +141,9 @@ describe("a shop's categories", () => {
 
         expect(saved.filter(([key]) => key === 'structure:pages').at(-1)[1]).toEqual([{ id: 'men', title: 'Men', menu: true }, { id: 'kids', title: 'Kids', menu: true }]);
         await expect(makeCategory({ config: shop, like: categories[2], title: 'Men', save })).rejects.toThrow();
+        // the line under its name, when Ask AI wrote one
+        await makeCategory({ config: shop, like: categories[2], title: 'Women', about: 'Runners and low-tops for her.', save });
+        expect(saved.filter(([key]) => key === 'structure:pages').at(-1)[1].at(-1)).toEqual({ id: 'women', title: 'Women', menu: true, about: 'Runners and low-tops for her.' });
     });
 
     /* Owner's open list, 10 Dec 2026: a New collection the plan refused left its sections and its products saved. */
