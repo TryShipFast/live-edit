@@ -400,6 +400,10 @@ class MediaController
                     throw ValidationException::withMessages(['file' => 'That image is too large. The limit is '.round($maxKilobytes / 1024, 1).'MB.']);
                 }
 
+                // looked at here, where the host checks uploads (ChecksAnUpload): refused in this request, before
+                // anything is staged, so the person is told at once; the job then stores it with no second check
+                \ShipFast\LiveEdit\Application\Api\TheUploadIsChecked::orRefused($file, $site);
+
                 $sourcePath = Storage::disk($disk)->putFileAs('live-edit-pending/'.$site->id, $file, $uuid.'.'.$extension);
                 if (! $sourcePath) {
                     throw new \RuntimeException('The original image could not be staged for processing.');

@@ -83,7 +83,8 @@ class ProcessMediaImport implements ShouldQueue
 
                 $extension = pathinfo($import->source_path, PATHINFO_EXTENSION) ?: 'jpg';
                 $file = new UploadedFile($temporary, 'image.'.$extension, mime_content_type($temporary) ?: null, null, true);
-                $stored = $store(
+                // checked when it was accepted (MediaController::enqueueImage, ChecksAnUpload)
+                $stored = $store->keep(
                     $site,
                     $file,
                     $options['fitWidth'] ?? null,

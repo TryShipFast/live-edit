@@ -413,6 +413,20 @@ scanner still does all the detection. The model only renames and labels what it
 found, never adds or drops any, and any failure falls back to the deterministic
 result.
 
+## Checking uploaded pictures
+
+A host can look at every picture somebody uploads before it is kept: bind
+`ShipFast\LiveEdit\Contracts\ChecksAnUpload` in its container and answer
+`refuses($path, $mime, $site)` with null to keep the picture, or the reason it
+is refused, in words for the person. The editor says that reason where the
+picture was chosen, as it says the size limit, and nothing is written: the
+editor's queued uploads are checked in the request that accepts them, before
+anything is staged, and stored by their job with no second check. Free photos
+from a search (already filtered by the photo service), SVG drawings and the
+template's own pictures are never asked about. Without a binding every picture
+is kept as before. Go Live binds it to OpenAI's moderation model, so no nude or
+sexual photo is hosted.
+
 ## Configure
 
 Everything editable is declared in `config/live-edit.php`:
