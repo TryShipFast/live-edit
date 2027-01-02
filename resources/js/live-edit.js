@@ -14957,6 +14957,10 @@ const bootLiveEdit = () => {
                         return { ok: false, error: error.message || 'That category could not be made.' };
                     }
 
+                    // made while a page is being built (a shop from one description): it stays on this page, so the
+                    // build goes on to the next page, and the owner sees the category in the Shop tab and the menu
+                    if (action.stay === true) return { ok: true };
+
                     return { ok: true, goTo: `${config.editorBase}${id}` };
                 }
                 if (action.type === 'product_add') {

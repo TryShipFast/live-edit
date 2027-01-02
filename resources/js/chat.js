@@ -802,7 +802,13 @@ export function createChat({ shadow, request, showSaved, openPhoto, openPublish,
         const parts = [];
         if (built.length) parts.push(`Your website is built: ${names(built)} ${built.length === 1 ? 'is' : 'are'} done.`);
         const why = [...new Set(left.map((title) => whyNot[title]).filter(Boolean))];
-        if (left.length) parts.push(`I could not build ${names(left)}${stop ? ', as the AI credits ran out' : ''}.${why.length ? ` ${why.join(' ')}` : ` Open ${left.length === 1 ? 'that page' : 'each page'} and ask me to build it.`}`);
+        /*
+         * Out of credits part-way (owner, 2 Jan 2027: "if one prompt can [not] create a complete one, lead them to add
+         * more credits to complete the remaining parts"): what is left is named, and Add credits on the answer above
+         * (outOfCredits) carries on from there, as TheWebsiteBeingBuilt keeps the rest; never "open each page".
+         */
+        if (left.length && stop) parts.push(`${names(left)} ${left.length === 1 ? 'is' : 'are'} still to build: the AI credits ran out. Add credits with the button above, and I will build ${left.length === 1 ? 'it' : 'them'} from here.`);
+        else if (left.length) parts.push(`I could not build ${names(left)}.${why.length ? ` ${why.join(' ')}` : ` Open ${left.length === 1 ? 'that page' : 'each page'} and ask me to build it.`}`);
         say({ role: 'assistant', text: parts.join(' ') || 'I could not build those pages.' });
         remember();
         showSaved('Saved \u2713', { reload: true });

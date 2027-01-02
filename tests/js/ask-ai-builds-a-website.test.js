@@ -100,7 +100,7 @@ describe('Ask AI builds a website of several pages', () => {
         for (let i = 0; i < 10; i++) await flush();
 
         expect(deps.act).not.toHaveBeenCalled();
-        expect(host.textContent).toContain('I could not build Menu and Contact, as the AI credits ran out.');
+        expect(host.textContent).toContain('Menu and Contact are still to build: the AI credits ran out. Add credits with the button above, and I will build them from here.');
         delete window.liveEditChat;
     });
 });
