@@ -42,6 +42,7 @@ export const CHAT_CSS = `
 .le-chat-btn.is-main { background: var(--le-ink, #0B0C0F); color: #fff; border-color: var(--le-ink, #0B0C0F); }
 .le-chat-btn.is-publish { background: var(--le-blue, #1B6EF3); color: #fff; border-color: var(--le-blue, #1B6EF3); }
 .le-chat-btn[disabled] { opacity: .5; cursor: default; }
+.le-chat-replies { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 10px; align-self: flex-start; }
 .le-chat-done { font-size: 13px; color: var(--le-muted, #6B6F78); }
 .le-chat-held { font-size: 13px; color: #7A4B00; background: #FFF8E8; border: 1px solid #F0C36D; border-radius: 8px; padding: 8px 10px; }
 .le-chat-tips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -580,6 +581,24 @@ export function createChat({ shadow, request, showSaved, openPhoto, openPublish,
         return [box, tips];
     };
 
+    // quick replies, as WhatsApp and ChatGPT show them: pressed, the button's words are sent as if typed
+    const repliesRow = (replies) => {
+        const row = el('div', 'le-chat-replies');
+        for (const reply of replies) {
+            const button = el('button', 'le-chat-btn is-main', reply.label);
+            button.type = 'button';
+            button.addEventListener('click', () => {
+                if (busy) return;
+                row.remove();
+                input.value = reply.says;
+                ask();
+            });
+            row.append(button);
+        }
+
+        return row;
+    };
+
     function draw() {
         list.replaceChildren();
         if (log.length === 0) list.append(...greeting());
@@ -595,6 +614,9 @@ export function createChat({ shadow, request, showSaved, openPhoto, openPublish,
                 if (card.type === 'publish') list.append(publishCard());
             }
             if (entry.buy) list.append(creditsCard(entry));
+            // a question that waits for a yes: its button, pressed instead of typing "yes" (owner, 2 Jan 2027: "Give me
+            // CTA button let them click instead of tying yes"), under the last answer only and gone once answered
+            if (entry === log[log.length - 1] && !entry.wait && entry.replies?.length) list.append(repliesRow(entry.replies));
         }
         showCredits();
         scrollDown();
@@ -660,7 +682,7 @@ export function createChat({ shadow, request, showSaved, openPhoto, openPublish,
             }
             if (data?.waiting) throw new Error('The assistant is taking too long. Please try again in a moment.');
             credits = data.credits ?? credits;
-            entry = { role: 'assistant', text: `${data.reply || 'Done.'}${data.credits?.refunded ? ' This one did not use a credit.' : ''}`, changes: [], missed: [], cards: data.cards ?? [], undo: { revert: [], restore: [] } };
+            entry = { role: 'assistant', text: `${data.reply || 'Done.'}${data.credits?.refunded ? ' This one did not use a credit.' : ''}`, changes: [], missed: [], cards: data.cards ?? [], replies: Array.isArray(data.replies) ? data.replies.filter((one) => one?.label && one?.says).slice(0, 3) : [], undo: { revert: [], restore: [] } };
             const planned = data.actions ?? [];
             if (planned.length) {
                 // each one done as a press does it (live-edit.js), one after another, then Undo worked out from

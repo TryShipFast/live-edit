@@ -427,6 +427,18 @@ template's own pictures are never asked about. Without a binding every picture
 is kept as before. Go Live binds it to OpenAI's moderation model, so no nude or
 sexual photo is hosted.
 
+## A yes is a button (Ask AI)
+
+An answer from the host's Ask AI can carry `replies`: buttons under the question, so the owner presses one instead of
+typing "yes", as WhatsApp and ChatGPT show quick replies.
+
+```json
+{ "reply": "… Say yes and I will add your shop.", "replies": [{ "label": "Yes, add my shop", "says": "Yes" }] }
+```
+
+Each shows `label` and, pressed, sends `says` as if typed (so a typed or spoken yes still works the same). They show
+under the last answer only, at most three, and go once the owner answers. An answer with no `replies` shows none.
+
 ## Configure
 
 Everything editable is declared in `config/live-edit.php`:
